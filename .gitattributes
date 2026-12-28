@@ -1,2 +1,6 @@
 # Preserve the original byte stream on every operating system.
 demo/parts/* binary
+demo/*.html binary
+demo/synthetic/*.html binary
+*.tif binary
+*.woff binary

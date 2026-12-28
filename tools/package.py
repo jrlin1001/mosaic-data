@@ -51,7 +51,9 @@ def main():
     for folder in FOLDERS:
         files.update(tree(ROOT, folder))
     for name in ('demo/Exemplar-001.html', 'demo/Exemplar-001-4x.html', 'demo/cell.ome.tif',
-                 'demo/nuclei.ome.tif', 'demo/quantification.csv', 'src/index.html', 'vendor/mosaic/codecs.js'):
+                 'demo/nuclei.ome.tif', 'demo/quantification.csv', 'src/index.html', 'vendor/mosaic/codecs.js',
+                 'demo/synthetic/story.html', 'demo/synthetic/cell.tif', 'demo/synthetic/nuclei.tif',
+                 'demo/synthetic/cells.csv', 'src/gates.js'):
         if name not in files:
             raise FileNotFoundError(name)
     package(dest / (NAME+'-Source.zip'), files)

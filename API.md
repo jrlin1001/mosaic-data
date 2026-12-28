@@ -2,43 +2,78 @@
 
 A session represents one active field, one browser viewer and any number of analysis clients on the same computer. A local Python process connects them over HTTP with UTF-8 JSON. A desktop client can launch the process, and another program can attach to its private URL. No external server or account is involved.
 
-## Share a session
+## Share the synthetic session
 
-Launch the example with **MosaicData.exe**. Use **API → Copy session URL**. In each example replace `URL` with that same address. Run these from the extracted project folder.
+Launch the viewer and use **API → Copy session URL**. Replace `URL` in these examples with that same address. Start from the project root. These are three ways to work on a single synthetic field.
 
-In MATLAB, select two cells and color the mask by intensity.
+In MATLAB, define the two thresholds and display their combined gate colors.
 
 ```matlab
 addpath('matlab')
 v = mosaicData.attach('URL');
-v.command('ids', [2191 2221], 'colorBy', 'CD45', 'mode', 'fill');
-v.zoomTo([2191 2221])
+gates = struct('marker', {'CD3', 'CD8'}, 'threshold', {0.5, 0.5});
+v.command('group', 'T cells', 'linkGroup', true, 'gates', gates, 'colorBy', '@group/gates');
 ```
 
-In Python, check those IDs and switch to the nuclear boundaries.
+After the gates appear, use Python to select the CD3-positive population.
 
 ```python
-import sys
+import sys, time
 sys.path.insert(0, 'python')
 from mosaicdata import Viewer
 v = Viewer.attach('URL')
-print(v.get_selection())
-v.command(mask='nucleus', mode='outline', opacity=0.9)
+change = v.command(selectGate='CD3p')
+for _ in range(150):
+    state = v.state()
+    if state['applied'] >= change['revision']:
+        if state['error']:
+            raise RuntimeError(state['error'])
+        break
+    time.sleep(.1)
+else:
+    raise TimeoutError('Check that the viewer is open')
+print(state['dataset']['gateCounts']['CD3p'])
+print(len(v.get_selection()))  # 164
 ```
 
-In R, add a column to the complete example table, then read the selection.
+Read the corresponding rows in R, then change the channel group.
 
 ```r
 source("R/mosaicdata.R")
 v <- mosaicData(url = "URL")
-cells <- read.csv("demo/quantification.csv", check.names = FALSE)
-cells$LogCD45 <- log1p(cells$CD45)
-v$updateTable(cells)
-v$colorBy("LogCD45")
-cells[cells$CellID %in% v$getSelection(), ]
+cells <- read.csv("demo/synthetic/cells.csv", check.names = FALSE)
+selected <- cells[cells$CellID %in% v$getSelection(), ]
+v$command(group = "Epithelium")
 ```
 
-You can also start the session in any client. The launching client owns its server. Closing an attached handle only detaches that client. The session URL gives access to the input files and commands. Keep it private and local.
+A script can also launch and own a session. Closing an attached handle detaches just that client. Closing the owner stops the session. Keep the URL private and local.
+
+## Gate commands
+
+The synthetic example accepts the following combined command.
+
+```json
+{
+  "group": "T cells",
+  "linkGroup": true,
+  "gates": [
+    {"marker": "CD3", "threshold": 0.5},
+    {"marker": "CD8", "threshold": 0.5}
+  ],
+  "colorBy": "@group/gates",
+  "selectGate": "CD3p"
+}
+```
+
+| Field | Behavior |
+| --- | --- |
+| group | Exact name in dataset.groupNames. Sets the channel mix and colors. An explicit channels list in the same command overrides visibility. |
+| linkGroup | Boolean. Follow active channels in the table, gate list, scatter axes and inspector. Defaults to true. |
+| gates | Replace the complete list of session rules. Each marker must name an original numeric measurement with a finite threshold. An empty array removes all derived gates. Existing table columns are protected. |
+| selectGate | Use CD3p or CD3p=1 for positives and CD3p=0 for negatives. Replaces the selection once after the browser applies the rules. Do not combine with ids. |
+| colorBy | Use an exact measurement or gate column, @group/intensity for an intensity mix or @group/gates for an additive positive-marker mix. |
+
+For each rule, marker ≥ threshold becomes 1 and lower values become 0. Missing measurements remain blank. The browser reports the applied group, linkGroup and gates alongside dataset.groupColumns, dataset.unmatchedChannels, dataset.binaryColumns and dataset.gateCounts. Counts are per output name with positive, negative and missing values. The original units are never converted to display brightness. Use **All cells · CSV** for the complete measurement table. The selection endpoint returns IDs only.
 
 ## Other languages
 
@@ -54,7 +89,7 @@ Use the session URL including the trailing slash as the base. Append the route d
 | POST | table | Send `{"csv":"CellID,Score\n2191,0.55\n2221,0.92\n"}` with the complete replacement table. It remains in memory. |
 | POST | close | Send `{}` to end the session for all clients. |
 
-Example command for either resolution of Exemplar-001
+For either resolution of Exemplar-001, the following command displays CD45 measurements.
 
 ```json
 {
@@ -110,6 +145,7 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/sources.js | Image formats, display tiles, channel groups and waypoints. Add an image reader behind MosaicSources.open. |
 | src/mask-reader.js | Integer-label decoding. A reader supplies dimensions and an asynchronous read(x, y, width, height, step) returning row-major labels. |
 | src/data.js | Bounds and coordinate transforms, table parsing, ID joins and palettes. |
+| src/gates.js | Channel-to-column matching, binary rules, summary counts, group palettes and histogram controls. |
 | src/overlay.js | Label tile cache, contours, fills and full-resolution picking. |
 | src/app.js | One shared selection, camera, table, plot and session synchronization. |
 | matlab, python, R | Small clients using the same API. Additional clients need no changes to the renderer. |

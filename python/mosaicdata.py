@@ -202,6 +202,14 @@ class Viewer:
     def zoom_to(self, ids):
         return self.command(zoomTo=ids)
 
+    def set_gates(self, gates):
+        """Replace the full gate set. Pass [] to clear it."""
+        return self.command(gates=gates)
+
+    def select_gate(self, output):
+        """Ask the viewer to select a gate once, e.g. CD45p or CD45p=0."""
+        return self.command(selectGate=output)
+
     def update_table(self, table):
         return self._request('table', {'csv': _csv(table)})
 

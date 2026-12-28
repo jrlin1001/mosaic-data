@@ -18,12 +18,22 @@ testMosaicData <- function(bridge = TRUE, ...) {
 
   stopifnot(.mdJson(.mdCommand(ids = 9)) == '{"ids":[9]}',
             .mdJson(.mdCommand(ids = numeric())) == '{"ids":[]}')
-  v <- mosaicData(file.path(.mdRoot, "demo", "Exemplar-001.html"),
+  v <- mosaicData(file.path(.mdRoot, "demo", "Exemplar-001-4x.html"),
                   mask = L, nuclei = L, table = cells, openBrowser = FALSE, ...)
   on.exit(v$close(), add = TRUE)
   other <- mosaicData(url = v$url)
   v$select(9)
   stopifnot(identical(other$getSelection(), 9))
+  gate <- list(marker = "CD45", threshold = 0.5)
+  other$command(group = "Tissue", linkGroup = TRUE, gates = list(gate), selectGate = "CD45p")
+  s <- v$state()
+  stopifnot(s$version == "0.2.0", s$group == "Tissue", s$linkGroup,
+            s$gates$marker == "CD45", s$gates$threshold == 0.5, is.null(s$selectGate))
+  v$selectGate("CD45p=0")
+  stopifnot(invalid(other$setGates(list(gate, list(marker = "cd45", threshold = 2)))),
+            invalid(other$command(linkGroup = 1)), identical(v$getSelection(), 9))
+  v$setGates(list())
+  stopifnot(length(v$state()$gates) == 0L)
   other$command(ids = ids, opacity = 0.5, mode = "fill", channels = "DNA_6")
   other$close()
   stopifnot(identical(v$getSelection(), ids))

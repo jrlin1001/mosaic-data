@@ -1,0 +1,114 @@
+"""Check the interactive gate editor against independently read synthetic values."""
+import csv
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from gates_browser import SAMPLE, fixtures, expected, check_selection, headers
+from integration import Viewer, applied, until, idle
+
+
+def check_ui(browser):
+    rows, _ = fixtures()
+    browser_errors = []
+    with Viewer(SAMPLE / 'story.html', mask=SAMPLE / 'cell.tif', nuclei=SAMPLE / 'nuclei.tif',
+                table=SAMPLE / 'cells.csv', open_browser=False) as v:
+        p = browser.new_page(viewport={'width': 1340, 'height': 835})
+        p.set_default_timeout(9000)
+        p.on('pageerror', lambda exc: browser_errors.append(str(exc)))
+        p.goto(v.url)
+        until(lambda: v.state()['ready'])
+        idle(p)
+        assert p.is_visible('#gates') and p.input_value('#cut')=='0.5'
+        assert p.input_value('#marker')=='CD3' and p.input_value('#color')=='CD3p'
+        assert p.inner_text('#positive b')=='164' and p.inner_text('#negative b')=='491'
+        assert '1 missing' in p.inner_text('#gateHint')
+        assert [p.input_value(s) for s in ('#xCol','#yCol')]==['CD3','CD8']
+        p.click('#positive')
+        until(lambda:len(v.get_selection())==164)
+        check_selection(v,expected(rows,0.5),1)
+        p.click('#clear')
+        p.fill('#cut','')
+        assert p.is_disabled('#saveGate') and p.is_disabled('#positive')
+        p.fill('#cut','0.75')
+        assert p.is_disabled('#positive') and p.inner_text('#positive b')=='116'
+        assert v.state()['gates'][0]['threshold']==0.5
+        p.click('#saveGate')
+        until(lambda:v.state()['gates'][0]['threshold']==0.75)
+        p.click('#negative')
+        until(lambda:len(v.get_selection())==539)
+        check_selection(v,expected(rows,0.75),0)
+        p.click('#clear')
+        p.select_option('#marker','CD8')
+        p.fill('#cut','0.5')
+        p.click('#saveGate')
+        until(lambda:len(v.state()['gates'])==2)
+        p.select_option('#color','@group/gates')
+        until(lambda:v.state()['colorBy']=='@group/gates')
+        assert {'CD3p','CD8p'}<=set(p.locator('#categories span').all_text_contents())
+        with p.expect_download() as download:
+            p.click('#exportAll')
+        with download.value.path().open(encoding='utf-8-sig',newline='') as stream:
+            data=list(csv.DictReader(stream))
+        assert len(data)==len(rows)
+        for row in data:
+            src=rows[int(row['CellID'])]
+            for marker,cut in [('CD3',0.75),('CD8',0.5)]:
+                want='' if not src[marker] else str(int(float(src[marker])>=cut))
+                assert row[marker+'p']==want
+        print('Passed editor thresholds, positive and negative choices, multi-gate overlay and all-row export')
+        p.click('#gridTab')
+        assert {'CD3p','CD8p'}<=headers(p)
+        p.click('button[aria-label="Toggle CD3"]')
+        assert not {'CD3','CD3p'} & headers(p)
+        assert 'CD3' not in p.locator('#marker option').evaluate_all('(a)=>a.map(e=>e.value)')
+        p.click('#linkGroup')
+        assert {'CD3','CD3p','PanCK','Phenotype'}<=headers(p)
+        p.click('#linkGroup')
+        p.select_option('#waypoint',label='Epithelial ring')
+        until(lambda:v.state()['group']=='Epithelium')
+        assert {'PanCK','CD68','Ki67'}<=headers(p) and 'CD3' not in headers(p)
+        assert p.input_value('#xCol')=='PanCK' and p.input_value('#marker')=='PanCK'
+        p.select_option('#waypoint',label='Synthetic T cells')
+        assert 'CD3p' in headers(p) and 'CD8p' in headers(p)
+        p.click('#gateTab')
+        p.select_option('#marker','CD3')
+        assert p.input_value('#cut')=='0.75'
+        box=p.locator('#hist').bounding_box()
+        p.mouse.move(box['x']+box['width']*.75,box['y']+12)
+        p.mouse.down()
+        p.mouse.move(box['x']+box['width']*.25,box['y']+18,steps=4)
+        p.mouse.up()
+        assert abs(float(p.input_value('#cut'))-.25)<.01
+        p.click('#removeGate')
+        until(lambda:len(v.state()['gates'])==1)
+        assert 'CD3p' not in headers(p) and 'CD3' in headers(p) and 'CD8p' in headers(p)
+        print('Passed channel visibility, linking, waypoint changes, histogram drag and independent gate removal')
+        p.select_option('#color','@group/intensity')
+        until(lambda:v.state()['colorBy']=='@group/intensity')
+        p.reload()
+        p.locator('#gates').wait_for(state='visible')
+        until(lambda:p.input_value('#color')=='@group/intensity')
+        assert 'CD8p' in headers(p) and 'CD3p' not in headers(p)
+        # Imported marker calls and a source with a different case or delimiter.
+        st=applied(v,v.update_table([dict(CellID=i,cd_3=val,CD3p=call,CD8=i/5) for i,val,call in
+                                     [(1,.1,1),(2,.9,0),(3,.4,'')]]))
+        assert 'cd_3' in st['dataset']['groupColumns'] and 'CD3p' in headers(p)
+        p.select_option('#marker','cd_3')
+        assert p.is_disabled('#cut') and p.is_hidden('#removeGate')
+        p.click('#positive')
+        until(lambda:v.get_selection()==[1])
+        p.click('#negative')
+        until(lambda:v.get_selection()==[2])
+        print('Passed reload, normalized names and protected imported gates')
+        p.close()
+    assert not browser_errors,browser_errors
+
+
+if __name__=='__main__':
+    with sync_playwright() as playwright:
+        path=os.getenv('CHROMIUM') or ('/tmp/chromium' if Path('/tmp/chromium').exists() else None)
+        browser=playwright.chromium.launch(executable_path=path,args=['--no-sandbox','--disable-gpu'])
+        try:
+            check_ui(browser)
+        finally:
+            browser.close()

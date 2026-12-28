@@ -173,3 +173,48 @@ dialog button{background:#313746}button.primary{background:#c7b6ff;color:#1e182f
 @media(max-width:735px){aside{display:block}#alignment{max-width:100px}#work{height:76dvh}}
 @media(max-width:600px){#alignment{max-width:75px;font-size:10px}header button{padding:0 7px}header button svg{display:none}#about svg{display:block}dialog label{grid-template-columns:105px 1fr}#file{display:none}}
 @media(max-width:415px){.brand svg{display:none}.brand{font-size:14px;gap:3px}header{gap:5px;padding:0 6px}#alignment{max-width:65px}#about{width:25px}}
+
+/* Linked channel groups and binary gates */
+#tryDemo{color:var(--green);background:#16312f;border-color:#2b504e}
+#linkGroup[aria-pressed=true]{background:#322c4a;color:#cdbfff;padding:0 7px}
+#linkGroup svg{width:14px}
+#linkHint{font-size:11px;color:#e3bf8a;overflow-wrap:anywhere;padding-bottom:6px}
+#channels .ch span[data-linked],#other .ch span[data-linked]{cursor:pointer}
+.ch span[data-linked]:hover{color:var(--green);text-decoration:underline}
+#gateTab{height:100%;border-radius:0;border-width:0 0 2px;padding:0 5px;font-size:13px}
+#gateCount{font-size:11px;padding:1px 6px;background:#183d39;color:var(--green);border-radius:4px}
+#drawer.editing:not(.shut){height:clamp(212px,28vh,282px)}
+#drawer.shut #gates{display:none}
+#gates{display:grid;grid-template-columns:clamp(165px,18vw,230px) minmax(150px,1fr) clamp(135px,15vw,175px);flex:1;gap:22px;padding:15px 20px;min-height:0;align-items:stretch}
+.gateInputs,.gateResults,.gateGraph{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:9px}
+.gateInputs label{display:grid;grid-template-columns:56px 1fr;align-items:center;gap:6px;color:#c1c7d4;font-size:12px}
+.gateInputs input,.gateInputs select{border:1px solid #3b404c;background:#232731;border-radius:6px;font-size:12px;padding:6px 8px;height:33px;color:#f1f2f8;width:100%}
+.gateActions{display:flex;gap:7px}
+#saveGate{flex:1;font-size:12px;overflow:hidden}
+#saveGate:disabled{color:#c0d0cb;border-color:#334843;background:#20312d;opacity:1}
+#removeGate,.gateResults button{background:#222630;border-color:#373e4d;height:32px;font-size:12px}
+#removeGate:hover,.gateResults button:hover:not(:disabled){background:#303644}
+#removeGate{color:#e7acb6}
+.gateResults button{justify-content:start;padding:0 11px;gap:8px}
+.gateResults #exportAll{justify-content:center;color:#d6c8ff}
+.gateResults i{width:8px;height:8px;border-radius:50%;background:#617494;flex-shrink:0}
+#positive i{background:var(--pos,#54e4b7)}
+.gateResults b{margin-left:auto}
+.gateGraph{gap:5px}
+.gateGraph .line{font-size:12px}
+.gateGraph strong,.gateGraph #gateHint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#frequency{font-weight:bold;color:var(--pos,#54e4b7);white-space:nowrap}
+.histogram{flex:1;min-height:43px;position:relative}
+#hist{cursor:ew-resize}
+.gateGraph .endpoints{color:var(--dim);font-size:11px}
+#gateHint{color:#c6bfdc}
+#sheet td[data-binary]{font-weight:700}
+#sheet td[data-binary="1"]{color:var(--pos,#54e4b7)}
+#sheet td[data-binary="0"]{color:#a6b6d1}
+@media(max-width:1140px){#gates{gap:12px;padding:12px}#tryDemo{font-size:11px}}
+@media(max-width:1010px){#tabs{gap:6px}#tabs .query{display:none}#gateTab{font-size:12px}#tryDemo{display:none}}
+@media(max-width:850px){#gateCount,#tabs button#export span{display:none}#tabs{gap:4px}#tabs button>svg:not(#collapse svg,#export svg){display:none}#gates{grid-template-columns:146px minmax(105px,1fr) 122px;gap:8px;padding:9px}.gateInputs label{grid-template-columns:48px 1fr}.gateInputs input,.gateInputs select{padding:5px}.gateResults button{padding:0 6px;gap:5px}.gateGraph .line{font-size:10px}.gateGraph .line:first-child{flex-wrap:wrap;gap:2px}}
+@media(max-width:580px){#drawer.editing:not(.shut){height:267px}#gates{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:7px 14px}.gateGraph{grid-column:1 / -1;grid-row:2}.gateInputs,.gateResults{gap:5px}.gateInputs input,.gateInputs select,.gateResults button,.gateActions button{height:27px}.gateGraph .line:first-child{flex-wrap:nowrap}#tabs button{font-size:11px;padding:0 3px}#tabs{gap:3px}#count{display:none}}
+
+#alignment{gap:3px}
+@media(max-width:735px){#alignment span{display:none}#alignment{max-width:none}}

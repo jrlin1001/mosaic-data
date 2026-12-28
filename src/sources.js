@@ -200,7 +200,7 @@
         mix[id] = {on:g.MosaicChannelActive?.[j] !== false, gain:gain(g.MosaicGains?.[j]),
           color:channels[id].rgb ? '#ffffff' : color(g.Colors?.[j] || channels[id].color,id)};
       });
-      return {name:String(g.Name), mix};
+      return {name:String(g.Name), mix, order:ids};
     });
     const views = (d.Stories || []).flatMap(s => s.Waypoints || []);
     if (!views.length) views.push({Name:'Overview', Description:d.Header, ...d.FirstViewport});

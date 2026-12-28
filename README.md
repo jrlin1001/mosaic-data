@@ -1,30 +1,35 @@
-# Mosaic Data 0.1.0
+# Mosaic Data 0.2.0
 
-Explore a local multiplex image, a labeled mask and a cell table together. Click a cell on the tissue, select a row or draw a gate on the scatterplot. The same CellIDs are available to MATLAB, Python and R. Source files stay unchanged.
+Explore a multiplex image, segmentation masks and single-cell measurements together. Changing channel groups updates the data view. Threshold a marker to create a binary column such as **CD3p**, see the calls on the tissue and retrieve selected CellIDs from MATLAB, Python or R. The original files stay unchanged.
 
-## Start from a GitHub checkout
+## Start with synthetic data
 
-Clone the repository or extract GitHub’s source ZIP. Use Python 3.9+ from the project folder. Run the first command once to assemble the full-resolution demo from eight local parts and verify its SHA-256 checksum. Run the second command to open the viewer in your default browser.
+**Windows x64** — Extract the entire portable ZIP and double-click **MosaicData.exe**. Keep its console open. It includes the Python runtime and opens your default browser. Current Edge or Chrome is recommended. The launcher is unsigned and native Windows execution remains unverified.
 
-```sh
-python tools/prepare_demo.py
-python bridge.py
-```
+**GitHub checkout or source archive** — In the project folder, run `python bridge.py` with Python 3.9+ and a modern browser. Use `python3` if needed. No external viewer packages or data downloads are required.
 
-On macOS or Linux, use `python3` if needed. For a quick start with the 4× preview alone, run `python bridge.py --low-res`. The prepared source and Win64 distributions already contain the complete story. See [build instructions](TESTING.md#rebuild) for creating the portable Windows ZIP from this repository.
+1. The [synthetic immune field](demo/synthetic/README.md) opens in **T cells**. The **Gates** panel shows a CD3 threshold of 0.5. CD3p is 1 at or above the threshold, 0 below and blank when CD3 is missing. Cell 1 is exactly 0.5. The example threshold is for simulated data only.
+2. Click **Positive** to select 164 cells. Open **Cells** and click the selected count to restrict the table. The original CD3 measurement and CD3p result appear together. **Negative** selects 491 cells. The one missing value belongs to neither population. Percentages use measured cells as the denominator.
+3. With **Link data** enabled, change **Channels** to **Epithelium**. CD3 and CD3p leave the table while your selection stays in place. Switch back to **T cells** to see both columns again. Turn off **Link data** to inspect all fields. Eye toggles and waypoints also update the linked views.
+4. In **Gates**, drag the vertical cutoff or type `0.75`. The histogram and counts preview your edit. Click **Update CD3p** to commit it to the session. There are now 116 positives. Click **Positive** again to replace your previous selection. A selection is a snapshot of CellIDs.
+5. Choose **CD8**, enter `0.5`, and click **Create CD8p**. Choose **Color by → Group gates** to combine the markers in their channel colors. Pick **Group intensity** to compare normalized continuous values instead. Switch between the cell and nuclear boundaries without changing the measurements.
+6. Open **Scatter** to see threshold lines on matching axes. Drag a rectangle to select cells or Shift-drag to add them. The **CSV** button exports the selection. In **Gates**, **All cells · CSV** exports the full table. Both include all measurements and applied binary columns, even when hidden. Use the trash button to remove a derived column.
 
-## Start on Windows x64
+Drag the image to pan, scroll to zoom, click a label to select and Shift-click to toggle additional labels. Press **0** to fit, **M** for the image alone or **F** to expand the image. To end the session, use the information button or press Ctrl+C in the console.
 
-1. Extract the entire Win64 ZIP to a local folder. Open **MosaicData.exe**. Keep its console window open. The viewer uses your default browser. Current Edge or Chrome is recommended.
-2. The first view shows MCMICRO Exemplar-001. Search for **2221** in the **Cell ID** box and press Enter. Check the selected row and the yellow highlight. Its whole-cell area is 115 pixels.
-3. Under **Segmentation**, set **Color by** to **CD45**, try **Fill + outline**, then switch between **Cell** and **Nucleus**. The measurements still come from the same whole-cell table.
-4. In **Scatter**, drag a rectangle to gate cells. Use **Fit selection** to locate the group. Click the selected count to restrict the table and **CSV** to save the selected rows.
-5. Use **Files → 4× preview** to try a reduced Mosaic story with the exact same full-resolution masks and table. Search for 2221 again. The resolution button in the header shows image size, mask size, alignment method and unmatched IDs.
-6. Use the information button and **End local session**, or press Ctrl+C in the console. Closing only the browser tab keeps the server running.
+## Link channels and measurements
 
-The Win64 package includes its Python runtime. It needs no Python setup or internet connection for viewing. The executable is unsigned. Native Windows verification remains pending. For other platforms, run `python3 bridge.py` from the source folder with Python 3.9+ and a modern browser. Use `--low-res` to start on the smaller example.
+Exact channel and column names have priority. A unique match ignoring case, spaces, underscores, hyphens and periods also works. CD3 and CD3e are distinct. Unmatched channels are listed in the sidebar. When nothing matches, all columns stay available. The linked table includes the ID, active measurements, matching binary columns, centroids and area where available. Click a matched channel name to color its mask by the measurement.
 
-Drag to pan, scroll to zoom, click a label to select and Shift-click to toggle additional labels. Press **0** to fit, **M** for the image alone or **F** to expand the image. Waypoints can change orientation, zoom and channels. Use the eye buttons and sliders to adjust the image.
+The **Gates** histogram always covers the full table, independent of search, selection, contrast and zoom. Thresholds are in the table's units. Real datasets get no preset thresholds. A source column such as CD3p is protected. Imported 0/1 or true/false calls with matching marker names can be displayed without inferring a cutoff. Updating the table recalculates compatible rules and drops any whose input disappeared or output is now supplied.
+
+**Group intensity** scales each active numeric measurement by its full-table minimum and maximum. **Group gates** mixes only positive markers using their active channel colors. Co-positive colors add, capped at full brightness. Gray-blue means all measured calls are negative. A cell with no positive call and an unknown required marker is shown as missing. Neither view rescales the underlying data. Thresholds are session settings. Export calls as CSV or keep the exact rule list with your analysis script.
+
+## Open Exemplar-001
+
+Use **Files → 4× preview** for the small MCMICRO story and full-resolution masks. The portable package and prepared source ZIP also include the full story under **Files → Exemplar-001**. After a GitHub checkout only, run `python tools/prepare_demo.py` once to reassemble the full story from eight local parts. Try searching for CellID 2221 at both resolutions. Its whole-cell area is 115 pixels in each.
+
+Use `--synthetic`, `--low-res` or `--exemplar` to launch a specific demo. See [testing and build instructions](TESTING.md#rebuild) to build a Windows ZIP.
 
 ## Open your files
 
@@ -50,7 +55,9 @@ The image rendering is a display representation. Measurements come directly from
 
 ## Run scripts
 
-Start in the extracted project folder. Each client can launch a session, or attach to a running one using **API → Copy session URL**. Keep the URL private. Use one viewer tab per session. Several analysis clients can share it.
+For the two-marker synthetic example, run `addpath('matlab')` then `exampleGates` in MATLAB, `python python/example_gates.py` in Python, or `source("R/example_gates.R")` in R. Each example defines CD3p and CD8p and selects CD3-positive cells.
+
+The examples below open Exemplar-001. Start in the extracted project folder. Each client can launch a session, or attach to a running one using **API → Copy session URL**. Keep the URL private. Use one viewer tab per session. Several analysis clients can share it.
 
 | Client | Start the example | Get selected IDs | Guide |
 | --- | --- | --- | --- |

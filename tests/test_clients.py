@@ -1,10 +1,14 @@
 """Exercise the Python client over a real loopback bridge, without opening tabs."""
 import csv
 import io
+import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,8 +24,124 @@ def read(v, suffix):
 
 
 class Clients(unittest.TestCase):
+    def test_demo_modes_and_version(self):
+        has_full = (DEMO / 'Exemplar-001.html').is_file()
+        for flags, name, synthetic in (([], 'story.html', True),
+                                       (['--exemplar'], 'Exemplar-001.html', False),
+                                       (['--low-res'], 'Exemplar-001-4x.html', False),
+                                       (['--synthetic'], 'story.html', True)):
+            with self.subTest(flags=flags), tempfile.TemporaryDirectory() as tmp:
+                ready = Path(tmp) / 'ready.json'
+                args = [sys.executable, ROOT / 'bridge.py', '--ready', ready, *flags]
+                proc = subprocess.Popen(args)
+                try:
+                    deadline = time.monotonic() + 15
+                    while not ready.exists() and proc.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                    info = json.loads(ready.read_text(encoding='utf-8'))
+                    if flags == ['--exemplar'] and not has_full:
+                        self.assertIn('prepare_demo.py', info['error'])
+                        self.assertEqual(proc.wait(timeout=5), 1)
+                        continue
+                    self.assertNotIn('error', info)
+                    with Viewer.attach(info['url']) as v:
+                        self.assertEqual(v._request('version'), {'apiVersion': 1, 'version': '0.2.0'})
+                        self.assertEqual(v.state()['version'], '0.2.0')
+                        cfg = v._request('config')
+                        self.assertEqual(cfg['inputs']['story']['name'], name)
+                        self.assertEqual(cfg.get('synthetic'), True if synthetic else None)
+                        self.assertEqual(read(v, 'gates.js'), (ROOT / 'src/gates.js').read_bytes())
+                        for source in ('full', 'low', 'synthetic'):
+                            if source == 'full' and not has_full:
+                                continue
+                            demo = v._request(source + '/config')
+                            if source != 'synthetic':
+                                self.assertNotIn('synthetic', demo)
+                                continue
+                            self.assertIs(demo['synthetic'], True)
+                            for role, file in [('story','story.html'), ('mask','cell.tif'),
+                                               ('nuclei','nuclei.tif'), ('table','cells.csv')]:
+                                self.assertEqual(demo['inputs'][role]['name'], file)
+                                self.assertEqual(read(v, 'synthetic/' + role),
+                                                 (DEMO / 'synthetic' / file).read_bytes())
+                        v._request('close', {})
+                    self.assertEqual(proc.wait(timeout=5), 0)
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+
+    def test_queued_gates_and_browser_report(self):
+        base = DEMO / 'synthetic'
+        with Viewer(base/'story.html', mask=base/'cell.tif', nuclei=base/'nuclei.tif',
+                    table=base/'cells.csv', open_browser=False) as v:
+            self.assertTrue(v._request('config')['synthetic'])
+            v.command(ids=[7], channels=['DNA'])
+            gates = [dict(marker='CD3', threshold=0.5), dict(marker='CD8', threshold=0)]
+            rev = v.command(gates=gates, selectGate='CD3p', group='T cells',
+                            linkGroup=True)['revision']
+            self.assertEqual(v.get_selection(), [7])
+            self.assertNotIn('selectGate', v.state())
+            self.assertEqual(v._request('changes')['command'], dict(
+                gates=gates, selectGate='CD3p', group='T cells', linkGroup=True))
+            view = dict(ids=[1, 3], gates=gates, group='T cells', linkGroup=True)
+            self.assertFalse(v._request('report', dict(seen=rev-1, view=view))['ok'])
+            self.assertEqual(v.get_selection(), [7])
+            v._request('report', dict(seen=rev, view=view, ready=True))
+            self.assertEqual(v.get_selection(), [1, 3])
+            self.assertEqual(v._request('changes')['command'], {})
+            v.select_gate('CD3p=0')
+            v.select([2])
+            self.assertEqual(v._request('changes')['command'], {'ids': [2]})
+            v.select_gate('CD3p=1')
+            v.set_gates([])
+            self.assertEqual(v._request('changes')['command'], {'gates': []})
+            self.assertEqual(v.state()['gates'], [])
+            self.assertEqual(v.get_selection(), [2])
+            v.update_table([{'CellID': 2, 'CD3': 0}])
+            rev = v.command(gates=gates, selectGate='Unknownp')['revision']
+            v._request('report', dict(seen=rev, ready=True, error='Unknown marker',
+                                      view=dict(ids=[2], gates=[], group='', linkGroup=False)))
+            state = v.state()
+            self.assertEqual(state['applied'], rev)
+            self.assertEqual(state['error'], 'Unknown marker')
+            self.assertEqual(state['ids'], [2])
+            self.assertEqual(state['gates'], [])
+            self.assertEqual(v._request('changes')['command'], {})
+
+    def test_reject_invalid_gate_commands_atomically(self):
+        with Viewer(DEMO/'Exemplar-001-4x.html', open_browser=False) as v:
+            v.select([2, 5])
+            v.set_gates([dict(marker='CD3', threshold=0.5)])
+            state, pending = v.state(), v._request('changes')
+            gate = dict(marker='CD3', threshold=0)
+            for fields in [dict(group=' '), dict(group=1), dict(linkGroup=1),
+                           dict(linkGroup='true'), dict(selectGate=''), dict(selectGate='p'),
+                           dict(selectGate='CD3p=2'), dict(selectGate='CD3p', ids=[7]),
+                           dict(gates=gate), dict(gates=[None]), dict(gates=[{}]),
+                           dict(gates=[dict(gate, marker=' ')]), dict(gates=[dict(gate, threshold='0')]),
+                           dict(gates=[dict(gate, threshold=True)]), dict(gates=[dict(gate, extra=0)]),
+                           dict(gates=[gate, dict(gate, marker=' cd3 ')], ids=[7])]:
+                with self.subTest(fields=fields), self.assertRaises(RuntimeError):
+                    v.command(**fields)
+            # Exercise nonfinite input at the HTTP boundary even if client JSON encoding rejects it.
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            for value in ('NaN', 'Infinity', '-Infinity', '1e309'):
+                body = '{"ids":[7],"gates":[{"marker":"CD3","threshold":' + value + '}]}'
+                request = urllib.request.Request(v.url+'command', body.encode(),
+                                                 {'Content-Type':'application/json'})
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    opener.open(request, timeout=5)
+                self.assertEqual(error.exception.code, 400)
+                error.exception.close()
+            self.assertEqual(v.state(), state)
+            self.assertEqual(v._request('changes'), pending)
+
     def test_real_files_and_cross_client(self):
-        with Viewer(DEMO / 'Exemplar-001.html', mask=DEMO / 'cell.ome.tif',
+        story = DEMO / 'Exemplar-001.html'
+        if not story.is_file():
+            story = DEMO / 'Exemplar-001-4x.html'
+        with Viewer(story, mask=DEMO / 'cell.ome.tif',
                     nuclei=DEMO / 'nuclei.ome.tif', table=DEMO / 'quantification.csv',
                     color_by='CD45', id_column='CellID', open_browser=False) as owner:
             self.assertEqual(owner.state()['colorBy'], 'CD45')
@@ -70,7 +190,7 @@ class Clients(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             Viewer(DEMO / 'does-not-exist.ome.tif', open_browser=False)
         with self.assertRaises(ValueError):
-            Viewer(DEMO / 'Exemplar-001.html', bounds=[0, 0, 0, 8], open_browser=False)
+            Viewer(DEMO / 'Exemplar-001-4x.html', bounds=[0, 0, 0, 8], open_browser=False)
         with Viewer(DEMO / 'Exemplar-001-4x.html', open_browser=False) as v:
             for bad_id in [0, -1, 1.1, 4294967296, True, '9']:
                 with self.assertRaises(ValueError):
@@ -99,7 +219,7 @@ class Clients(unittest.TestCase):
             self.assertTrue(read(v, 'updated').startswith(b'CellID,ECAD,score'))
         for invalid in [[[1.5]], [[np.nan]], [[-1]], [[2**32]], []]:
             with self.assertRaises(ValueError):
-                Viewer(DEMO / 'Exemplar-001.html', mask=invalid, open_browser=False)
+                Viewer(DEMO / 'Exemplar-001-4x.html', mask=invalid, open_browser=False)
 
 
 if __name__ == '__main__':
