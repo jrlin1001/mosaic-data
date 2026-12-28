@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 0.5.1</title>
+<title>Mosaic Data 0.6.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 </head><body>
@@ -21,6 +21,7 @@
  <div id="work">
   <div id="views">
   <div id="overviewPanel" hidden>
+   <div id="heightDivider" role="separator" aria-orientation="horizontal" aria-label="Overview height" title="Drag to resize the overview. Double-click to reset." tabindex="0" aria-valuemin="24" aria-valuemax="50" aria-valuenow="36"></div>
    <div class="overviewTitle"><h2 data-icon="fit">Overview</h2><span id="overviewGroup"></span></div>
    <div id="overviewFrame">
     <canvas id="overview" tabindex="0" aria-label="Full image. Click or drag to move the detail view. Scroll to zoom or use the arrow keys to pan." aria-busy="false"></canvas>
@@ -29,7 +30,7 @@
    <div class="overviewHint"><i data-icon="pointer"></i>Drag to pan<span> · Scroll to zoom</span></div>
   </div>
   <div id="divider" role="separator" aria-orientation="vertical" aria-label="Overview width" title="Drag to resize the overview. Double-click to reset." tabindex="0" aria-valuemin="15" aria-valuemax="40" aria-valuenow="23"></div>
-  <div class="stage">
+  <div class="detail"><div class="stage">
    <canvas id="field" aria-label="Tissue image. Click a cell, drag to pan or scroll to zoom."></canvas>
    <div class="zoom float"><button id="minus" title="Zoom out" data-icon="minus"></button><button id="fit" title="Fit sample to view">100%</button><button id="plus" title="Zoom in" data-icon="plus"></button><i class="pipe"></i><button id="home" title="Restore starting view" data-icon="fit"></button></div>
    <div class="float tools"><button id="raw" data-icon="layers" aria-pressed="false" title="Toggle image without annotations (M)"><span>Image only</span></button><button id="expand" title="Toggle full image (F)" data-icon="full"></button></div>
@@ -42,7 +43,7 @@
    <div id="gateLegend" hidden></div>
    <div id="scale"><span></span><i></i></div>
    <div id="toast" role="status" hidden></div><div id="busy">Opening dataset…</div><div id="bubble" hidden></div><div id="cursor" hidden></div>
-  </div>
+  </div></div>
   </div>
   <div id="drawer">
    <div id="tabs">
@@ -70,7 +71,7 @@
      <div id="plotOptions"><label title="Show original measurements on log axes in Scatter and Gates"><input id="plotRawTicks" type="checkbox">Raw ticks</label><button id="plotFit" hidden aria-pressed="true"></button></div>
      <small>Drag to select. Shift adds cells.</small>
     </div>
-    <div class="plotCanvas"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div>
+    <div class="plotCanvas"><div id="plotAxes"><strong id="plotXLabel"></strong><strong id="plotYLabel"></strong></div><div class="plotFrame"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div></div>
    </div>
   </div>
  </div>
@@ -92,7 +93,7 @@
     <p id="focusReference"></p>
   </section>
   <section id="mixPanel">
-    <div class="line heading"><h2 data-icon="tune">Channels</h2><span class="push"></span><button id="linkGroup" aria-pressed="true" data-icon="chain" title="Follow active channels in the table, plots, gates and selection">Link data</button><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
+    <div class="line heading"><h2 data-icon="tune">Channels</h2><span class="push"></span><button id="linkGroup" aria-pressed="true" data-icon="chain" title="Follow visible channels in Cells and Selection. Gates and Scatter always show all eligible measurements.">Link data</button><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
     <select id="group" aria-label="Channel group"></select>
     <div id="linkHint" hidden></div>
     <div id="channels"></div>
@@ -135,8 +136,8 @@
  <div id="help" hidden>
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Click the selected count to filter rows.</p>
- <p>Link data follows visible channels across the table, scatterplot and gate editor. Turn it off for all measurements. Select Group intensity or Group gates to mix values in the active channel colors.</p>
- <p>Use Sidebar (B) to give the image and plots more room. Split view (V) shows the whole image on the left. Click or drag there to move the detail view, scroll to zoom, or drag the divider to resize the overview. Double-click the divider to reset its width.</p>
+ <p>Gates and Scatter let you choose measurements from any channel group. Link data follows visible channels in Cells and Selection. Turn it off for all table columns. Select Group intensity or Group gates to mix values in the active channel colors.</p>
+ <p>Use Sidebar (B) to give the image and plots more room. On wide screens, Gates and Scatter place the plot on the left. Split view (V) shows the full image below the plot. Drag either divider to resize or double-click to reset. Click or drag the overview to move the detail view, or scroll to zoom.</p>
  <p>Gates and Scatter use natural logs. The default ln(1+x) axis keeps zeros and reflects negatives. The ln(x) option plots only positive values. Raw ticks in Scatter or Gate settings restores intensity labels. Enter ordinary cutoffs in measurement units. Linear and Raw restore linear spacing.</p>
  <p>Use Focus (G) for a single grayscale channel in both panes. In 2D, X is the reference and Y is the visible marker. Masks, gate previews, filters, opacity and selections stay synchronized. Use M to hide the overlays, and G again to restore the channel group.</p>
  <p>Scatter and 2D Gates use point density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. The Density button over the image shows spatial density of positive cells in the tissue.</p>

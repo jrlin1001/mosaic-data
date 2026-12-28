@@ -16,7 +16,7 @@ Raise the threshold to 0.75 to get 116 positive cells. The first four cells are 
 
 ## Explore the groups
 
-With group linking enabled, switch between these views and compare the visible measurement columns. The **Epithelium** group leaves CD3 out so you can check whether the gate reappears when you return to **T cells**.
+With group linking enabled, switch between these views and compare the visible measurement columns. The **Epithelium** group hides CD3 and CD3p in the linked table. CD3 remains available in Gates and Scatter. Returning to **T cells** shows its table columns again.
 
 | Group | Channels |
 | --- | --- |

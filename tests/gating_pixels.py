@@ -43,6 +43,8 @@ def check(browser, story, labels, rows):
         p.select_option('#marker','CD45')
         p.click('#gate2D')
         p.select_option('#markerY','ECAD')
+        # Keep the camera at one mask pixel per screen pixel regardless of dock width.
+        p.add_style_tag(content='#field{width:2511px;height:3139px}')
         idle(p)
         width, height = p.locator('#field').evaluate('c=>[c.width,c.height]')
         print(story.name, 'canvas', width, height)

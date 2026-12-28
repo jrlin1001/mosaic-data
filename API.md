@@ -68,7 +68,7 @@ The synthetic example accepts the following combined command.
 | Field | Behavior |
 | --- | --- |
 | group | Exact name in dataset.groupNames. Sets the channel mix and colors. An explicit channels list in the same command overrides visibility. |
-| linkGroup | Boolean. Follow active channels in the table, gate list, scatter axes and inspector. Defaults to true. |
+| linkGroup | Boolean. Follow active channels in the table and inspector. Gates and Scatter keep their measurement choices and axes independently of this setting. Defaults to true. |
 | gates | Replace the complete list of session rules. Each entry defines a single gate or a double-positive pair. An empty array clears derived gates. Locked definitions must remain unchanged. |
 | selectGate | Use CD3p or CD3p=1 for positives and CD3p=0 for negatives. Replaces the selection once after the browser applies the rules. Do not combine with ids. |
 | colorBy | Use an exact measurement or gate column, @group/intensity for an intensity mix or @group/gates for an additive positive-marker mix. |

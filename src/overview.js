@@ -94,29 +94,57 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose
     onMove(step[0]*width*f,step[1]*height*f,true)
   };
 
-  function setWidth(pct){
-    const size=Math.max(15,Math.min(40,pct));
-    panel.style.flexBasis=size+'%';
+  // The plot and standalone overview have independent preferred widths.
+  // Clamp temporarily on a small display without discarding a wider setting.
+  const work=el('work'),horizontal=el('heightDivider');
+  let tall=false,plotWidth=38,overviewWidth=23;
+  function layout(usePlot){
+    tall=usePlot;
+    const w=Math.max(1,work.clientWidth);
+    const min=tall?Math.max(23,Math.ceil(28200/w)):15;
+    const max=tall?Math.min(55,Math.floor(100*(w-439)/w)):40;
+    const size=Math.max(min,Math.min(max,tall?plotWidth:overviewWidth));
+    work.style.setProperty('--left-width',size+'%');
+    panel.style.flexBasis=overviewWidth+'%';
+    divider.setAttribute('aria-label',tall?'Plot width':'Overview width');
+    divider.title='Drag to resize the '+(tall?'plot':'overview')+'. Double-click to reset.';
+    divider.setAttribute('aria-valuemin',min);
+    divider.setAttribute('aria-valuemax',max);
     divider.setAttribute('aria-valuenow',Math.round(size))
   }
-  divider.onpointerdown=e=>{
-    if(e.button||!e.isPrimary)return;
-    resizeId=e.pointerId;divider.setPointerCapture(resizeId)
-  };
-  divider.onpointermove=e=>{
-    if(resizeId!==e.pointerId)return;
-    const r=el('views').getBoundingClientRect();
-    setWidth(100*(e.clientX-r.left)/r.width)
-  };
-  divider.onpointerup=divider.onpointercancel=divider.onlostpointercapture=e=>{
-    if(e.pointerId===resizeId)resizeId=null
-  };
-  divider.ondblclick=()=>setWidth(23);
-  divider.onkeydown=e=>{
-    const current=+divider.getAttribute('aria-valuenow');
-    const next={ArrowLeft:current-2,ArrowRight:current+2,Home:15,End:40,Enter:23}[e.key];
-    if(next===undefined)return;
-    e.preventDefault();e.stopPropagation();setWidth(next)
-  };
-  return {draw,invalidate,visible:()=>!panel.hidden}
+  function adjust(handle,pct){
+    const size=Math.max(+handle.getAttribute('aria-valuemin'),Math.min(+handle.getAttribute('aria-valuemax'),pct));
+    if(handle===horizontal){
+      work.style.setProperty('--overview-height',size+'%');
+      handle.setAttribute('aria-valuenow',Math.round(size))
+    }else{
+      if(tall)plotWidth=size;else overviewWidth=size;
+      layout(tall)
+    }
+  }
+  for(const handle of [divider,horizontal]){
+    const height=handle===horizontal,initial=()=>height?36:tall?38:23;
+    handle.onpointerdown=e=>{
+      if(e.button||!e.isPrimary)return;
+      resizeId=e.pointerId;handle.setPointerCapture(resizeId)
+    };
+    handle.onpointermove=e=>{
+      if(resizeId!==e.pointerId)return;
+      const r=work.getBoundingClientRect();
+      const span=r.bottom-el('tabs').getBoundingClientRect().bottom;
+      adjust(handle,height?100*(r.bottom-e.clientY)/span:100*(e.clientX-r.left)/r.width)
+    };
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
+      if(e.pointerId===resizeId)resizeId=null
+    };
+    handle.ondblclick=()=>adjust(handle,initial());
+    handle.onkeydown=e=>{
+      const current=+handle.getAttribute('aria-valuenow');
+      const step=height?{ArrowUp:2,ArrowDown:-2}:{ArrowLeft:-2,ArrowRight:2};
+      const next=e.key in step?current+step[e.key]:{Home:0,End:100,Enter:initial()}[e.key];
+      if(next===undefined)return;
+      e.preventDefault();e.stopPropagation();adjust(handle,next)
+    }
+  }
+  return {draw,invalidate,layout,visible:()=>!panel.hidden}
 }

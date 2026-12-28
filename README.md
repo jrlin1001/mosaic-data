@@ -1,10 +1,10 @@
-# Mosaic Data 0.5.1
+# Mosaic Data 0.6.0
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.5.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.6.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -15,9 +15,9 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 1. In **Gates → 1D**, choose **CD45**. Its cutoff is **≥ 1500** even though the histogram uses logarithmic spacing. Click **Positive** to select 2,198 cells, then clear the selection to see the gate colors.
 2. Choose **Focus** or press **G**. Only CD45 appears in grayscale. Adjust **Gain** to inspect the signal and press **M** to hide the overlay. Press **M** and **G** again to restore the overlay and the full channel group.
-3. In **Tissue → Gates → 2D**, choose **CD45** for X and **ECAD** for Y. Enter **1500** with **≥** on both axes. Keep **CD45pECADp** checked and click **Apply gates**.
+3. In **Gates → 2D**, choose **CD45** for X and **ECAD** for Y. Enter **1500** with **≥** on both axes. Keep **CD45pECADp** checked and click **Apply gates**.
 4. Choose **Focus Y** or press **G**. The tissue image now shows ECAD alone. X starts locked so CD45 stays fixed as the reference while you adjust the horizontal ECAD cutoff. Clear **Lock X** to move both lines.
-5. Choose **Segmentation → Show → Double positive**. At the original cutoffs, clicking **+ +** in the plot selects 510 cells. Compare the [four quadrant counts](demo/README.md#double-positive-example) and switch between cell and nuclear masks to inspect the same IDs.
+5. Choose **Segmentation → Show → Double positive**. At the original cutoffs, clicking **+ +** below the image selects 510 cells. Compare the [four quadrant counts](demo/README.md#double-positive-example) and switch between cell and nuclear masks to inspect the same IDs.
 
 **Shortcut** — Choose **Gate manager → Load gates** and open `demo/Exemplar-001.gates.json`. Choose **Edit** in the CD45pECADp row to open the 2D plot with both thresholds set.
 
@@ -27,7 +27,11 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Sidebar (B)** hides or restores the controls on the right. Both the image and the active plot expand, keeping your current region, thresholds and selection. **F** hides the sidebar and data drawer together.
 
-**Split view (V)** places a smaller, unrotated view of the whole story to the left of the detail view. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. Both panes show the same channels, focus gain, segmentation, gate preview, filters, opacity and selection. **G** isolates the same grayscale marker in both panes. **M** hides overlays in both panes. The overview samples masks at the displayed scale, so zoom into the detail view to inspect small cells. Drag the divider to set the overview width between 15% and 40%. Double-click it to restore 23%. You can also focus the divider and use the arrow keys or Enter.
+**Plot layout.** On wide screens, **Gates** and **Scatter** open a tall plot on the left, with the detail image on the right and the controls below it. Drag the vertical divider to adjust the plot width. On smaller windows, the controls and plot move below the image. Hide the sidebar with **B** to reclaim space.
+
+**Split view (V)** shows the whole story below the tall plot. Drag the horizontal divider up for a larger overview or down for more Y-axis space. Press **V** again for a full-height plot. In **Cells** and in compact windows, the overview sits beside the detail image.
+
+**Navigation.** The overview stays unrotated. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. Both panes show the same channels, focus gain, segmentation, gate preview, filters, opacity and selection. **G** isolates the same grayscale marker in both panes. **M** hides overlays in both panes. The overview samples masks at the displayed scale, so zoom into the detail view to inspect small cells. Use the arrow keys on a focused divider to adjust it. Double-click or press Enter to reset it.
 
 **Point density.** Scatter and 2D Gates color nearby measurements on a Jet-style scale from blue (sparse) through cyan, green and yellow to red (dense). Colors reflect local density relative to the current plot, so inspect counts for comparisons across samples. In Scatter, choose **Table color** to use the sidebar palette. Click or brush the original points for selection. The **Density** button over the image shows where positive cells cluster on tissue.
 
@@ -38,6 +42,10 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 **Grayscale focus.** In Gates, **G** isolates X for 1D or Y for 2D. In 2D, entering focus from **All calls** shows Y+ cells, including double positives. Change **Show** to see other populations. Use the arrow keys to step through Y markers with X as the reference. Focus gain is independent of the channel group. Focus needs a matching, individually available image channel. A pre-rendered RGB composite cannot separate its markers.
 
 **Tissue overlay.** In the **Gates** image view, brighter contours and subdued negatives distinguish the gate populations. Use **Segmentation → Show** to switch between **All calls** and **Positive only** in 1D. In 2D, choose **All calls**, **Any positive**, the X+ or Y+ population, or **Double positive**. X+ and Y+ each include double-positive cells. This filters the overlay only. Existing selections, counts and exported calls stay unchanged. Click a quadrant or population to change the selection. After adjusting a cutoff, select again to refresh the selected IDs.
+
+**Gating across groups.** The X and Y menus in **Gates** include every eligible numeric measurement, even when the corresponding image channel is hidden or absent. The cell identifier, centroid coordinates and existing binary calls are excluded. **Scatter** offers all numeric measurements. Changing channel groups, visibility, waypoints or **Link data** preserves your axes and draft thresholds. In 2D, lock X and use the arrow keys to review Y targets across groups.
+
+Try **Myeloid** with X = **CD11B ≥ 1200** and Y = **ECAD ≥ 1500**. Both demo stories give 2,400 double-positive cells. **Focus Y** displays ECAD without changing the Myeloid mix. The optional AND column is **CD11BpECADp**.
 
 **Linked measurements.** In **Cells**, switch channel groups. **Link data** follows active markers and their calls. Pairs appear when both markers are active. Turn linking off to see all measurements. Choose **Group gates** to mix positive markers in channel colors, or **Group intensity** to mix their normalized measurements.
 
