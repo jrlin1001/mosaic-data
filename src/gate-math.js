@@ -12,6 +12,7 @@ const GateMath=(()=>{
       case 'raw':return v;
       case 'ln':return v>0?Math.log(v):NaN;
       case 'log10':return v>0?Math.log10(v):NaN;
+      case 'log1p':return Math.sign(v)*Math.log1p(Math.abs(v))/Math.LN10;
       case 'asinh':return Math.asinh(v);
       case 'cycif':return v>-offset(dim)?Math.log(v+offset(dim)):NaN;
       default:return NaN
@@ -23,6 +24,7 @@ const GateMath=(()=>{
       case 'raw':return x;
       case 'ln':return Math.exp(x);
       case 'log10':return 10**x;
+      case 'log1p':return Math.sign(x)*Math.expm1(Math.abs(x)*Math.LN10);
       case 'asinh':return Math.sinh(x);
       case 'cycif':return Math.exp(x)-offset(dim);
       default:return NaN
@@ -33,6 +35,67 @@ const GateMath=(()=>{
   function fromDisplay(x,scale='raw',dim=1){
     const raw=inverse(x,scale,dim);
     return scale==='cycif'?Math.log(Math.max(Number.EPSILON,raw)):raw
+  }
+
+  // All coordinates here are already transformed. Only fit a sparse tail
+  // when it takes over 35% of the axis and contains under 0.5% of values.
+  // Keep the original array intact for counts, Auto and full-range review.
+  function fitRange(values,lo,hi){
+    const span=hi-lo;
+    if(!(span>0&&finite(span)))return null;
+    let n=0,left=0,right=0;
+    for(const v of values){
+      if(!finite(v))continue;
+      n++;
+      if(v<=lo+.35*span)left++;
+      if(v>=hi-.35*span)right++
+    }
+    const k=Math.ceil(n*.005)-1;
+    if(k<1||left>k&&right>k)return null;
+    const sorted=new Float64Array(n);
+    let i=0;
+    for(const v of values)if(finite(v))sorted[i++]=v;
+    sorted.sort();
+    const start=left<=k?sorted[k]:lo,end=right<=k?sorted[n-1-k]:hi;
+    if(!(end>start))return null;
+    const pad=.08*(end-start);
+    lo=Math.max(lo,start-pad);hi=Math.min(hi,end+pad);
+    let count=0;
+    for(const v of sorted)if(v<lo||v>hi)count++;
+    return count?{lo,hi,count}:null
+  }
+
+  // lo and hi are display coordinates. Use short numbers in measurement
+  // units for ticks. Place each label at its exact transformed coordinate.
+  function ticks(lo,hi,scale='raw',count=5,dim=1){
+    if(!finite(lo)||!finite(hi)||hi<lo||!finite(count))return [];
+    const span=hi-lo,raw=f=>inverse(lo+f*span,scale,dim);
+    if(!span)return finite(raw(0))?[{f:.5,label:String(+raw(0).toPrecision(6))}]:[];
+    const steps=Math.min(31,Math.max(1,Math.round(count)-1)),out=[];
+    const zero=(transform(0,scale,dim)-lo)/span;
+    for(let i=0;i<=steps;i++){
+      const at=i/steps,goal=raw(at);
+      const low=raw(Math.max(0,at-.22/steps)),high=raw(Math.min(1,at+.22/steps));
+      if(!finite(goal)||!finite(high-low))continue;
+      let value=goal;
+      if(zero>=0&&zero<=1&&i===Math.round(zero*steps))value=0;
+      else {
+        // Start with a coarse spacing, then refine until a multiple falls
+        // inside this tick's window. The windows leave space between labels.
+        const unit=10**Math.floor(Math.log10(high-low));
+        for(const step of [10*unit,5*unit,2*unit,unit]){
+          if(!(step>0&&finite(step)))continue;
+          const a=Math.ceil(low/step-1e-12),b=Math.floor(high/step+1e-12);
+          if(a>b)continue;
+          value=step*Math.max(a,Math.min(b,Math.round(goal/step)));break
+        }
+      }
+      const f=(transform(value,scale,dim)-lo)/span;
+      if(!finite(f))continue;
+      const label=String(+value.toPrecision(6));
+      if(label!==out.at(-1)?.label)out.push({f:Math.max(0,Math.min(1,f)),label})
+    }
+    return out
   }
   function call(v,d){
     if(!finite(v)||!finite(d.threshold))return null;
@@ -130,5 +193,5 @@ const GateMath=(()=>{
     return {threshold,peak:xi(peak),low:xi(Math.max(0,left-1)),
       high:Math.max(xi(right),quantile(a,.99)),n,bandwidth:h}
   }
-  return {scales,name,transform,inverse,rawCut,displayCut,fromDisplay,call,sample,suggest}
+  return {scales,name,transform,inverse,rawCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest}
 })();

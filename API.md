@@ -97,9 +97,11 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
+The default **Log +1** view spaces values by `sign(x) × log₁₀(1 + |x|)`. Use `{"marker":"CD45","threshold":1500}` for CD45 ≥ 1,500. Log +1 and Raw share this rule. The editor stores the original cutoff in both cases. The API's `log10` option selects the separate, unshifted logarithm for positive coordinates. Grayscale focus and the tissue population filter leave the rule, counts and selected IDs intact.
+
 Each rule creates one output. All rows are classified, regardless of the viewport or selection. A missing input yields a blank call, excluded from positive and negative selections and all quadrants. `selectGate="CD45pECADp=0"` selects **all three** measured quadrants other than double-positive. To select only double-negatives, use the − − button in the 2D editor or send explicit IDs.
 
-Wait for the browser to apply the revision, then inspect `state.gates`, `state.dataset.binaryColumns` and `state.dataset.gateCounts`. Counts per output include `positive`, `negative` and `missing`. The browser also reports `group`, `linkGroup`, `dataset.groupColumns` and `dataset.unmatchedChannels`. The selection endpoint returns IDs only.
+Wait for the browser to apply the revision, then inspect `state.gates`, `state.dataset.binaryColumns` and `state.dataset.gateCounts`. Counts per output include `positive`, `negative` and `missing`. The browser also reports `group`, `linkGroup`, `dataset.groupColumns` and `dataset.unmatchedChannels`. While Focus is active, `state.dataset.focusChannel` reports the grayscale image channel (X in 1D or Y in 2D). Otherwise it is `null`. The `state.channels` array still describes the channel group. The selection endpoint returns IDs only.
 
 ### Persistence and limits
 

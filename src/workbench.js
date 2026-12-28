@@ -4,18 +4,18 @@
 function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWrite,onError,
                      isLocked=()=>false,canReplace=()=>false}){
   const root=el('gates'), qColors=['#617494','#ff6985','#39d9a0','#ffdc69'];
-  const fmt=n=>n.toLocaleString('en-US'), short=n=>Number.isFinite(n)?String(+n.toPrecision(5)):'—';
+  const fmt=n=>n.toLocaleString('en-US');
   const pct=(n,total)=>total?(100*n/total).toFixed(1)+'%':'—';
   const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
   function axisFields(tag,id){
     return '<div class="ge-axis" id="axis'+tag+'">'+
-      '<label for="marker'+id+'">'+tag+'</label><select aria-label="'+tag+' marker" id="marker'+id+'"></select>'+
+      '<label for="marker'+id+'" title="'+(id?'Y target':'X marker or 2D reference')+'">'+tag+'</label><select aria-label="'+tag+' marker" id="marker'+id+'"></select>'+
       '<select id="gateOp'+id+'" aria-label="'+tag+' comparison"><option value=">=">≥</option><option value=">">&gt;</option></select>'+
       '<input type="number" step="any" id="cut'+id+'" aria-label="'+tag+' positive threshold"></div>'
   }
   function scaleControl(tag,id){
     return '<label>'+tag+' scale<select id="gateScale'+id+'" aria-label="'+tag+' scale">'+
-      '<option value="raw">Raw</option><option value="ln">ln</option><option value="log10">log₁₀</option>'+
+      '<option value="log1p">Log +1</option><option value="raw">Raw</option><option value="ln">ln</option><option value="log10">log₁₀</option>'+
       '<option value="asinh">asinh</option><option value="cycif">CyCIF</option></select></label>'
   }
   root.innerHTML=`
@@ -33,7 +33,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       ${axisFields('Y','Y')}
       <div class="ge-scales">${scaleControl('X','')}${scaleControl('Y','Y')}</div>
       <div class="ge-pair-options">
-        <label title="Fix the X marker and cutoff while stepping through Y"><input id="gateLock" type="checkbox">Lock X</label>
+        <label title="Keep X fixed as a reference while stepping through Y targets"><input id="gateLock" type="checkbox">Lock X reference</label>
         <label title="Create a double-positive column from X and Y"><input id="gatePair" type="checkbox" checked><span id="pairName">Double positive</span></label>
       </div>
       <div class="ge-actions">
@@ -48,7 +48,16 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
         <canvas id="hist" aria-label="Distribution of marker values. Drag the threshold line or edit the cutoff."></canvas>
         <canvas id="gateScatter" aria-label="Two-marker density. Drag a line to move one cutoff, or the intersection to move both."></canvas>
       </div>
-      <div class="ge-hints"><span id="histMin"></span><span id="gateHint"></span><span id="histMax"></span></div>
+      <div class="ge-hints">
+        <div id="gateRange" hidden>
+          <div class="ge-switch">
+            <button id="gateFit" aria-pressed="true" title="Fit the main distribution and keep outliers at the edges">Fit</button>
+            <button id="gateFull" aria-pressed="false" title="Show the entire measured range">Full</button>
+          </div>
+          <span id="gateEdges"></span>
+        </div>
+        <span id="gateUnits"></span><span id="gateHint"></span>
+      </div>
     </div>
     <div class="ge-right">
       <div class="ge-singles">
@@ -70,7 +79,9 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
       <label class="ge-check"><input type="checkbox" id="gateZero">Estimate from rows with positive marker values only</label>
       <p><strong>Plot scales</strong></p>
-      <p>Raw, ln, log₁₀ and asinh use cutoffs in the original measurement units. Log plots omit nonpositive coordinates. All finite measurements still count.</p>
+      <p><strong>Log +1</strong> displays log₁₀(1 + x) so zero stays visible. Negative values use the reflected curve. Auto uses the same transformation as the plot. Axis labels and ordinary cutoffs use original measurement units.</p>
+      <p>When fewer than 0.5% of measurements occupy over 35% of a log +1 axis, Fit places these outliers at the edges. Full restores their exact positions. Both views use every measured value for gate calls.</p>
+      <p>Raw, ln, log₁₀ and asinh are also available. The ln and log₁₀ plots omit nonpositive coordinates. All finite measurements still count.</p>
       <p>CyCIF uses a natural log cutoff. Auto and the plot use ln(x + 3) in 1D and ln(x + 5) in 2D. Calls use x &gt; exp(cutoff). The plot line shows the actual decision boundary.</p>
       <small>Use the arrows to review markers. Enter applies and advances. Esc discards preview edits. Lock X keeps the reference fixed during 2D review.</small>
     </dialog>`;
@@ -86,8 +97,11 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     return button
   });
   let table,base,links=[],names=[],two=false,active=false,pairTouched=false,state=null;
-  let dim=1,density=null,drag=null,autoText='',accent='#54e4b7',pairRule=null,existingPair=false;
+  let dim=1,density=null,drag=null,autoText='',accent='#54e4b7',pairRule=null,existingPair=false,fitPlots=true;
   const axes=()=>two?[X,Y]:[X];
+  // Raw and Log +1 are two views of the same raw rule. Remember each
+  // marker's display preference through rebinds without changing the API.
+  const viewScales=new Map();
   const locked=a=>isLocked(a.marker.value)||(two&&a===X&&lock.checked)||
     table.defs.some(d=>d.pair?.includes(a.marker.value)&&isLocked(GateMath.name(d)));
   const label=k=>[...base.binary].find(([,d])=>d.marker===k)?.[0]||k+'p';
@@ -110,11 +124,11 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     a.replace=!!(a.saved?.replace||canReplace(marker));
     a.imported=!a.saved&&!a.replace&&base.binary.has(a.output);
     a.conflict=!a.imported&&!GateData.allowed(base,marker,a.replace);
-    a.scale.value=a.saved?.scale||'raw';
+    a.scale.value=a.saved?.scale&&a.saved.scale!=='raw'?a.saved.scale:viewScales.get(marker)||'log1p';
     a.op.value=a.saved?.op||(a.scale.value==='cycif'?'>':'>=');
-    const [lo,hi]=base.ranges.get(marker)||[0,1];
     a.cut.placeholder=a.imported?'Imported':a.conflict?'Unavailable':'Cutoff';
-    a.cut.value=a.imported||a.conflict?'':String(a.saved?.threshold??+(lo/2+hi/2).toPrecision(7));
+    a.cut.value=a.imported||a.conflict?'':String(a.saved?.threshold??'');
+    a.seedCut=!a.imported&&!a.conflict&&!a.saved;
     a.suggestion=null;a.modified=false
   }
   function restrict(a){
@@ -125,7 +139,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     a.op.disabled=a.cut.disabled||a.scale.value==='cycif';
     a.cut.title=a.imported?'Supplied gate. Use Gate manager to enable replacement.':
       fixed?'Locked threshold':a.scale.value==='cycif'?'Natural log cutoff. Positive if the raw value exceeds exp(cutoff).':'Cutoff in raw measurement units';
-    a.scale.title=a.scale.value==='cycif'?'CyCIF display with a natural log cutoff':'Display scale. The cutoff is in raw units.'
+    a.scale.title=a.scale.value==='cycif'?'CyCIF display with a natural log cutoff':
+      a.scale.value==='log1p'?'Signed log₁₀(1 + |x|). Tick labels and cutoff are in raw units.':'Display scale. The cutoff is in raw units.'
   }
   // Keep a supplied binary column distinct from a threshold inferred on new data.
   function rule(a){
@@ -133,12 +148,12 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     const t=a.cut.valueAsNumber;
     if(!Number.isFinite(t)||a.conflict||!key(a))return null;
     const r={marker:key(a),threshold:t};
-    if(a.scale.value!=='raw')r.scale=a.scale.value;
+    if(!['raw','log1p'].includes(a.scale.value))r.scale=a.scale.value;
     if(a.op.value==='>'||r.scale==='cycif')r.op='>';
     if(a.replace)r.replace=true;
     if(!Number.isFinite(GateMath.rawCut(r))||(r.scale==='cycif'&&GateMath.rawCut(r)<=0))return null;
     const old=a.saved;
-    return old&&old.threshold===t&&(old.scale||'raw')===a.scale.value&&
+    return old&&old.threshold===t&&(old.scale||'raw')===(r.scale||'raw')&&
       (old.op||(old.scale==='cycif'?'>':'>='))===a.op.value?old:r
   }
   const call=(r,a)=>a.imported?GateData.status(table,a.output,r):GateMath.call(r[a.rule.marker],a.rule);
@@ -156,19 +171,41 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       a.numbers=v;
       if(lo===Infinity){lo=0;hi=1}
       if(lo===hi){const pad=Math.abs(lo)*.05||.5;lo-=pad;hi+=pad}
-      a.lo=lo;a.hi=hi
+      a.full={lo,hi};
+      a.fit=scale==='log1p'?GateMath.fitRange(v,lo,hi):null
+    }
+    setRange();
+    const units=el('gateUnits');
+    const logged=axes().filter(a=>a.scale.value==='cycif');
+    const label=a=>a.scale.selectedOptions[0].textContent;
+    const scale=!two||label(X)===label(Y)?label(X):'X '+label(X)+' · Y '+label(Y);
+    units.textContent=scale+' · raw ticks'+(logged.length?' · '+logged.map(a=>a.tag).join('/')+' ln cutoff':'');
+    units.title=units.textContent
+  }
+  function setRange(){
+    for(const a of axes()){
+      const {lo,hi}=fitPlots&&a.fit?a.fit:a.full;
+      a.lo=lo;a.hi=hi;
+      // Only seed new gates. Switching Fit / Full must never move a cutoff.
+      if(a.seedCut)
+        a.cut.value=String(+GateMath.fromDisplay(lo/2+hi/2,a.scale.value,dim).toPrecision(7));
+      a.seedCut=false
     }
     const bins=X.bins=new Uint32Array(80);
-    let plotted=0;
+    let plotted=0,edges=0;
     for(let i=0;i<X.numbers.length;i++){
-      const x=X.numbers[i];
-      if(!Number.isFinite(x)||(two&&!Number.isFinite(Y.numbers[i])))continue;
+      const x=X.numbers[i],y=two?Y.numbers[i]:NaN;
+      if(!Number.isFinite(x)||(two&&!Number.isFinite(y)))continue;
       plotted++;
+      if(x<X.lo||x>X.hi||two&&(y<Y.lo||y>Y.hi))edges++;
       bins[clamp(Math.floor((x-X.lo)/(X.hi-X.lo)*bins.length),0,bins.length-1)]++
     }
     X.plotted=plotted;density=null;
-    el('histMin').textContent=two?'':short(X.lo);
-    el('histMax').textContent=two?'':short(X.hi)
+    el('gateRange').hidden=!axes().some(a=>a.fit);
+    el('gateFit').setAttribute('aria-pressed',String(fitPlots));
+    el('gateFull').setAttribute('aria-pressed',String(!fitPlots));
+    el('gateEdges').textContent=edges?fmt(edges)+' at edges':'';
+    el('gateEdges').title=edges?'Full shows all '+fmt(edges)+' outliers at their measured positions. Counts include all measured cells.':''
   }
   function resetPlot(){
     autoText='';pairTouched=false;drag=null;
@@ -196,6 +233,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   }
   function configure(t,src,matched,editable,pick){
     const fresh=base!==src,priorY=key(Y);
+    if(fresh){viewScales.clear();fitPlots=true}
     base=src;table=t;links=matched;names=editable;
     if(fresh||names.length<2)two=false;
     if(!two||!names.includes(key(X)))lock.checked=false;
@@ -252,6 +290,14 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     active=enabled;
     if(active){draw();publish()}else onPreview(null)
   }
+  function axisState(){return {x:key(X),y:two?key(Y):null,two,lockX:two&&lock.checked}}
+  // Called while the image preview updates. Avoid publishing recursively.
+  function setReference(enabled){
+    if(!two||lock.checked===!!enabled)return;
+    lock.checked=!!enabled;restrict(X);
+    el('gateAuto').disabled=axes().every(a=>a.cut.disabled);
+    draw()
+  }
   function equation(a){
     const val=a.rule?.threshold;
     const cut=Number.isFinite(val)?String(val):'…';
@@ -284,7 +330,17 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       a.cut.title=units+' · '+equation(a)
     }
     const form=el('formula');
-    form.textContent=two?key(X)+' × '+key(Y):equation(X);
+    if(two){
+      const parts=axes().map(a=>{
+        const tag=document.createElement('span');
+        tag.className='ge-'+a.tag;
+        tag.textContent=a.tag+' · '+key(a);
+        const role=document.createElement('small');
+        role.textContent=a===X?'reference':'target';
+        tag.append(role);return tag
+      });
+      form.replaceChildren(...parts)
+    }else form.textContent=equation(X);
     form.title=axes().map(equation).join('  ·  ');
     el('frequency').textContent=valid?pct(counts[two?3:1],total)+(two?' double positive':' positive'):'';
     const details=[];
@@ -299,7 +355,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
         if(!(f>=0&&f<=1))details.push(a.tag+' cutoff off plot')
       }
       if(!details.length)details.push(fmt(total)+' measured');
-      if(axes().some(a=>!a.cut.disabled))details.push(two?'Drag lines or intersection':'Drag to adjust')
+      if(axes().some(a=>!a.cut.disabled))details.push(two?'Drag cutoffs':'Drag to adjust')
     }
     hint.textContent=details.join(' · ');
     hint.title=hint.textContent;
@@ -380,10 +436,11 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   // Canvas geometry is expressed in CSS pixels so hit testing works at any
   // Windows display scale. Only the cached density map depends on the data.
   const fit=(n,a)=>(n-a.lo)/(a.hi-a.lo);
-  const pos=a=>a.rule&&!a.imported?fit(GateMath.displayCut(a.rule,dim),a):NaN;
+  const pos=a=>a.rule&&!a.imported?
+    fit(GateMath.transform(GateMath.rawCut(a.rule),a.scale.value,dim),a):NaN;
   function region(canvas){
     const w=canvas.clientWidth,h=canvas.clientHeight;
-    if(canvas===hist)return {w,h,l:0,t:0,pw:w,ph:h};
+    if(canvas===hist)return {w,h,l:0,t:0,pw:w,ph:h-22};
     const l=w<280?34:48,t=9;
     return {w,h,l,t,pw:w-l-9,ph:h-t-21}
   }
@@ -432,12 +489,28 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;
       ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke()
     }
-    for(let i=1;i<4;i++){
-      const vx=l+pw*i/4,vy=t+ph*i/4;
-      line(l,vy,right,vy,'#ffffff10');
-      if(two)line(vx,t,vx,bottom,'#ffffff10')
+    // Tick values always use measurement units. The grid, density, cutoff
+    // and drag target share a single transformed domain on each axis.
+    const ticks=(a,n)=>GateMath.ticks(a.lo,a.hi,a.scale.value,n,dim);
+    ctx.font=(w<280?'10':'11')+'px Interface, system-ui';
+    ctx.fillStyle='#c4cada';ctx.textAlign='center';ctx.textBaseline='top';
+    let edge=-Infinity;
+    for(const {f,label} of ticks(X,clamp(Math.floor(pw/72)+1,2,10))){
+      const vx=l+pw*f,width=Math.min(ctx.measureText(label).width,pw/2-4);
+      const tx=clamp(vx,l+width/2+3,right-width/2-3);
+      if(tx-width/2<edge+5)continue;
+      line(vx,t,vx,bottom,'#ffffff19');
+      line(vx,bottom,vx,bottom+3,'#acb6cd8c');
+      ctx.fillText(label,tx,bottom+5,Math.max(1,width+1));edge=tx+width/2
     }
     if(two){
+      ctx.textAlign='right';ctx.textBaseline='middle';
+      for(const {f,label} of ticks(Y,clamp(Math.floor(ph/36)+1,2,7))){
+        const vy=bottom-ph*f;
+        line(l,vy,right,vy,'#ffffff19');
+        line(l-3,vy,l,vy,'#acb6cd8c');
+        ctx.fillText(label,l-6,vy,l-7)
+      }
       if(Number.isFinite(x)&&Number.isFinite(y)){
         const xx=clamp(x,l,right),yy=clamp(y,t,bottom);
         for(let i=0;i<4;i++){
@@ -446,17 +519,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
         }
       }
       ctx.drawImage(renderDensity(pw,ph),l,t,pw,ph);
-      ctx.font='10px system-ui';ctx.fillStyle='#a2a8ba';
-      ctx.textAlign='right';ctx.textBaseline='middle';
-      for(let i=0;i<=2;i++){
-        ctx.fillText(short(Y.lo+(Y.hi-Y.lo)*i/2),l-6,bottom-ph*i/2,l-7)
-      }
-      ctx.textBaseline='top';
-      for(let i=0;i<=2;i++){
-        ctx.textAlign=['left','center','right'][i];
-        ctx.fillText(short(X.lo+(X.hi-X.lo)*i/2),l+pw*i/2,bottom+5,pw/3)
-      }
     }else {
+      for(let i=1;i<4;i++)line(l,t+ph*i/4,right,t+ph*i/4,'#ffffff10');
       const peak=Math.max(1,...X.bins),width=pw/X.bins.length;
       for(let i=0;i<X.bins.length;i++){
         if(!X.bins[i])continue;
@@ -480,11 +544,15 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     }
     if(inX){
       const color=two?qColors[2]:qColors[3];
+      line(x,t,x,bottom,'#0c101bc4',4);
+      if(two&&lock.checked)ctx.setLineDash([6,3]);
       line(x,t,x,bottom,color,2);
+      ctx.setLineDash([]);
       ctx.fillStyle=color;ctx.beginPath();
       ctx.moveTo(x-6,t);ctx.lineTo(x+6,t);ctx.lineTo(x,t+8);ctx.fill()
     }
     if(inY){
+      line(l,y,right,y,'#0c101bc4',4);
       line(l,y,right,y,qColors[1],2);
       ctx.fillStyle=qColors[1];ctx.beginPath();
       ctx.moveTo(l,y-6);ctx.lineTo(l,y+6);ctx.lineTo(l+8,y);ctx.fill()
@@ -540,6 +608,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       a.suggestion=null;autoText='';a.modified=true;update()
     };
     a.scale.onchange=()=>{
+      if(['raw','log1p'].includes(a.scale.value))viewScales.set(key(a),a.scale.value);
       if(!a.imported){
         const raw=a.rule?GateMath.rawCut(a.rule):NaN;
         if(a.scale.value==='cycif'){
@@ -561,6 +630,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   el('gatePrev').onclick=()=>step(-1);
   el('gateNext').onclick=()=>step(1);
   el('gateAuto').onclick=autoGate;
+  el('gateFit').onclick=()=>{fitPlots=true;setRange();update()};
+  el('gateFull').onclick=()=>{fitPlots=false;setRange();update()};
   el('gateOptions').onclick=()=>settings.showModal();
   el('gateOptionsClose').onclick=()=>{
     const bound=el('gateBound');
@@ -582,5 +653,5 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     }
   });
   new ResizeObserver(draw).observe(root.querySelector('.ge-chart'));
-  return {configure,draw,focus,pair:showPair,setActive,preview,dirty,applied:()=>!!state?.applied}
+  return {configure,draw,focus,pair:showPair,setActive,axes:axisState,setReference,preview,dirty,applied:()=>!!state?.applied}
 }

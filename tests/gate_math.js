@@ -10,6 +10,21 @@ const {GateData:G,GateMath:M,measurements,csvRows}=runInThisContext(
   '(()=>{'+scripts+'\nreturn {GateData,GateMath,measurements,csvRows}})()');
 const parse=csv=>G.source(measurements(csv));
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-11*Math.max(1,Math.abs(y)),[x,y].join(' vs '));
+for(const v of [-1500,-1,0,.01,1,1500]){
+  const u=M.transform(v,'log1p');
+  close(u,Math.sign(v)*Math.log10(1+Math.abs(v)));
+  close(M.inverse(u,'log1p'),v);
+  close(M.fromDisplay(u,'log1p'),v)
+}
+// Log-axis fitting may compress a sparse tail. Keep the input and full range intact.
+const sparse=[0,...Array.from({length:400},(_,i)=>3+i/400),4,NaN];
+const before=sparse.slice();
+const fit=M.fitRange(sparse,0,4);
+assert.equal(fit.count,1);
+assert.ok(fit.lo>0&&fit.lo<3&&fit.hi===4);
+assert.deepEqual(sparse,before);
+assert.equal(M.fitRange([0,1,2,3,4],0,4),null);
+assert.equal(M.fitRange([5,5],5,5),null);
 const values=(t,k)=>t.rows.map(r=>G.status(t,k,r));
 const single={marker:'CD3',threshold:1};
 const other={marker:'CD8',threshold:2};

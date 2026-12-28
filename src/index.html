@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 0.3.0</title>
+<title>Mosaic Data 0.4.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 </head><body>
@@ -22,8 +22,9 @@
    <div class="zoom float"><button id="minus" title="Zoom out" data-icon="minus"></button><button id="fit" title="Fit sample to view">100%</button><button id="plus" title="Zoom in" data-icon="plus"></button><i class="pipe"></i><button id="home" title="Restore starting view" data-icon="fit"></button></div>
    <div class="float tools"><button id="raw" data-icon="layers" aria-pressed="false" title="Toggle image without annotations (M)"><span>Image only</span></button><button id="expand" title="Toggle full image (F)" data-icon="full"></button></div>
    <div id="gateViews" class="float" hidden>
+    <button id="gateFocus" data-icon="cross" aria-pressed="false" title="Show the active marker in grayscale (G)"><span id="focusButton">Focus</span></button><i class="pipe"></i>
     <button data-view="gates" aria-pressed="true">Gates</button>
-    <button data-view="intensity" aria-pressed="false" title="Color labels by the X marker measurement">Intensity</button>
+    <button data-view="intensity" aria-pressed="false" title="Color labels by the active marker measurement">Intensity</button>
     <button data-view="density" aria-pressed="false" title="Relative spatial density of positive cells">Density</button>
    </div>
    <div id="gateLegend" hidden></div>
@@ -44,7 +45,7 @@
    <div id="sheet"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><p id="noResults" hidden>No matching cells in this field.</p></div>
    <div id="gates" hidden></div>
    <div id="plotPanel" hidden>
-    <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label><small>Drag to select a group. Shift adds cells.</small></div>
+    <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label><label>Scale<select id="plotScale" title="Log uses log₁₀(1 + intensity) and keeps zeros"><option value="log1p">Log</option><option value="raw">Linear</option></select></label><button id="plotFit" hidden aria-pressed="true"></button><small>Drag to select. Shift adds cells.</small></div>
     <div class="plotCanvas"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div>
    </div>
   </div>
@@ -55,11 +56,18 @@
     <div class="line heading"><h2 data-icon="layers">Segmentation</h2><button class="switch" id="visible" aria-label="Show segmentation" aria-pressed="true"></button></div>
     <div class="seg"><button id="cell" aria-pressed="true">Cell</button><button id="nucleus" aria-pressed="false">Nucleus</button></div>
     <label class="line">Display<select id="mode"><option value="outline">Outline</option><option value="fill">Fill</option><option value="both">Fill + outline</option><option value="center">Centroid</option></select></label>
-    <label class="line">Color by<select id="color"><option value="">Single color</option><option value="CellID">Cell ID</option></select></label>
+    <label class="line" id="filterRow" hidden>Show<select id="gateFilter" aria-label="Gate populations in tissue" title="Filter only the gate overlay. Counts and saved calls stay unchanged."></select></label>
+    <label class="line"><span id="colorLabel">Color by</span><select id="color"><option value="">Single color</option><option value="CellID">Cell ID</option></select></label>
     <div id="previewKey" hidden></div><div id="gradient" hidden><span id="lo"></span><i></i><span id="hi"></span></div>
     <div id="categories" hidden></div><label class="line opacity">Opacity <input type="range" id="alpha" min="0" max="100" value="42"><output id="opacity"></output></label>
   </section>
-  <section>
+  <section id="focusPanel" hidden>
+    <div class="line heading"><h2 data-icon="cross">Grayscale focus</h2><button id="endFocus" title="Return to the channel group (G)">Exit</button></div>
+    <div id="focusMarker"></div>
+    <label class="line opacity">Gain <input type="range" id="focusGain" min="0" max="200" value="100"><output id="focusLevel"></output></label>
+    <p id="focusReference"></p>
+  </section>
+  <section id="mixPanel">
     <div class="line heading"><h2 data-icon="tune">Channels</h2><span class="push"></span><button id="linkGroup" aria-pressed="true" data-icon="chain" title="Follow active channels in the table, plots, gates and selection">Link data</button><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
     <select id="group" aria-label="Channel group"></select>
     <div id="linkHint" hidden></div>
@@ -104,6 +112,7 @@
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Click the selected count to filter rows.</p>
  <p>Link data follows visible channels across the table, scatterplot and gate editor. Turn it off for all measurements. Select Group intensity or Group gates to mix values in the active channel colors.</p>
+ <p>Gates and Scatter start on a log scale. The tick labels and ordinary cutoffs stay in measurement units. Choose Linear or Raw for a linear view. Use Focus (G) to see one channel in grayscale. In 2D, X is the reference and Y is the visible marker. Use M to hide the overlays, and G again to restore the channel group. Show filters the tissue overlay only.</p>
  <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
  <p>The gate manager reviews all markers and pairs, loads and saves thresholds, and protects imported calls until you enable replacement. Use Save CSV to update a local table with an automatic backup. Only applied rules are written. The bundled examples support Save As.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>
