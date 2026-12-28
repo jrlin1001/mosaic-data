@@ -195,3 +195,65 @@ dialog button{background:#313746}button.primary{background:#c7b6ff;color:#1e182f
 
 #alignment{gap:3px}
 @media(max-width:735px){#alignment span{display:none}#alignment{max-width:none}}
+
+/* Keep the gate drawer across the entire work area, even with two image panes. */
+#views{display:flex;min-height:0;flex:1}
+#views .stage{min-width:0}
+#splitView,#toggleSidebar{flex-shrink:0}
+#splitView[aria-pressed=true],#toggleSidebar[aria-expanded=false]{background:#3b3256;color:#e9e3ff;border-color:#7667a9}
+#splitView[aria-pressed=true] svg,#toggleSidebar[aria-expanded=false] svg{color:#d6c9ff}
+#toggleSidebar[aria-expanded=false] svg{transform:scaleX(-1)}
+#overviewPanel{
+  display:flex;flex:0 0 23%;min-width:0;flex-direction:column;
+  container-type:inline-size;background:#0c0e15;padding:0 10px;
+}
+#overviewPanel[hidden]+#divider{display:none}
+.overviewTitle,.overviewHint{display:flex;align-items:center;color:var(--dim);white-space:nowrap}
+.overviewTitle{height:43px;gap:10px;justify-content:space-between}
+.overviewTitle h2{color:#e5e7f0;font-size:12px;gap:6px}
+.overviewTitle h2 svg{color:var(--green);width:16px}
+#overviewGroup{overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#overviewFrame{position:relative;flex:1;min-height:0}
+#overview{cursor:crosshair;outline-offset:1px}
+#overview:active{cursor:grabbing}
+#overviewStatus{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);text-align:center;background:#151824ee;color:#f6d392;font-size:11px;width:max-content;max-width:96%;border-radius:5px;padding:5px 8px;pointer-events:none}
+.overviewHint{justify-content:center;height:34px;font-size:11px}
+.overviewHint i{display:flex;margin-right:5px}
+.overviewHint i svg{width:13px}
+.overviewHint span{white-space:pre}
+#divider{width:9px;flex:none;cursor:col-resize;touch-action:none;display:grid;place-items:center;border-inline:1px solid #333746;background:#1b1e28}
+#divider::after{content:'';border-inline:1px solid #747a8d;height:32px;width:2px}
+#divider:is(:hover,:focus-visible,:active){background:#42385e;outline:0}
+#divider:is(:hover,:focus-visible,:active)::after{border-color:#e8e3ff}
+@container(max-width:183px){.overviewHint span{display:none}}
+@container(max-width:154px){#overviewGroup{display:none}.overviewTitle{justify-content:center}}
+@container(max-width:103px){.overviewTitle h2 svg,.overviewHint i{display:none}.overviewTitle h2{font-size:11px}}
+@container(max-width:66px){.overviewTitle,.overviewHint{display:none}}
+@container(max-width:710px){.stage #raw span{display:none}}
+@container(max-width:465px){.stage #cursor{display:none}.stage #gateLegend{bottom:10px;left:auto;right:8px;transform:none;max-width:min(55%,calc(100% - 145px))}}
+@container(max-width:315px){
+  .stage #gateViews{width:calc(100% - 12px);justify-content:center;gap:0}
+  .stage #gateViews #gateFocus svg,.stage .zoom .pipe,.stage #home{display:none}
+  .stage #gateViews button,.stage #gateViews #gateFocus{font-size:10px;padding:0 3px;gap:0}
+  .stage #gateViews .pipe{margin:0 1px}
+}
+@media(max-width:1220px){header{gap:6px;padding-inline:10px}#toggleSidebar span{display:none}#toggleSidebar{width:32px;padding:0}}
+@media(max-width:1080px){#tryDemo{display:none}}
+@media(max-width:900px){#splitView span{display:none}#splitView{width:32px;padding:0}}
+@media(max-width:735px){
+  body:has(#sidebar[hidden]) #work{height:calc(100dvh - 56px)}
+  #splitView svg,#toggleSidebar svg{display:block}
+  #overviewPanel{padding:0 5px;min-width:66px}
+  #manageGates:after{display:none}#manageGates svg{display:block}
+}
+@media(max-width:600px){
+  #manageGates svg,#splitView svg,#toggleSidebar svg{display:block}
+  header .pipe{display:none}
+  #alignment{padding-inline:4px}
+}
+@media(max-width:460px){
+  header{gap:3px;padding-inline:4px}
+  #api,#openFiles,#manageGates,#splitView,#toggleSidebar,#about{width:27px;padding:0;gap:0;font-size:0;flex-shrink:0}
+  #api svg,#openFiles svg{display:block}
+  .brand svg{display:none}
+}

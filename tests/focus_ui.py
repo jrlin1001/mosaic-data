@@ -49,6 +49,7 @@ def test_story(browser, small):
         page.select_option('#marker','CD45')
         assert page.input_value('#gateScale')=='log1p'
         assert page.input_value('#cut')=='1500'
+        assert '7.314' in page.inner_text('#gateUnits')  # ln(1501)
         count=page.inner_text('#positive b')
         assert count.replace(',','')=='2198'
         log_hist=pixels(page,'#hist')
@@ -95,6 +96,11 @@ def test_story(browser, small):
         page.uncheck('#gateLock')
         page.fill('#cut','872.0919')
         assert counts(page)==(5619,4706,448,218)
+        assert 'X 6.772 · Y 8.271' in page.inner_text('#gateUnits')
+        page.click('#gateOptions')
+        page.check('#gateRawTicks')
+        page.click('#gateOptionsClose')
+        assert counts(page)==(5619,4706,448,218)
         page.fill('#cut','1500')
         page.fill('#cutY','1500')
         page.check('#gateLock')
@@ -115,10 +121,14 @@ def test_story(browser, small):
         until(lambda:len(v.get_selection())==510)
         page.click('#plotTab')
         assert page.input_value('#plotScale')=='log1p'
+        assert page.is_checked('#plotRawTicks')
         # Scatter computes the fitted extent on the first animation frame after opening.
         page.locator('#plotFit').wait_for(state='visible')
         assert '30 at edge' in page.inner_text('#plotFit')
+        raw_labels=pixels(page,'#plot')
+        page.uncheck('#plotRawTicks')
         fitted=pixels(page,'#plot')
+        assert fitted!=raw_labels and not page.is_checked('#gateRawTicks')
         page.click('#plotFit')
         page.locator('#plotFit[aria-pressed="false"]').wait_for(state='visible')
         full=pixels(page,'#plot')
@@ -126,6 +136,9 @@ def test_story(browser, small):
         page.select_option('#plotScale','raw')
         page.locator('#plotFit').wait_for(state='hidden')
         assert full!=pixels(page,'#plot')
+        page.select_option('#plotScale','ln')
+        page.locator('#plotTools small').filter(has_text='10,976 plotted').wait_for()
+        assert 'positive X and Y only' in page.inner_text('#plotTools small')
         assert len(v.get_selection())==510 and not errors,errors
         state=v.state()
         assert state['gates']==RULES and state['channels']==original['channels']

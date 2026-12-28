@@ -1,10 +1,10 @@
-# Mosaic Data 0.4.0
+# Mosaic Data 0.5.0
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.4.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.5.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 ## Gate Exemplar-001 in two minutes
@@ -23,7 +23,11 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 ## Read the image and plots
 
-**Logarithmic axes.** Gates starts with **Log +1** and Scatter with **Log**. Both space values by `sign(x) × log₁₀(1 + |x|)`, keeping zeros and negative measurements visible. Ticks and ordinary gate cutoffs use the original units. For a linear axis, choose **Raw** in Gates or **Linear** in Scatter. Changing the view preserves a fixed cutoff. **Auto** estimates a new cutoff on the chosen scale, so suggestions can differ between scales.
+**Sidebar (B)** hides or restores the controls on the right. Both the image and the active plot expand, keeping your current region, thresholds and selection. **F** hides the sidebar and data drawer together.
+
+**Split view (V)** places a smaller, unrotated view of the whole story to the left of the detail view. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. The overview keeps the active channel mix when you use grayscale focus. Masks and selections remain in the detail view. Drag the divider to set the overview width between 15% and 40%. Double-click it to restore 23%. You can also focus the divider and use the arrow keys or Enter.
+
+**Natural-log axes.** Gates and Scatter start on **ln(1+x)**, defined as `sign(x) × ln(1 + |x|)` to include zero and reflect negative measurements. Choose **ln** for the unshifted natural log of positive values. The gate plot reports log coordinates below the axes. Enter ordinary cutoffs in raw units. For example, 1,500 appears at 7.314 on the default axis. To show intensity labels with log spacing, check **Raw ticks** in Scatter or **Label log axes in raw measurement units** in Gate settings. The setting applies to both tabs. Choose **Raw** in Gates or **Linear** in Scatter to change the spacing. Changing the display preserves a fixed cutoff. **Auto** estimates a new cutoff on the chosen scale.
 
 **Fit and Full.** If fewer than 0.5% of measurements span over 35% of a log axis at one end, **Fit** places those outliers at the plot edge and reports their count. Choose **Full** in Gates or click the **Fit** button in Scatter to see their exact positions. Both views include all measured cells in gate counts.
 
@@ -36,7 +40,7 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 ## Set and review gates
 
 - **1D** creates a column named for the original marker plus `p`. The default comparison is ≥. Select `>` for a strict cutoff. **2D** uses two independent single-marker gates and an optional AND column. Positive is 1, negative is 0, and a missing input leaves the call blank. Every applied gate covers the entire table, including hidden and unselected rows.
-- **Log +1, Raw, ln, log₁₀ and asinh** use cutoffs in the original measurement units. Only the unshifted ln and log₁₀ plots require positive coordinates. All finite measurements count toward calls. **CyCIF** takes a natural-log cutoff and calls `value > exp(cutoff)`, following `CycIF_setgate`. The plot and automatic estimate use ln(value + 3) in 1D and ln(value + 5) in 2D. The plotted line marks the actual decision boundary.
+- **ln(1+x), Raw, ln and asinh** use cutoffs in the original measurement units. Older log10 rules display on the unshifted ln axis with unchanged cutoffs. All finite measurements count toward calls. **CyCIF** takes a natural-log cutoff and calls `value > exp(cutoff)`, following `CycIF_setgate`. The plot and automatic estimate use ln(value + 3) in 1D and ln(value + 5) in 2D. The plotted line marks the actual decision boundary.
 - **Auto** suggests a starting point using a Gaussian density estimate on up to 50,000 observations. It approximates MATLAB’s `findgate3` by reflecting the left density crossing about the dominant peak, with a cap halfway to the upper grid limit. Settings adjust the default 5% peak bound and optionally exclude zero-containing rows for estimation. Review suggestions before applying them. Sampling and bandwidth can produce different values from MATLAB.
 - **Gate manager** reviews single and paired gates across groups. Use **Approve** to track review, **Lock** to prevent changes to a rule or its inputs, and **Undo** or **Redo** for session edits. Use **Lock X** in 2D to hold the reference axis while stepping through Y markers. Arrow keys step between markers. Enter applies and advances.
 - **Reuse thresholds** with `gates.json` for the full rules, locks and review status. Use the wide `gateTable.csv` for single-marker thresholds, with one row per slide and headers like `slideName,CD45,ECAD`. Choose **Load gates**, select the slide and choose raw ≥ or CyCIF. Loading replaces the current rule list in memory. Use JSON for pairs, mixed units or strict raw comparisons. Review one active slide at a time.

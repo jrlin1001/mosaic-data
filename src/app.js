@@ -7,6 +7,8 @@ const iconPaths={
  minus:'M5 12h14',plus:'M5 12h14M12 5v14',
  fit:'M3 9V4h5m8 0h5v5M8 20H3v-5m18 0v5h-5M8 9h8v6H8z',
  full:'M4 9V4h5m6 0h5v5M9 20H4v-5m16 0v5h-5',
+ split:'M2 4h7v16H2zM12 4h10v16H12zM4 10h3v4H4z',
+ sidebar:'M3 4h18v16H3zM15 4v16M7 9l3 3-3 3',
  layers:'M2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5',
  table:'M3 4h18v16H3zM3 9h18M3 15h18M10 9v11',
  gate:'M3 20V12h3v8M9 20V5h3v15M15 20v-9h3v9M21 3v18M2 20h20',
@@ -52,7 +54,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.4.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.5.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -534,7 +536,28 @@ $('color').oninput=()=>{standardLayer();changeColor();showMasks()};
 $('mode').oninput=$('alpha').oninput=showMasks;
 $('visible').onclick=()=>{visible=!visible;setOn($('visible'),visible);if(raw)$('raw').click();refreshLayer()};
 $('raw').onclick=()=>{raw=!raw;setOn($('raw'),raw);redraw();reportSoon()};
-$('expand').onclick=()=>setOn($('expand'),document.body.classList.toggle('max'));
+function layoutButtons(){
+  const full=document.body.classList.contains('max'),side=$('toggleSidebar');
+  const open=!full&&!$('sidebar').hidden;
+  setOn($('expand'),full);
+  side.setAttribute('aria-expanded',String(open));
+  side.title=(open?'Hide':'Show')+' sidebar (B)';
+  side.setAttribute('aria-label',side.title);reportSoon()
+}
+$('toggleSidebar').onclick=()=>{
+  const open=$('toggleSidebar').getAttribute('aria-expanded')==='true';
+  document.body.classList.remove('max');
+  $('sidebar').hidden=open;layoutButtons()
+};
+$('expand').onclick=()=>{document.body.classList.toggle('max');layoutButtons()};
+const wheelScale=delta=>Math.exp(clamp(-delta*.002,-.4,.4));
+const overview=createOverview({el:$,redraw,reportSoon,onZoom:delta=>zoom(wheelScale(delta)),
+  onMove(x,y,relative){
+    if(!image)return;
+    cx=relative?cx+x:x;cy=relative?cy+y:y;
+    constrain();redraw();reportSoon()
+  }
+});
 // Camera operates in unrotated story pixels. Use the inverse of the exact
 // display matrix when resolving pointer hits and reporting a viewport.
 function transform(){
@@ -591,6 +614,7 @@ function paint(){
   if(focused){ctx.save();ctx.filter='grayscale(1)'}
   const result=image.draw(ctx,{...view,scale:view.scale*dpr},focused?focusMix():mix,redraw);
   if(focused)ctx.restore();
+  if(overview.visible())overview.draw(image,mix,image.groups[+$('group').value]?.name||'',matrix.inverse(),screenW,screenH);
   if(result.missing&&lastMissing!==image.lastError){lastMissing=image.lastError;warn(Error(image.lastError||'Missing source tiles.'))}
   const mode=$('mode').value,colors=previewLayer||palette;
   let pending=result.waiting;
@@ -663,7 +687,7 @@ async function hit(x,y){
   }
   return {x:Math.floor(a),y:Math.floor(b),id:overlay?await overlay.labelAt(a,b):0}
 }
-field.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(-e.deltaY*.002,-.4,.4)),e.offsetX,e.offsetY)};
+field.onwheel=e=>{e.preventDefault();zoom(wheelScale(e.deltaY),e.offsetX,e.offsetY)};
 field.onpointerdown=e=>{
   if(e.button||!image)return;field.setPointerCapture(e.pointerId);
   drag={x:e.offsetX,y:e.offsetY,cx,cy,inverse:transform().inverse()};field.style.cursor='grabbing'
@@ -812,20 +836,38 @@ $('export').onclick=()=>downloadRows(selected,'selection');
 let plotFitted=true;
 const fitCache=new WeakMap();
 $('plotFit').onclick=()=>{plotFitted=!plotFitted;schedulePlot()};
+$('gateRawTicks').addEventListener('change',()=>{
+  $('plotRawTicks').checked=$('gateRawTicks').checked;schedulePlot()
+});
+$('plotRawTicks').onchange=()=>{
+  $('gateRawTicks').checked=$('plotRawTicks').checked;
+  $('gateRawTicks').dispatchEvent(new Event('change'))
+};
 function scatterScale(marker,scale,tickCount){
   let [lo,hi]=table.ranges.get(marker).map(v=>GateMath.transform(v,scale)),fit=null;
-  if(scale==='log1p'){
+  if(scale==='ln'||scale==='log1p'){
     if(!fitCache.has(table))fitCache.set(table,new Map());
     const cache=fitCache.get(table);
-    if(!cache.has(marker)){
+    const key=scale+':'+marker;
+    if(!cache.has(key)){
       const values=Float64Array.from(table.rows,r=>GateMath.transform(r[marker],scale));
-      cache.set(marker,GateMath.fitRange(values,lo,hi))
+      // For the unshifted natural log, derive the domain from positive
+      // measurements only, even when the column minimum is zero.
+      if(scale==='ln'){
+        lo=Infinity;hi=-Infinity;
+        for(const v of values)if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
+      }
+      cache.set(key,{lo,hi,fit:scale==='log1p'?GateMath.fitRange(values,lo,hi):null})
     }
-    fit=cache.get(marker);
+    ({lo,hi,fit}=cache.get(key));
     if(plotFitted&&fit)({lo,hi}=fit)
   }
-  return {ticks:GateMath.ticks(lo,hi,scale,tickCount),fit,
-    fraction:value=>hi===lo ? .5 : (GateMath.transform(value,scale)-lo)/(hi-lo)}
+  return {ticks:GateMath.ticks(lo,hi,$('plotRawTicks').checked?scale:'raw',tickCount),fit,
+    fraction:value=>{
+      const v=GateMath.transform(value,scale);
+      if(!Number.isFinite(v))return NaN;
+      return hi===lo ? .5 : (v-lo)/(hi-lo)
+    }}
 }
 function togglePanel(open){$('drawer').classList.toggle('shut',!open);$('collapse').setAttribute('aria-expanded',open)}
 $('collapse').onclick=()=>togglePanel($('drawer').classList.contains('shut'));
@@ -869,11 +911,19 @@ function drawPlot(){
    line(px(0),y,px(1),y);pc.fillText(label,px(0)-7,y+3,40)
  }
  let atEdge=0;
- points=activeRows.filter(r=>Number.isFinite(r[k])&&Number.isFinite(r[l])).map(r=>{
+ points=[];
+ for(const r of activeRows){
    const x=X.fraction(r[k]),y=Y.fraction(r[l]);
+   if(!Number.isFinite(x)||!Number.isFinite(y))continue;
    if(x<0||x>1||y<0||y>1)atEdge++;
-   return {x:px(clamp(x,0,1)),y:py(clamp(y,0,1)),id:idOf(r)}
- });
+   points.push({x:px(clamp(x,0,1)),y:py(clamp(y,0,1)),id:idOf(r)})
+ }
+ $('plotRawTicks').parentElement.hidden=scale==='raw';
+ const hint=$('plotTools').querySelector('small');
+ hint.textContent=scale==='ln'?fmt(points.length)+' plotted · positive X and Y only':'Drag to select. Shift adds cells.';
+ if(scale==='ln'&&!points.length){
+   pc.textAlign='center';pc.fillText('No positive pairs. Choose ln(1+x) or Linear.',W/2,H/2,W-20)
+ }
  $('plotFit').hidden=!(X.fit||Y.fit);setOn($('plotFit'),plotFitted);
  put('plotFit',plotFitted?'Fit · '+fmt(atEdge)+' at edge':'Full range');
  $('plotFit').title=plotFitted?'Show the full range. Outlying cells are currently placed at the plot edges.':'Fit the axes to the data';
@@ -925,7 +975,7 @@ document.onkeydown=e=>{
  }
  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
  if(e.key.toLowerCase()==='g'&&gating){e.preventDefault();$('gateFocus').click();return}
- const id=({f:'expand',m:'raw','+':'plus','=':'plus','-':'minus','0':'fit',escape:document.body.classList.contains('max')?'expand':'clear'})[e.key.toLowerCase()];
+ const id=({b:'toggleSidebar',v:'splitView',f:'expand',m:'raw','+':'plus','=':'plus','-':'minus','0':'fit',escape:document.body.classList.contains('max')?'expand':'clear'})[e.key.toLowerCase()];
  if(id){e.preventDefault();$(id).click()}
 };
 $('plotScale').onchange=$('xCol').onchange=$('yCol').onchange=()=>{brush=null;schedulePlot()};
@@ -937,7 +987,8 @@ function stateReport(){
     maskSize:overlay?[overlay.reader.width,overlay.reader.height]:null,bounds:g.bounds,
     scale:[g.kx,g.ky],alignment:g.source,rows:table.rows.length,idColumn:table.key,columns:table.cols,
     groupNames:image.groups.map(gr=>gr.name),groupColumns:matched.cols,unmatchedChannels:matched.unmatched,
-    focusChannel:focused?image.channels[focusIndex].name:null,written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
+    focusChannel:focused?image.channels[focusIndex].name:null,splitView:overview.visible(),sidebarVisible:$('toggleSidebar').getAttribute('aria-expanded')==='true',
+    written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
   return {seen:revision,view,dataset,ready:!!image,error:lastError}

@@ -126,7 +126,7 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
       const cell=t=>{const td=row.insertCell();td.textContent=t;td.title=t;return td};
       cell(out);
       const expr=rule?.pair?rule.pair.join(' AND '):rule?
-        ((rule.scale==='cycif'?'> exp('+rule.threshold+')':(rule.op==='>'?'> ':'≥ ')+rule.threshold)+' · '+(rule.scale||'raw')):
+        ((rule.scale==='cycif'?'> exp('+rule.threshold+')':(rule.op==='>'?'> ':'≥ ')+rule.threshold)+' · '+GateMath.displayScale(rule.scale||'raw')):
         (imported?'Supplied calls':'—');
       cell(expr);
       const stats=table.gateCounts[out],n=stats&&stats.positive+stats.negative;
@@ -165,7 +165,7 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
     const slide=cfg.table?.name.replace(/\.csv$/i,'')||image.title;
     download('gateTable.csv',[['slideName',...singles.map(d=>d.marker)],[slide,...singles.map(d=>d.threshold)]]
       .map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n','text/csv');
-    notice('Single thresholds exported in '+(log?'CyCIF log':'raw')+' units. Use gates.json for pairs and review status.')
+    notice('Single thresholds exported in '+(log?'CyCIF natural log':'raw')+' units. Use gates.json for pairs and review status.')
   }
   function loadDefs(defs,meta){
     invariant(Array.isArray(defs)&&defs.length,'No gates to load.');

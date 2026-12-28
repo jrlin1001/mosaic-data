@@ -263,24 +263,31 @@
   }
   function render(source, tw, th, max, load) {
     const {width,height,channels} = source;
-    const planes = lru(80*MiB), ready = lru(144*MiB), pending = new Set();
-    let currentKeys = new Set(), currentMix = '', revision = 0;
+    // Share the decoded source pixels (and in-flight reads), never a viewport's
+    // tile list or channel revision. A grayscale detail and a color overview
+    // may need the same plane but produce different composites.
+    const planes = lru(80*MiB), reading = new Map();
+    function readPlane(i,z,x,y,w,h) {
+      const key = [i,z,x,y].join('/');
+      const cached = planes.get(key);
+      if (cached) return cached;
+      if (!reading.has(key)) {
+        reading.set(key, load(i,z,x,y,w,h).then(img => {
+          planes.put(key,img,img.width*img.height*4);
+          return img;
+        }).finally(() => reading.delete(key)));
+      }
+      return reading.get(key);
+    }
     async function compose(active,z,x,y,w,h) {
       const output = canvas(w,h), ctx = output.getContext('2d',{alpha:false});
       ctx.fillStyle = 'black'; ctx.fillRect(0,0,w,h);
       ctx.globalCompositeOperation = 'lighter';
-      let scratch, missing = 0;
+      let scratch, missing = 0, error;
       for (const [i,layer] of active) {
-        const key = [i,z,x,y].join('/');
-        let img = planes.get(key);
-        if (!img) {
-          try {
-            img = await load(i,z,x,y,w,h);
-            planes.put(key,img,img.width*img.height*4);
-          } catch (e) {
-            source.lastError = e.message || String(e); missing++; continue;
-          }
-        }
+        let img;
+        try { img = await readPlane(i,z,x,y,w,h); }
+        catch (e) { error = e.message || String(e); missing++; continue; }
         let src = img;
         if (!channels[i].rgb) {
           if (!scratch) scratch = canvas(w,h).getContext('2d',{alpha:false});
@@ -295,17 +302,25 @@
           ctx.drawImage(src,0,0);
         }
       }
-      return {output,missing};
+      return {output,missing,error};
     }
-    source.draw = function (ctx, view, mix, redraw) {
+    function drawer(maxPixels,concurrency,errorKey) {
+      const state = {maxPixels,concurrency,errorKey,pending:new Set(),revision:0};
+      return draw.bind(null,state);
+    }
+    function draw(state,ctx,view,mix,redraw) {
       const active = [];
       (mix || channels).forEach((layer,i) => {
         if (channels[i] && layer.on && layer.gain > 0)
           active.push([i,{gain:gain(layer.gain),color:color(layer.color,i)}]);
       });
       const id = JSON.stringify(active);
-      if (id !== currentMix) { currentMix = id; revision++; }
-      currentKeys = new Set();
+      if (id !== state.mix) {
+        state.mix = id; state.revision++;
+        state.ready = lru(state.maxPixels*4);
+      }
+      const {pending,ready,revision} = state;
+      state.keys = new Set();
       ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0,0,width,height);
       if (!active.length) { ctx.restore(); return {waiting:0,missing:0}; }
       let z = clamp(Math.floor(Math.log2(1/view.scale)+.36),0,max);
@@ -317,9 +332,11 @@
         left=Math.max(0,Math.floor(view.x/dx)); top=Math.max(0,Math.floor(view.y/dy));
         right=Math.ceil(Math.min(width,view.x+view.w)/dx); bottom=Math.ceil(Math.min(height,view.y+view.h)/dy);
         const count = Math.max(0,right-left) * Math.max(0,bottom-top);
-        if (count<=4096 && count*Math.min(width/unit,tw)*Math.min(height/unit,th)<=36*MiB) break;
+        const cols=Math.min(Math.ceil(width/unit),right*tw)-left*tw;
+        const rows=Math.min(Math.ceil(height/unit),bottom*th)-top*th;
+        if (count<=4096 && cols*rows<=state.maxPixels) break;
         if (z>=max || !Number.isFinite(z)) {
-          source.lastError = 'This overview exceeds the display cache. Zoom in or use an image pyramid.';
+          source[state.errorKey] = 'This overview exceeds the display cache. Zoom in or use an image pyramid.';
           ctx.restore(); return {waiting:0,missing:count||1};
         }
         z++;
@@ -329,26 +346,31 @@
       ctx.globalCompositeOperation = 'lighter';
       for (let y=top; y<bottom; y++) for (let x=left; x<right; x++) {
         const key = [revision,z,x,y].join('/'), entry = ready.get(key);
-        currentKeys.add(key);
+        state.keys.add(key);
         if (entry) {
           missing += entry.missing;
+          if (entry.missing) source[state.errorKey]=entry.error;
           ctx.drawImage(entry.output,x*dx,y*dy,entry.output.width*unit,entry.output.height*unit);
           continue;
         }
         waiting++;
-        if (pending.size >= 4 || pending.has(key)) continue;
+        if (pending.size >= state.concurrency || pending.has(key)) continue;
         const w = Math.min(tw,Math.ceil(width/unit)-x*tw), h = Math.min(th,Math.ceil(height/unit)-y*th);
         pending.add(key);
         compose(active,z,x,y,w,h).catch(error => {
-          source.lastError = error.message;
-          return {output:canvas(1,1),missing:1};
+          return {output:canvas(1,1),missing:1,error:error.message||String(error)};
         }).then(value => {
-          if (currentKeys.has(key)) ready.put(key,value,w*h*4);
+          if (state.keys.has(key)) ready.put(key,value,w*h*4);
           pending.delete(key); redraw();
         });
       }
       ctx.restore(); return {waiting,missing};
-    };
+    }
+    source.draw = drawer(36*MiB,4,'lastError');
+    // One background tile at a time. TIFFs have sampled levels even without
+    // native pyramids. A flat story can need its whole lowest level in cache.
+    const lowest = Math.ceil(width/2**max)*Math.ceil(height/2**max);
+    source.drawOverview = drawer(clamp(lowest,4*MiB,36*MiB),1,'overviewError');
     return source;
   }
 
@@ -379,6 +401,7 @@
       }
       ctx.restore(); return {waiting:0,missing:0};
     };
+    s.drawOverview = s.draw;
     return s;
   }
   const maxLevel = (w,h) => Math.max(0,Math.ceil(Math.log2(Math.max(w,h)/512)));

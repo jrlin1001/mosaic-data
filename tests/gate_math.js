@@ -12,9 +12,19 @@ const parse=csv=>G.source(measurements(csv));
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-11*Math.max(1,Math.abs(y)),[x,y].join(' vs '));
 for(const v of [-1500,-1,0,.01,1,1500]){
   const u=M.transform(v,'log1p');
-  close(u,Math.sign(v)*Math.log10(1+Math.abs(v)));
+  close(u,Math.sign(v)*Math.log(1+Math.abs(v)));
   close(M.inverse(u,'log1p'),v);
   close(M.fromDisplay(u,'log1p'),v)
+}
+close(M.transform(Math.E-1,'log1p'),1);
+close(M.transform(Math.E,'ln'),1);
+assert.equal(M.displayScale('log10'),'ln');
+close(M.transform(Math.E,'log10'),1);
+assert.ok(Number.isNaN(M.transform(-1,'log10')));
+const span=Math.log(1501);
+for(const {label,f} of M.ticks(-span,span,'log1p',7)){
+  const x=Number(label);
+  close(f,(Math.sign(x)*Math.log1p(Math.abs(x))+span)/(2*span))
 }
 // Log-axis fitting may compress a sparse tail. Keep the input and full range intact.
 const sparse=[0,...Array.from({length:400},(_,i)=>3+i/400),4,NaN];
@@ -82,6 +92,10 @@ for(const dim of [1,2]){
 for(const scale of ['raw','ln','log10','asinh']){
   assert.deepEqual(values(G.derive(t,[{...single,scale}]),'CD3p'),values(derived,'CD3p'))
 }
+const legacyRules=[{...single,scale:'log10'},other,pair];
+const legacy=G.derive(t,legacyRules);
+assert.deepEqual(legacy.defs,legacyRules);
+assert.deepEqual(legacy.gateCounts,derived.gateCounts);
 assert.ok(Number.isNaN(M.transform(0,'ln')));
 assert.equal(M.call(null,single),null);
 assert.equal(M.call(NaN,single),null);
@@ -144,6 +158,13 @@ for(const r of both.rows)counts[2*r.CD45p+r.ECADp]++;
 assert.deepEqual(counts,[3396,5397,1688,510]);
 for(const dim of [1,2]){
   const x=M.sample(ex,'CD45',true);
+  // Compare the estimation coordinates too, since normalized point positions
+  // alone cannot distinguish natural logarithms from base-ten logarithms.
+  const auto=M.suggest(x,'log1p',dim);
+  const reference=M.suggest(x.map(v=>Math.log(1+v)));
+  close(auto.peak,reference.peak);
+  close(auto.bandwidth,reference.bandwidth);
+  close(auto.threshold,Math.expm1(reference.threshold));
   const a=M.suggest(x,'cycif',dim);
   assert.ok(a.low<a.peak&&a.peak<a.threshold&&a.high>=a.peak);
   assert.ok(a.n>1000&&a.n<=10991);

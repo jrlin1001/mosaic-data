@@ -65,7 +65,7 @@
 #gateScatter{cursor:crosshair}
 .ge-hints{font-size:11px;color:var(--dim)}
 #gateHint{text-align:right;min-width:0}
-#gateUnits{color:#c3cada;max-width:65%;margin-right:auto}
+#gateUnits{color:#c3cada;max-width:65%;margin-right:auto;flex-shrink:0}
 #gateRange:not([hidden]){display:flex;align-items:center;gap:5px;flex:none}
 #gateRange .ge-switch{padding:2px}
 #gateRange button{height:18px;font-size:11px;padding:0 7px;border-radius:4px}
@@ -122,4 +122,13 @@
   .ge-quads button{padding:3px;font-size:10px}
   .ge-singles button{padding:0 7px;gap:4px}
   .ge-scales label{gap:3px}
+}
+@container(max-width:350px){
+  .ge-hints{flex-wrap:wrap;row-gap:2px}
+  #gateUnits{max-width:100%}
+}
+@container(max-width:235px){.ge-heading{flex-wrap:wrap;row-gap:1px}}
+@media(max-width:1080px){
+  .ge-scales label{gap:3px}
+  .ge-scales label span{display:none}
 }

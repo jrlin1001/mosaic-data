@@ -1,13 +1,16 @@
-# Mosaic Data 0.4.0 validation
+# Mosaic Data 0.5.0 validation
 
-## Verify log plots, focus and overlays
+## Verify split view, natural logs, focus and overlays
 
-Run `python tests/focus_ui.py` with the dependencies in [Run checks](#run-checks). For a visual check, use the [CD45 and ECAD example](demo/README.md#inspect-ecad-against-a-cd45-reference) with the 4× preview and the full story.
+Run `python tests/focus_ui.py` and `python tests/overview_ui.py` with the dependencies in [Run checks](#run-checks). For a visual check, use the [CD45 and ECAD example](demo/README.md#inspect-ecad-against-a-cd45-reference) with the 4× preview and the full story.
 
 | Action | Expected behavior |
 | --- | --- |
-| Change **Log +1** to **Raw** for CD45 in 1D | Tick spacing changes. The inclusive cutoff stays at 1,500 and the positive count stays at 2,198. |
-| Switch **Scatter** between **Log** and **Linear** | The point positions change. Tick labels retain measurement units, and existing selected IDs persist. |
+| Change **ln(1+x)** to **Raw** for CD45 in 1D | Tick spacing changes. The inclusive cutoff stays at 1,500 and the positive count stays at 2,198. |
+| Press **B** while gating | The sidebar collapses. Both image and gate plot gain width. Press B again to restore the controls. |
+| Turn on **Split view** with **V** | Drag or scroll in the full-color overview. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
+| Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 has natural-log coordinate 7.314. |
+| Choose **ln(x)** for CD45 and ECAD in Scatter | 10,976 pairs plot. The 15 ECAD zeros still participate in gating. |
 | Switch CD45 × ECAD between **Fit** and **Full** | Edge points return to their measured positions in Full. At cutoffs of 872.0919 and 3906.315 the counts in both views are 5,619 (−−), 4,706 (+−), 448 (−+) and 218 (++). |
 | Use **G** in 1D with CD45 and then in 2D with X = CD45, Y = ECAD | The image shows CD45 alone in 1D and ECAD alone in 2D. X starts locked in 2D. **M** hides the overlay for direct inspection of the grayscale channel. |
 | Move the Y line, adjust focus gain and return to the channel group | The locked CD45 cutoff stays fixed. Leaving Focus restores the channel mix and its original gains. |
@@ -31,7 +34,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.4.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.5.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
 
 ## Earlier regression coverage
 
@@ -73,6 +76,7 @@ python tests/gates_browser.py
 python tests/gates_ui.py
 python tests/gating_v03.py
 python tests/focus_ui.py
+python tests/overview_ui.py
 python tests/gating_pixels.py
 ```
 
