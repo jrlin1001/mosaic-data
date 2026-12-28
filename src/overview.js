@@ -1,7 +1,7 @@
-/* A fixed, unrotated whole-image view. Only the locator moves when the main
-   camera changes. Keep the channel composite separate from gate focus. */
+/* A fixed, unrotated whole-image view. Cache the active image and annotation
+   layers so only the locator moves when the detail camera changes. */
 'use strict';
-function createOverview({el,onMove,onZoom,redraw,reportSoon}){
+function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose}){
   const panel=el('overviewPanel'),canvas=el('overview'),divider=el('divider');
   const context=canvas.getContext('2d',{alpha:false});
   const layer=document.createElement('canvas'),bg=layer.getContext('2d',{alpha:false});
@@ -12,17 +12,17 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon}){
     el('overviewStatus').textContent=message;
     el('overviewStatus').hidden=!message
   }
-  function invalidate(){signature='';redraw()}
+  function invalidate(){signature=''}
   function toggle(){
     panel.hidden=!panel.hidden;
     el('splitView').setAttribute('aria-pressed',String(!panel.hidden));
-    if(panel.hidden){dragId=null;resizeId=null;bounds=null;scene=null;signature=''}
+    if(panel.hidden){dragId=null;resizeId=null;bounds=null;scene=null;signature='';onClose()}
     redraw();reportSoon()
   }
   el('splitView').onclick=toggle;
   new ResizeObserver(redraw).observe(canvas);
 
-  function draw(image,mix,group,inverse,w,h){
+  function draw(image,mix,group,inverse,w,h,focused,raw){
     if(panel.hidden||!canvas.clientWidth||!canvas.clientHeight)return;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     const ratio=Math.min(devicePixelRatio||1,2);
@@ -31,19 +31,25 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon}){
     const x=(width-image.width*k)/2,y=(height-image.height*k)/2;
     bounds={x,y,k,image};
     if(el('overviewGroup').textContent!==group)el('overviewGroup').textContent=group;
-    const key=JSON.stringify([W,H,width,height,mix]);
+    const key=JSON.stringify([W,H,width,height,mix,focused,raw]);
     if(image!==scene||key!==signature){
       scene=image;signature=key;
       if(layer.width!==W||layer.height!==H){
         layer.width=canvas.width=W;layer.height=canvas.height=H
       }
       bg.setTransform(1,0,0,1,0,0);
-      bg.fillStyle='#0c0e15';bg.fillRect(0,0,W,H);
+      bg.fillStyle=focused?'#080808':'#05060a';bg.fillRect(0,0,W,H);
       bg.setTransform(k*ratio,0,0,k*ratio,x*ratio,y*ratio);
-      const view={x:0,y:0,w:image.width,h:image.height,scale:k*ratio};
-      const result=image.drawOverview(bg,view,mix,()=>{if(scene===image)invalidate()});
+      const view={x:0,y:0,w:image.width,h:image.height,scale:k};
+      bg.save();
+      if(focused)bg.filter='grayscale(1)';
+      const result=image.drawOverview(bg,{...view,scale:k*ratio},mix,()=>{
+        if(scene===image){invalidate();redraw()}
+      });
+      bg.restore();
+      const waiting=result.waiting+renderLayers(bg,view);
       if(result.missing)status(image.overviewError||'Some overview tiles are unavailable.');
-      else status(result.waiting?'Loading overview…':'',!!result.waiting)
+      else status(waiting?'Loading overview…':'',!!waiting)
     }
     context.setTransform(1,0,0,1,0,0);
     context.drawImage(layer,0,0);
@@ -58,9 +64,6 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon}){
     context.save();
     context.setTransform(ratio,0,0,ratio,0,0);
     context.beginPath();context.rect(x,y,image.width*k,image.height*k);context.clip();
-    const shade=new Path2D(path);
-    shade.rect(x,y,image.width*k,image.height*k);
-    context.fillStyle='rgba(6,9,19,.32)';context.fill(shade,'evenodd');
     context.lineWidth=4;context.strokeStyle='#060a11b8';context.stroke(path);
     context.lineWidth=1.8;context.strokeStyle='#71f4d4';context.stroke(path);
     context.restore()
@@ -115,5 +118,5 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon}){
     if(next===undefined)return;
     e.preventDefault();e.stopPropagation();setWidth(next)
   };
-  return {draw,visible:()=>!panel.hidden}
+  return {draw,invalidate,visible:()=>!panel.hidden}
 }

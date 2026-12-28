@@ -71,3 +71,20 @@
   #plotOptions{align-items:stretch;flex-direction:column}
   #plotFit{height:20px;min-height:20px}
 }
+
+/* This legend describes the current pair of measurements, independent of
+   the spatial density overlay on the tissue. */
+#tabs{container:tabs / inline-size}
+#plotKey,#jetKey{display:flex;align-items:center;gap:7px}
+#plotKey{margin-left:8px;font-size:11px;white-space:nowrap;color:#c2cad9}
+#plotKey #plotInk{height:27px;padding:0 5px;width:104px;font-size:12px}
+#jetKey{color:var(--dim);gap:5px}
+#jetKey i{width:86px;height:7px;border-radius:3px;background:linear-gradient(90deg,#426bff,#00ccff,#19ed80,#ffef30,#ff8420,#ff3025)}
+#drawer:not(:has(#plotPanel:not([hidden]),#gates[data-dim="2"]:not([hidden]))) #plotKey,
+#drawer.shut #plotKey,#drawer.editing #plotInk,#drawer:not(.editing) #gateKeyTitle{display:none}
+#drawer.editing #jetKey[hidden]{display:flex!important}
+@container tabs (max-width:980px){#plotKey{margin:0}#jetKey i{width:56px}#plotKey #plotInk{width:94px;font-size:11px}}
+@container tabs (max-width:880px){#jetKey{font-size:0;gap:0}#jetKey i{width:54px}}
+@container tabs (max-width:820px){#tabs .query{display:none}}
+@container tabs (max-width:710px){#tabs #jetKey,#drawer.editing #jetKey[hidden]{display:none!important}#gateKeyTitle{display:none}}
+@container tabs (max-width:550px){#tabs #plotKey{display:none}}

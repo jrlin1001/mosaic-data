@@ -1,4 +1,4 @@
-# Mosaic Data 0.5.0 validation
+# Mosaic Data 0.5.1 validation
 
 ## Verify split view, natural logs, focus and overlays
 
@@ -8,7 +8,9 @@ Run `python tests/focus_ui.py` and `python tests/overview_ui.py` with the depend
 | --- | --- |
 | Change **ln(1+x)** to **Raw** for CD45 in 1D | Tick spacing changes. The inclusive cutoff stays at 1,500 and the positive count stays at 2,198. |
 | Press **B** while gating | The sidebar collapses. Both image and gate plot gain width. Press B again to restore the controls. |
-| Turn on **Split view** with **V** | Drag or scroll in the full-color overview. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
+| Turn on **Split view** with **V** | Drag or scroll in the overview. Both panes follow the same focus, mask, gate and selection settings. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
+| Toggle cell and nuclear labels, adjust opacity and edit ECAD | At equal image scale the two canvases match within one channel level, excluding the viewport border. Centroid sizes adjust for the overview. |
+| Inspect the color ramp in 2D Gates and Scatter | Sparse and dense points span blue to red. Switching Scatter to Table color and back keeps the selection. |
 | Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 has natural-log coordinate 7.314. |
 | Choose **ln(x)** for CD45 and ECAD in Scatter | 10,976 pairs plot. The 15 ECAD zeros still participate in gating. |
 | Switch CD45 × ECAD between **Fit** and **Full** | Edge points return to their measured positions in Full. At cutoffs of 872.0919 and 3906.315 the counts in both views are 5,619 (−−), 4,706 (+−), 448 (−+) and 218 (++). |
@@ -22,7 +24,8 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 | Check | Observed result |
 | --- | --- |
-| `node tests/gate_math.js` | Passed strict and inclusive boundaries, zeros, missing values, scale inversions, CyCIF `x > exp(gate)`, supplied booleans, conflicting output names, pair dependencies, reload and deterministic sampling. |
+| `node tests/gate_math.js
+node tests/density.js` | Passed strict and inclusive boundaries, zeros, missing values, scale inversions, CyCIF `x > exp(gate)`, supplied booleans, conflicting output names, pair dependencies, reload and deterministic sampling. |
 | Exemplar-001 | At CD45 ≥ 1,500 and ECAD ≥ 1,500, 2,198 of 10,991 cells were CD45 positive and 5,907 were ECAD positive. Counts in X/Y order were 3,396 −/−, 5,397 −/+, 1,688 +/− and 510 +/+. |
 | Automatic estimates | With the zero filter and a 5% peak bound, 10,967 cells contributed to CD45 estimation. CyCIF suggestions were about 6.56634 in 1D and 6.57169 in 2D. Each uses the corresponding shifted log scale. This checks the JavaScript approximation, without asserting exact MATLAB kernel-density parity. |
 | `tests/test_writeback.py` | Passed direct writes, replacements, quoted CSV, TSV, stale-file rejection and rollback checks. Reopened all 10,991 Exemplar rows, checked all three output columns and all pre-existing fields, and compared the backup with the original bytes. |
@@ -34,7 +37,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.5.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.5.1.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -66,6 +69,7 @@ python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
 node tests/gate_math.js
+node tests/density.js
 python -m unittest discover -s tests -v
 python launcher/smoke.py --source .
 python tests/reader.py

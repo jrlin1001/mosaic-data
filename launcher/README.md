@@ -1,6 +1,8 @@
 # Mosaic Data portable launcher
 
-Extract the full ZIP to a local folder. On Windows 10 or 11 x64, double-click **MosaicData.exe**. Keep its console open and press Ctrl+C to end the local session. The launcher is unsigned. Your default browser opens the 4× Exemplar-001 story with full-resolution cell and nuclear masks and an editable CD45p gate. Use **Files** to switch to the full story or synthetic CD3 demo.
+Extract the full ZIP to a local folder. On Windows 10 or 11 x64, double-click **MosaicData.exe**. Keep its console open and press Ctrl+C to end the local session. Your default browser opens the 4× Exemplar-001 story with full-resolution cell and nuclear masks and an editable CD45p gate. Use **Files** to switch to the full story or synthetic CD3 demo.
+
+The standard GitHub build is unsigned. Windows may display a SmartScreen warning before the viewer starts. Windows controls this prompt. A trusted signature identifies the publisher, but SmartScreen can still warn about a new download. If your organization restricts unsigned applications, ask its IT team to review the release.
 
 The launcher finds `runtime\python.exe` and `bridge.py` relative to its own executable. It passes every remaining argument through to Python and keeps the caller's working directory for relative input paths. No system Python, PATH edits, administrator access or package installation are required for the viewer. Run these examples in PowerShell in the extracted folder.
 
@@ -39,6 +41,24 @@ The following optional test executes the compiled x64 machine code with simulate
 python -m pip install pefile==2024.8.26 unicorn==2.1.4
 python launcher/test_launcher.py output/MosaicData.exe
 ```
+
+## Optional publisher signing on Windows
+
+This step is for release maintainers. Use a trusted Windows build host with the x64 Windows SDK Signing Tools and an existing, publicly trusted code signing certificate in the builder's `CurrentUser\My` store. The account must have access to the corresponding signing key through its configured provider. Keep the key with that provider. The script uses the certificate's thumbprint and never needs a key file or a password in the repository.
+
+After `python launcher/build.py output`, run the following in PowerShell from the project root. Confirm the publisher, expiration date and exact 40-character thumbprint. Use the RFC 3161 timestamp service URL supplied by your certificate provider.
+
+```powershell
+Get-ChildItem -Path Cert:\CurrentUser\My -CodeSigningCert |
+    Format-List Subject, Issuer, NotAfter, Thumbprint
+$thumbprint = Read-Host 'Signing certificate thumbprint'
+$timestamp = Read-Host 'RFC 3161 timestamp URL'
+.\launcher\sign.ps1 -Path .\output\MosaicData.exe -Thumbprint $thumbprint -TimestampUrl $timestamp
+```
+
+The script signs the fresh launcher in place with [Windows SDK SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool). Both the file and timestamp digests use SHA-256. Verification checks Windows Authenticode trust, the exact signer thumbprint and the timestamp. Signing, timestamping or verification errors stop the script. Discard a failed build and start from a fresh output directory.
+
+Only after the script reports the expected verified publisher, assemble the full demo if needed and run `python tools/package.py dist --windows output`. Packaging then records the signed executable in the archive manifest. Generate final archive checksums after packaging. Extract the ZIP, run the Windows check above and inspect the publisher again with `Get-AuthenticodeSignature -LiteralPath .\MosaicData.exe` before distribution.
 
 ## Runtime and notices
 

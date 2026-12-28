@@ -2,8 +2,13 @@
 // A small level-of-detail cache in label coordinates. Hit tests always read
 // full-resolution labels, independently of the current display sampling.
 class LabelOverlay{
-  constructor(reader,paint,onError){
+  constructor(reader,paint,onError,{overview=false}={}){
     this.reader=reader;this.paint=paint;this.onError=onError;
+    // Each pane owns its queue and rendered tiles. The reader still shares
+    // decoded TIFF blocks, with one background request to leave room for detail.
+    this.overview=overview;
+    this.parallel=overview?1:3;
+    this.capacity=overview?16:100;
     this.tiles=new Map();this.epoch=0;this.active=0;this.queue=[];this.dead=false;
   }
   invalidate(){this.epoch++}
@@ -14,7 +19,7 @@ class LabelOverlay{
     return (await this.reader.read(x,y,1,1))[0]
   }
   pump(){
-    while(this.active<3&&this.queue.length&&!this.dead){
+    while(this.active<this.parallel&&this.queue.length&&!this.dead){
       const t=this.queue.shift();
       if(this.tiles.has(t.key))continue;
       this.tiles.set(t.key,t);this.active++;
@@ -113,14 +118,22 @@ class LabelOverlay{
        (settings.mode==='center'&&!settings.selected.size)){this.queue=[];return 0}
     const {width,height}=this.reader;
     let step=2**Math.max(0,Math.floor(Math.log2(Math.min(g.kx,g.ky)/view.scale)+.16));
-    // Limit simultaneous tiles even on 4K displays and extreme rotations.
-    while(Math.ceil(view.w*g.kx/(384*step))*Math.ceil(view.h*g.ky/(384*step))>90)step*=2;
+    const [a,b]=g.mask(view.x,view.y),[c,d]=g.mask(view.x+view.w,view.y+view.h);
+    if(this.overview){
+      // Include partial tiles on both edges of a cropped story. The whole
+      // overview has to stay resident while the locator moves.
+      const spans=(start,end)=>Math.ceil(end/(384*step))-Math.floor(start/(384*step));
+      while(spans(Math.max(g.x,a),Math.min(g.x+g.w,c))*
+            spans(Math.max(g.y,b),Math.min(g.y+g.h,d))>this.capacity)step*=2
+    }else{
+      // Limit simultaneous tiles even on 4K displays and extreme rotations.
+      while(Math.ceil(view.w*g.kx/(384*step))*Math.ceil(view.h*g.ky/(384*step))>90)step*=2
+    }
     // Nearest-neighbor display can drop single-sample edges at fractional
     // zoom. Use two samples there and include the entire rim across seams.
     const stroke=settings.gateStyle?(view.scale*step<Math.max(g.kx,g.ky)?2:1):0;
     const size=384*step,halo=3*step,queue=[],needed=new Set();
     let waiting=0;
-    const [a,b]=g.mask(view.x,view.y),[c,d]=g.mask(view.x+view.w,view.y+view.h);
     ctx.save();ctx.scale(1/g.kx,1/g.ky);ctx.translate(-g.x,-g.y);
     ctx.beginPath();ctx.rect(g.x,g.y,g.w,g.h);ctx.clip();ctx.imageSmoothingEnabled=false;
     for(let y=Math.floor(Math.max(g.y,b)/size)*size;y<Math.min(g.y+g.h,d);y+=size)
@@ -142,7 +155,7 @@ class LabelOverlay{
     ctx.restore();
     this.queue=queue;this.pump();
     for(const [key,t] of this.tiles){
-      if(this.tiles.size<=100)break;
+      if(this.tiles.size<=this.capacity)break;
       if(!needed.has(key)&&(t.ids||t.failed))this.tiles.delete(key);
     }
     return waiting;

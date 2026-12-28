@@ -34,6 +34,23 @@ def counts(page):
     return tuple(int(page.inner_text('#q'+q+' b').replace(',','')) for q in ('NN','PN','NP','PP'))
 
 
+def check_density(page, selector):
+    idle(page)
+    assert page.is_visible('#jetKey')
+    bands=page.locator(selector).evaluate("""c=>{
+      const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let sparse=0,mid=0,dense=0;
+      for(let i=0;i<d.length;i+=4){
+        const r=d[i],g=d[i+1],b=d[i+2];
+        if(b>200&&g<165&&r<95)sparse++;
+        if(g>185&&b<185&&r<115)mid++;
+        if(r>225&&g<135&&b<60)dense++;
+      }
+      return [sparse,mid,dense]
+    }""")
+    assert min(bands)>25, (selector,bands)
+
+
 def test_story(browser, small):
     errors=[]
     story=DEMO/('Exemplar-001-4x.html' if small else 'Exemplar-001.html')
@@ -97,6 +114,7 @@ def test_story(browser, small):
         page.fill('#cut','872.0919')
         assert counts(page)==(5619,4706,448,218)
         assert 'X 6.772 · Y 8.271' in page.inner_text('#gateUnits')
+        check_density(page,'#gateScatter')
         page.click('#gateOptions')
         page.check('#gateRawTicks')
         page.click('#gateOptionsClose')
@@ -126,6 +144,12 @@ def test_story(browser, small):
         page.locator('#plotFit').wait_for(state='visible')
         assert '30 at edge' in page.inner_text('#plotFit')
         raw_labels=pixels(page,'#plot')
+        assert page.input_value('#plotInk')=='density'
+        check_density(page,'#plot')
+        page.select_option('#plotInk','table')
+        assert page.is_hidden('#jetKey') and pixels(page,'#plot')!=raw_labels
+        page.select_option('#plotInk','density')
+        assert pixels(page,'#plot')==raw_labels and len(v.get_selection())==510
         page.uncheck('#plotRawTicks')
         fitted=pixels(page,'#plot')
         assert fitted!=raw_labels and not page.is_checked('#gateRawTicks')
@@ -144,7 +168,7 @@ def test_story(browser, small):
         assert state['gates']==RULES and state['channels']==original['channels']
         assert state['dataset']['gateCounts'][BOTH]['positive']==510
         page.close()
-        print(story.name,'passed log axes, fit, grayscale X/Y, locked reference, filters and restored mix')
+        print(story.name,'passed Jet density, log axes, fit, grayscale X/Y, locked reference, filters and restored mix')
 
 
 if __name__=='__main__':

@@ -1,11 +1,13 @@
-# Mosaic Data 0.5.0
+# Mosaic Data 0.5.1
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.5.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.5.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
+
+**Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
 ## Gate Exemplar-001 in two minutes
 
@@ -25,7 +27,9 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Sidebar (B)** hides or restores the controls on the right. Both the image and the active plot expand, keeping your current region, thresholds and selection. **F** hides the sidebar and data drawer together.
 
-**Split view (V)** places a smaller, unrotated view of the whole story to the left of the detail view. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. The overview keeps the active channel mix when you use grayscale focus. Masks and selections remain in the detail view. Drag the divider to set the overview width between 15% and 40%. Double-click it to restore 23%. You can also focus the divider and use the arrow keys or Enter.
+**Split view (V)** places a smaller, unrotated view of the whole story to the left of the detail view. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. Both panes show the same channels, focus gain, segmentation, gate preview, filters, opacity and selection. **G** isolates the same grayscale marker in both panes. **M** hides overlays in both panes. The overview samples masks at the displayed scale, so zoom into the detail view to inspect small cells. Drag the divider to set the overview width between 15% and 40%. Double-click it to restore 23%. You can also focus the divider and use the arrow keys or Enter.
+
+**Point density.** Scatter and 2D Gates color nearby measurements on a Jet-style scale from blue (sparse) through cyan, green and yellow to red (dense). Colors reflect local density relative to the current plot, so inspect counts for comparisons across samples. In Scatter, choose **Table color** to use the sidebar palette. Click or brush the original points for selection. The **Density** button over the image shows where positive cells cluster on tissue.
 
 **Natural-log axes.** Gates and Scatter start on **ln(1+x)**, defined as `sign(x) × ln(1 + |x|)` to include zero and reflect negative measurements. Choose **ln** for the unshifted natural log of positive values. The gate plot reports log coordinates below the axes. Enter ordinary cutoffs in raw units. For example, 1,500 appears at 7.314 on the default axis. To show intensity labels with log spacing, check **Raw ticks** in Scatter or **Label log axes in raw measurement units** in Gate settings. The setting applies to both tabs. Choose **Raw** in Gates or **Linear** in Scatter to change the spacing. Changing the display preserves a fixed cutoff. **Auto** estimates a new cutoff on the chosen scale.
 
