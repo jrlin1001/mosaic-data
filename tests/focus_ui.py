@@ -115,12 +115,16 @@ def test_story(browser, small):
         until(lambda:len(v.get_selection())==510)
         page.click('#plotTab')
         assert page.input_value('#plotScale')=='log1p'
-        assert page.is_visible('#plotFit')
+        # Scatter computes the fitted extent on the first animation frame after opening.
+        page.locator('#plotFit').wait_for(state='visible')
+        assert '30 at edge' in page.inner_text('#plotFit')
         fitted=pixels(page,'#plot')
         page.click('#plotFit')
+        page.locator('#plotFit[aria-pressed="false"]').wait_for(state='visible')
         full=pixels(page,'#plot')
         assert fitted!=full
         page.select_option('#plotScale','raw')
+        page.locator('#plotFit').wait_for(state='hidden')
         assert full!=pixels(page,'#plot')
         assert len(v.get_selection())==510 and not errors,errors
         state=v.state()
