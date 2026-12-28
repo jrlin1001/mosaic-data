@@ -16,6 +16,8 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 3. Click **Apply gates**, then **+ +** to select 510 double-positive cells. Compare the [four quadrant counts](demo/README.md#double-positive-example). Switch between cell and nuclear boundaries to inspect the same IDs. Use **All cells** to download a CSV including the applied gates.
 4. In **Cells**, switch channel groups. **Link data** follows active markers and their calls. Pairs appear when both markers are active. Turn linking off to see all measurements. Choose **Group gates** to mix positive markers in channel colors, or **Group intensity** to mix their normalized measurements.
 
+**Shortcut** — Choose **Gate manager → Load gates** and open `demo/Exemplar-001.gates.json`. Choose **Edit** in the CD45pECADp row to open the 2D plot with both thresholds set.
+
 **Files → Exemplar-001** opens the full image with the same masks and measurements. Reapply the rules to compare resolutions. **Files → Synthetic gates** opens a [CD3 example](demo/synthetic/README.md) with an exact threshold match, a zero and a missing value. Launch the preview with `--low-res`, the full story with `--exemplar` or the synthetic demo with `--synthetic`.
 
 ## Set and review gates

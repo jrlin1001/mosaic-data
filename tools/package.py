@@ -25,14 +25,14 @@ def tree(root, folder):
     return paths
 
 
-def package(target, files):
+def package(target, files, root=NAME):
     manifest = []
     with ZipFile(target, 'w', ZIP_DEFLATED, compresslevel=6) as zipfile:
         for name, source in sorted(files.items()):
             data = source.read_bytes()
-            zipfile.writestr(f'{NAME}/{name}', data)
+            zipfile.writestr(f'{root}/{name}', data)
             manifest.append(sha256(data).hexdigest() + '  ' + name)
-        zipfile.writestr(f'{NAME}/SHA256SUMS', '\n'.join(manifest) + '\n')
+        zipfile.writestr(f'{root}/SHA256SUMS', '\n'.join(manifest) + '\n')
     with ZipFile(target) as zipfile:
         if zipfile.testzip():
             raise RuntimeError('ZIP verification failed')
@@ -57,6 +57,12 @@ def main():
                  'src/manager.js', 'src/manager.css', 'src/gate-math.js', 'src/csv.js'):
         if name not in files:
             raise FileNotFoundError(name)
+    demo = {name: files['demo/' + name] for name in (
+        'Exemplar-001.html', 'Exemplar-001-4x.html', 'cell.ome.tif', 'nuclei.ome.tif',
+        'quantification.csv', 'Exemplar-001.gates.json', 'README.md')}
+    demo['NOTICE.txt'] = files['vendor/mosaic/NOTICE.txt']
+    demo['Inter-OFL.txt'] = files['src/Inter-OFL.txt']
+    package(dest / (NAME+'-Exemplar-001.zip'), demo, NAME+'-Exemplar-001')
     package(dest / (NAME+'-Source.zip'), files)
     if args.windows:
         files['MosaicData.exe'] = args.windows / 'MosaicData.exe'

@@ -12,6 +12,12 @@ The two packaged Mosaic stories show the same registered CyCIF field. Use **File
 
 Measurements were computed from the registered 16-bit pixels before display windowing. Zero denotes background. The table uses zero-based pixel coordinates. For example, CellID 2221 has centroid (955.98, 1264.22), area 115 pixels and mean CD45 of 1,711.04.
 
+## Open the demo files
+
+In Mosaic Data, use **Files** to choose either HTML story, `cell.ome.tif` for cell labels, `nuclei.ome.tif` for nuclear labels and `quantification.csv` for measurements. To experiment with direct write-back, make a copy of the CSV and open that copy. The CellID column is detected automatically.
+
+Choose **Gate manager → Load gates** and select **Exemplar-001.gates.json** from this folder. Choose **Edit** for CD45pECADp to view the two cutoffs and select quadrants. The thresholds are examples for testing software and have no biological calibration.
+
 ## CD45p example
 
 The default launch and **Files → 4× preview** open an editable gate. The whole-cell CD45 mean is taken from the original table. At a demonstration cutoff of 1,500, inclusive, 2,198 cells are positive and 8,793 are negative. The viewer derives CD45p in memory so you can adjust the cutoff while preserving the original intensities. To reproduce the comparison in the full story, choose **Gates → CD45**, enter 1500 and create CD45p.
@@ -28,7 +34,7 @@ In **Tissue → Gates → 2D**, set X to CD45 and Y to ECAD. Use raw ≥ 1,500 o
 | Positive | 1,688 | 510 | 2,198 |
 | Total | 5,084 | 5,907 | 10,991 |
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](../README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v0.3.0/README.md#save-calls-to-your-csv).
 
 ## Sources and method
 
@@ -39,6 +45,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](../tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](../tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.3.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.3.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

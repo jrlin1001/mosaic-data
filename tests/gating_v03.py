@@ -127,7 +127,12 @@ def manage(p, v):
     until(lambda: v.state()['gates'] == [dict(marker='CD45',threshold=2000),RULES[1]])
     p.click('#gmUndo')
     until(lambda: v.state()['gates'] == RULES)
-    p.click('#gmClose')
+    p.click('#gmRedo')
+    until(lambda: v.state()['gates'] == [dict(marker='CD45',threshold=2000),RULES[1]])
+    p.set_input_files('#gmFile', DEMO / 'Exemplar-001.gates.json')
+    until(lambda: v.state()['gates'] == RULES)
+    gate_button(p, BOTH, 'Edit')
+    assert p.is_visible('#gateScatter') and p.inner_text('#qPP b') == '510'
     print('Verified review, locks, removal, undo/redo and both gate formats')
 
 

@@ -14,7 +14,11 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 | Overlay pixels | Compared all labeled pixels in 2D at X/Y cutoffs of 1,500/1,500 and 2,000/1,000. Both masks and both resolutions produced zero differences in 19,130,960 comparisons. Single and group gate colors passed 38,261,920 additional pixel checks. |
 | Saving in the viewer | Saved three times to an isolated working CSV, verified backups and replacement of imported calls, and refused a conflicting change. Tested browser-file writes with Chromium’s origin-private filesystem in place of the OS folder chooser. |
 | Source measurements | Verified every area, centroid and 131,892 channel means against the 12-channel Exemplar-001 OME-TIFF. All 10,991 CD45p calls agreed with the previously exported reference. |
-| Regression tests | Passed 19 Python unit tests, the image and mask reader suites, the original gate UI and API suites, geometry and selection checks, and the Python browser client. Native Windows, R and MATLAB execution were outside the v0.3.0 test environment. |
+| Regression tests | Passed 19 Python unit tests, the image and mask reader suites, the original gate UI and API suites, geometry and selection checks, and the Python browser client. These local Linux checks did not run Windows, R or MATLAB. |
+
+## Windows release checks
+
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.3.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
 
 ## Earlier regression coverage
 
