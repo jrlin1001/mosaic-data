@@ -138,8 +138,25 @@
 /* A single grid keeps the two native canvases and their input handlers in
    place. The overview and chart share the left track independently of the
    controls under the image. Compact windows retain the bottom drawer. */
-#heightDivider,#plotAxes{display:none}
-.plotFrame{position:relative;width:100%;height:100%}
+#heightDivider,#gates[data-dim="1"] #swapGate{display:none}
+.plotCanvas{display:flex;flex-direction:column;gap:4px}
+.plotFrame{position:relative;flex:1;min-height:0}
+#plotAxes{display:flex;align-items:center;gap:10px}
+.axisSwap{
+  flex:none;gap:4px;height:25px;padding:0 7px;border:1px solid #534c71;
+  background:#2e2943;color:#d5c8ff;font-size:11px;font-weight:700
+}
+.axisSwap svg{width:16px;height:16px;stroke-width:2}
+.axisSwap:hover:not(:disabled){background:#484064;border-color:var(--violet)}
+#swapGate{margin-right:auto}
+#swapGate:disabled{cursor:not-allowed}
+#gates[data-dim="2"] .ge-heading{flex-wrap:wrap;row-gap:3px}
+#formula{min-width:0}
+#gates[data-dim="2"] #formula{max-width:calc(100% - 65px)}
+@media(max-width:735px){
+  #plotAxes{font-size:11px;gap:6px}
+  #plotAxes .axisSwap{padding-inline:4px;height:23px}
+}
 #work.tall{
   container:tabs / inline-size;
   display:grid;grid-template-columns:var(--left-width) 9px minmax(0,1.25fr) minmax(0,1fr);
@@ -165,7 +182,7 @@
 .tall #plotTools #plotOptions{grid-column:1 / 3;justify-content:flex-start;gap:14px}
 #work.tall #plotTools small{grid-column:3;text-align:right;display:block}
 .tall .ge-center,.tall .plotCanvas{
-  grid-area:2 / 1 / -1 / 2;align-self:start;
+  grid-area:2 / 1 / -1 / 2;align-self:end;
   display:flex;flex-direction:column;padding:12px 12px 9px;gap:8px;
   min-width:0;min-height:0;height:100%;container-type:normal;overflow:hidden
 }
@@ -174,13 +191,13 @@
 .tall #formula small{display:none}
 .tall #gateHint{margin-left:auto}
 .tall #gateUnits{max-width:100%}
-.tall .plotFrame{flex:1;min-height:0;border:1px solid #2b2f3b;border-radius:7px;background:#0e1118}
-.tall #plotAxes{display:flex;gap:16px}
+.tall .plotFrame{border:1px solid #2b2f3b;border-radius:7px;background:#0e1118}
+.tall #plotAxes{gap:14px}
 #plotAxes strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #plotXLabel{color:#65e4bb}
 #plotYLabel{color:#ff93a6}
 .tall #overviewPanel{
-  grid-area:2 / 1 / -1 / 2;align-self:end;height:var(--overview-height,36%);container-type:normal
+  grid-area:2 / 1 / -1 / 2;align-self:start;height:var(--overview-height,36%);container-type:normal
 }
 .tall .overviewTitle{height:31px}
 .tall .overviewHint{height:25px}

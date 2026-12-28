@@ -1,10 +1,10 @@
-# Mosaic Data 0.6.0
+# Mosaic Data 0.6.1
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.6.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.6.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -29,7 +29,9 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Plot layout.** On wide screens, **Gates** and **Scatter** open a tall plot on the left, with the detail image on the right and the controls below it. Drag the vertical divider to adjust the plot width. On smaller windows, the controls and plot move below the image. Hide the sidebar with **B** to reclaim space.
 
-**Split view (V)** shows the whole story below the tall plot. Drag the horizontal divider up for a larger overview or down for more Y-axis space. Press **V** again for a full-height plot. In **Cells** and in compact windows, the overview sits beside the detail image.
+**Split view (V)** starts on. The whole-image overview sits above the histogram or scatter plot. Drag the horizontal divider down for a larger overview or up for more Y-axis space. Press **V** for a full-height plot and again to restore the overview. In **Cells** and in compact windows, the overview sits beside the detail image.
+
+**Swap X and Y.** Click **X ⇄ Y** above the plot in **Scatter** or **Gates → 2D**. Clear **Lock X reference** first if it is checked. Each marker keeps its cutoff, comparison and scale. In **Focus Y**, the new Y marker appears in grayscale. Swapping keeps selected IDs and existing gate column names intact. Click again to return to the original axes.
 
 **Navigation.** The overview stays unrotated. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. Both panes show the same channels, focus gain, segmentation, gate preview, filters, opacity and selection. **G** isolates the same grayscale marker in both panes. **M** hides overlays in both panes. The overview samples masks at the displayed scale, so zoom into the detail view to inspect small cells. Use the arrow keys on a focused divider to adjust it. Double-click or press Enter to reset it.
 

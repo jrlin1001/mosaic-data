@@ -86,6 +86,9 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       <p>CyCIF uses a natural log cutoff. Auto and the plot use ln(x + 3) in 1D and ln(x + 5) in 2D. Calls use x &gt; exp(cutoff). The plot line shows the actual decision boundary.</p>
       <small>Use the arrows to review markers. Enter applies and advances. Esc discards preview edits. Lock X keeps the reference fixed during 2D review.</small>
     </dialog>`;
+  const swap=el('swapPlot').cloneNode(true);
+  swap.id='swapGate';
+  el('formula').after(swap);
   const axis=(tag,id)=>({tag,marker:el('marker'+id),cut:el('cut'+id),scale:el('gateScale'+id),op:el('gateOp'+id)});
   const X=axis('X',''),Y=axis('Y','Y');
   const rawTicks=el('gateRawTicks'),natural=a=>['log1p','ln'].includes(a.scale.value);
@@ -108,8 +111,9 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     table.defs.some(d=>d.pair?.includes(a.marker.value)&&isLocked(GateMath.name(d)));
   const label=k=>[...base.binary].find(([,d])=>d.marker===k)?.[0]||k+'p';
   const key=a=>a.marker.value;
-  const pair=()=>[key(X),key(Y)];
-  const pairKey=()=>key(X)+'p'+key(Y)+'p';
+  // Applied AND columns retain their original name when the axes trade places.
+  let outputPair;
+  const pairKey=()=>GateMath.name({pair:outputPair});
   function fillMarkers(a,k){
     const options=names.map(name=>{
       const item=new Option(name+(table.binary.has(label(name))?'  ✓':''),name);
@@ -137,6 +141,10 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   function restrict(a){
     const fixed=locked(a);
     a.marker.disabled=two&&a===X&&lock.checked;
+    if(a===X){
+      swap.disabled=a.marker.disabled;
+      swap.title=swap.disabled?'Clear Lock X reference to swap axes':'Swap X and Y axes'
+    }
     a.cut.disabled=a.imported||a.conflict||fixed;
     a.scale.disabled=a.conflict||fixed;
     a.op.disabled=a.cut.disabled||a.scale.value==='cycif';
@@ -225,8 +233,9 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     el('gateEdges').textContent=edges?fmt(edges)+' at edges':'';
     el('gateEdges').title=edges?'Full shows all '+fmt(edges)+' outliers at their measured positions. Counts include all measured cells.':''
   }
-  function resetPlot(){
-    autoText='';pairTouched=false;drag=null;
+  function resetPlot(swapping=false){
+    if(!swapping){autoText='';pairTouched=false}
+    drag=null;
     dim=two?2:1;
     root.dataset.dim=dim;
     el('gate1D').setAttribute('aria-pressed',String(!two));
@@ -235,11 +244,17 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     for(const id of ['gatePrev','gateNext'])el(id).disabled=names.length<=dim;
     if(!names.length){state=null;if(active)onPreview(null);return}
     if(two){
+      if(!swapping||!table.binary.has(pairKey())){
+        outputPair=[key(X),key(Y)];
+        const reverse=[key(Y),key(X)];
+        if(!table.binary.has(pairKey())&&table.binary.get(GateMath.name({pair:reverse}))?.pair)
+          outputPair=reverse
+      }
       pairRule=table.defs.find(r=>r.pair&&GateMath.name(r)===pairKey());
       const allow=canReplace(pairKey())||pairRule?.replace;
       existingPair=base.binary.has(pairKey())&&!pairRule&&!allow;
-      const canCreate=GateData.canPair(base,pair(),!!allow);
-      pairBox.checked=!!pairRule||canCreate;
+      const canCreate=GateData.canPair(base,outputPair,!!allow);
+      pairBox.checked=!!pairRule||(canCreate&&(!swapping||pairBox.checked));
       pairBox.disabled=!!pairRule||!canCreate||isLocked(pairKey());
       el('pairName').textContent=pairKey();
       el('pairName').title=existingPair?'Supplied column protected':pairRule?'Remove the applied pair with the trash button':pairKey()
@@ -286,6 +301,21 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     }
     resetPlot()
   }
+  swap.onclick=()=>{
+    if(!two||lock.checked)return;
+    // Snapshot both input sets first. An ordinary marker change would reset
+    // the cutoff to its saved value and lose any edits still in preview.
+    const draft=a=>({marker:key(a),cut:a.cut.value,scale:a.scale.value,op:a.op.value,
+      modified:a.modified,suggestion:a.suggestion});
+    const x=draft(X),y=draft(Y);
+    X.marker.value=y.marker;fillMarkers(Y,x.marker);
+    for(const [a,d] of [[X,y],[Y,x]]){
+      setup(a);
+      a.cut.value=d.cut;a.scale.value=d.scale;a.op.value=d.op;
+      a.modified=d.modified;a.suggestion=d.suggestion;a.seedCut=false
+    }
+    resetPlot(true)
+  };
   function step(direction){
     if(names.length<=dim)return;
     const a=two?Y:X;
@@ -413,7 +443,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       if(i<0)defs.push(a.rule);else defs[i]=a.rule
     }
     if(state.createPair){
-      const d={pair:pair()};
+      const d={pair:outputPair};
       if(canReplace(pairKey()))d.replace=true;
       defs.push(d)
     }

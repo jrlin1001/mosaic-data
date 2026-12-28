@@ -131,8 +131,8 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose
     handle.onpointermove=e=>{
       if(resizeId!==e.pointerId)return;
       const r=work.getBoundingClientRect();
-      const span=r.bottom-el('tabs').getBoundingClientRect().bottom;
-      adjust(handle,height?100*(r.bottom-e.clientY)/span:100*(e.clientX-r.left)/r.width)
+      const top=el('tabs').getBoundingClientRect().bottom;
+      adjust(handle,height?100*(e.clientY-top)/(r.bottom-top):100*(e.clientX-r.left)/r.width)
     };
     handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
       if(e.pointerId===resizeId)resizeId=null
@@ -140,7 +140,7 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose
     handle.ondblclick=()=>adjust(handle,initial());
     handle.onkeydown=e=>{
       const current=+handle.getAttribute('aria-valuenow');
-      const step=height?{ArrowUp:2,ArrowDown:-2}:{ArrowLeft:-2,ArrowRight:2};
+      const step=height?{ArrowUp:-2,ArrowDown:2}:{ArrowLeft:-2,ArrowRight:2};
       const next=e.key in step?current+step[e.key]:{Home:0,End:100,Enter:initial()}[e.key];
       if(next===undefined)return;
       e.preventDefault();e.stopPropagation();adjust(handle,next)
