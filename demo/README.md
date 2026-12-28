@@ -1,6 +1,6 @@
 # Exemplar-001
 
-The two packaged Mosaic stories show the same registered CyCIF field. Use **Files** in Mosaic Data to switch between them. Open either story alongside the same two masks and quantification.csv. Only the display image differs.
+The two packaged Mosaic stories show the same registered CyCIF field. Use **Files** in Mosaic Data to switch between them. Open either story alongside the same two masks and quantification.csv. The display image and the initial gate settings differ. The original measurements and masks are identical.
 
 | File | Contents |
 | --- | --- |
@@ -11,6 +11,12 @@ The two packaged Mosaic stories show the same registered CyCIF field. Use **File
 | quantification.csv | 10,991 cells, 12 whole-cell channel means, X and Y centroids and area in pixels |
 
 Measurements were computed from the registered 16-bit pixels before display windowing. Zero denotes background. The table uses zero-based pixel coordinates. For example, CellID 2221 has centroid (955.98, 1264.22), area 115 pixels and mean CD45 of 1,711.04.
+
+## CD45p example
+
+The default launch and **Files → 4× preview** open an editable gate. The whole-cell CD45 mean is taken from the original table. At a demonstration cutoff of 1,500, inclusive, 2,198 cells are positive and 8,793 are negative. The viewer derives CD45p in memory so you can adjust the cutoff while preserving the original intensities. To reproduce the comparison in the full story, choose **Gates → CD45**, enter 1500 and create CD45p.
+
+When supplying your own paths or attaching data through an analysis script, set your own thresholds. The demo threshold has no biological calibration. An exported CSV with CD45p already present is treated as a supplied classification and protected from overwriting.
 
 ## Sources and method
 

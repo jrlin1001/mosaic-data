@@ -7,6 +7,7 @@
 <header>
  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20l14 8 14-8" stroke="#6bded2"/><path d="M2 14l14 8 14-8" stroke="#eb8fb4"/><path d="M2 9l14 8 14-8-14-8Z" fill="#6f5bb4" stroke="#bca8ff"/></svg>Mosaic <b>Data</b></div>
  <i class="pipe"></i><div id="file"></div><span class="push"></span>
+ <button id="tryDemo" title="Explore channel groups and CD3 gates on a synthetic field">Synthetic demo</button>
  <button id="alignment" title="Show resolution and alignment">Starting…</button>
  <button id="openFiles" data-icon="layers">Files</button>
  <button id="api" data-icon="terminal">API</button>
@@ -25,6 +26,7 @@
    <div id="tabs">
     <button id="gridTab" class="active" data-icon="table" aria-pressed="true">Cells <span id="count"></span></button>
     <button id="plotTab" data-icon="plot" aria-pressed="false">Scatter</button>
+    <button id="gateTab" data-icon="gate" aria-pressed="false">Gates <span id="gateCount" hidden></span></button>
     <span class="push"></span>
     <label class="query"><i data-icon="search"></i><input id="search" type="search" size="9" placeholder="Cell ID" aria-label="Search by cell ID"></label>
     <button id="only" aria-pressed="false" title="Toggle selected rows only"></button>
@@ -32,6 +34,23 @@
     <button id="collapse" title="Collapse or expand data" data-icon="down" aria-expanded="true"></button>
    </div>
    <div id="sheet"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><p id="noResults" hidden>No matching cells in this field.</p></div>
+   <div id="gates" hidden>
+    <div class="gateInputs">
+     <label>Marker<select id="marker"></select></label>
+     <label>Cutoff ≥<input id="cut" type="number" step="any" aria-label="Positive threshold"></label>
+     <div class="gateActions"><button class="primary" id="saveGate"></button><button id="removeGate" title="Remove this gate" data-icon="bin" hidden></button></div>
+    </div>
+    <div class="gateGraph">
+     <div class="line"><strong id="formula"></strong><span id="frequency"></span></div>
+     <div class="histogram"><canvas id="hist" aria-label="Marker distribution. Drag to set threshold."></canvas></div>
+     <div class="line endpoints"><span id="histMin"></span><span id="gateHint"></span><span id="histMax"></span></div>
+    </div>
+    <div class="gateResults">
+     <button id="positive"><i></i>Positive <b></b></button>
+     <button id="negative"><i></i>Negative <b></b></button>
+     <button id="exportAll" data-icon="download">All cells · CSV</button>
+    </div>
+   </div>
    <div id="plotPanel" hidden>
     <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label><small>Drag to select a group. Shift adds cells.</small></div>
     <div class="plotCanvas"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div>
@@ -49,8 +68,9 @@
     <div id="categories" hidden></div><label class="line opacity">Opacity <input type="range" id="alpha" min="0" max="100" value="42"><output id="opacity"></output></label>
   </section>
   <section>
-    <div class="line heading"><h2 data-icon="tune">Channels</h2><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
+    <div class="line heading"><h2 data-icon="tune">Channels</h2><span class="push"></span><button id="linkGroup" aria-pressed="true" data-icon="chain" title="Follow active channels in the table, plots, gates and selection">Link data</button><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
     <select id="group" aria-label="Channel group"></select>
+    <div id="linkHint" hidden></div>
     <div id="channels"></div>
     <details id="extra"><summary>Other channels</summary><div id="other"></div></details>
   </section>
@@ -73,7 +93,7 @@
  <label>Mask bounds<input id="bounds" placeholder="Auto or x, y, width, height"></label>
  <small>For cropped stories, enter the rectangle in the original mask using zero-based coordinates. Leave blank for the same full field at different resolutions.</small>
  <p class="error" id="loadError" role="alert"></p>
- <div class="line"><button id="demoFull">Exemplar-001</button><button id="demoLow">4× preview</button><button id="openNow" class="primary">Open files</button></div>
+ <div class="line"><button id="demoSynthetic">Synthetic gates</button><button id="demoFull">Exemplar-001</button><button id="demoLow" title="Exemplar-001 with full-resolution labels and an editable CD45p example">4× preview</button><button id="openNow" class="primary">Open files</button></div>
  </div>
  <div id="info" hidden>
  <p id="dimensions"></p><p id="geometry"></p><p id="warnings"></p>
@@ -91,12 +111,14 @@
  <div id="help" hidden>
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Click the selected count to filter rows.</p>
+ <p>Link data follows visible channels across the table, scatterplot and gate editor. Turn it off for all measurements. Select Group intensity or Group gates to mix values in the active channel colors.</p>
+ <p>In Gates, pick a marker and drag the cutoff or type a value. Apply it to create a 1 for values at or above the cutoff and a 0 for values below it. Missing values stay blank. Select either population or export all cells with the gate columns.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>
- <p>Switching masks changes label geometry. Measurements always come from the active table. The example uses whole-cell means from MCMICRO Exemplar-001.</p>
+ <p>Switching masks changes label geometry. Measurements always come from the active table. The 4× Exemplar-001 preview uses full-resolution labels and whole-cell means. Its editable CD45 ≥ 1,500 cutoff is an example only.</p>
  <small>Local files are read-only. Closing the browser leaves the server running until you stop it here, close the launcher, or call close from the owning script.</small>
  <p><button id="shutdown">End local session</button></p>
  </div>
 </dialog>
 <script src="codecs.js"></script><script src="mask-reader.js"></script><script src="sources.js"></script>
-<script src="data.js"></script><script src="overlay.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="gates.js"></script><script src="overlay.js"></script><script src="app.js"></script>
 </body></html>

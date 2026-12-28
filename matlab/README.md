@@ -20,12 +20,29 @@ viewSession.colorBy('ECAD')
 viewSession.select(cellData.CellID(1:3))
 ```
 
-The server records API selections immediately. The browser applies changes asynchronously. Use `s = viewSession.state()` to check `s.ready`, compare `s.applied` with `s.revision`, and inspect `s.error`. To clear or end the session, use these commands.
+The server records explicit ID selections immediately. The browser applies changes asynchronously. Use `s = viewSession.state()` to check `s.ready`, compare `s.applied` with `s.revision`, and inspect `s.error`. To clear the selection, run the following command.
 
 ```matlab
 viewSession.select([])
-viewSession.close()
 ```
+
+## Select cells by a marker threshold
+
+The script uses the full Exemplar-001 story when available. On a fresh checkout it automatically uses the 4× downsampled image with the original masks and measurements.
+
+Link measurements to the **Lymphocytes** channel group and define a CD45 gate. The example threshold is specific to the bundled intensity values.
+
+```matlab
+gate = struct('marker', 'CD45', 'threshold', 1500);
+change = viewSession.command('group', 'Lymphocytes', 'linkGroup', true, ...
+    'gates', gate, 'selectGate', 'CD45p');
+```
+
+The browser computes this selection. Check `s = viewSession.state()`. Once `s.applied >= change.revision` and `s.error` is empty, run `viewSession.getSelection()`. This example selects 2,198 of 10,991 rows. To select the negative rows once, call `viewSession.selectGate('CD45p=0')`.
+
+`viewSession.setGates(gate)` replaces all user-defined gates. To define multiple gates, pass a struct array with a distinct marker and a finite threshold in each element. Values at or above the threshold are positive. Missing measurements belong to neither selection. Pass `viewSession.setGates([])` to clear the definitions. For the synthetic example, run `python bridge.py --synthetic` and attach to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+
+End the example session with `viewSession.close()`.
 
 ## Use your own data
 

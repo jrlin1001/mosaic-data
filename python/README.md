@@ -16,8 +16,25 @@ v.zoom_to([1, 2, 3])
 v.command(mask='nucleus', mode='outline', opacity=0.9)
 v.command(channels=['DNA_6', 'ECAD'], viewport=[100, 200, 800, 500])
 v.select([])
-v.close()
 ```
+
+## Select cells by a marker threshold
+
+The script uses the full Exemplar-001 story when available. On a fresh checkout it automatically uses the 4× downsampled image with the original masks and measurements.
+
+Switch to the **Lymphocytes** channel group and link the measurements to its active channels. This example uses an illustrative threshold in the bundled CD45 intensity units.
+
+```python
+change = v.command(group='Lymphocytes', linkGroup=True,
+                   gates=[{'marker': 'CD45', 'threshold': 1500}],
+                   selectGate='CD45p')
+```
+
+The browser computes this selection. Wait for `v.state()['applied'] >= change['revision']` and an empty `error`, then run `v.get_selection()`. This example selects 2,198 of 10,991 rows. To select the negative rows once, call `v.select_gate('CD45p=0')`.
+
+`v.set_gates([...])` replaces all user-defined gates. Use one finite threshold per marker. Values at or above the threshold are positive. Missing measurements belong to neither selection. To clear the definitions, pass `v.set_gates([])`. You can also try the synthetic example by running `python bridge.py --synthetic` and attaching to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+
+End the example session with `v.close()`.
 
 ## Open your own data
 
@@ -45,7 +62,7 @@ v.color_by('CD45_rank')
 v.select(cells.loc[cells.CD45_rank > 0.95, 'CellID'])
 ```
 
-The bridge preserves selected IDs on a table update. Commands return the accepted revision. Check `s = v.state()` for browser readiness, any error, and whether `s['applied']` has caught up with `s['revision']`. The bridge records API selections immediately. A connected browser reports interactive selections.
+The bridge preserves selected IDs on a table update. Commands return the accepted revision. Check `s = v.state()` for browser readiness, any error, and whether `s['applied']` has caught up with `s['revision']`. The bridge records explicit ID selections immediately. Gate-based selections require an open viewer. A connected browser reports interactive selections.
 
 ## Share a session on the same computer
 

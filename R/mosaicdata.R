@@ -93,7 +93,8 @@
   fields <- list(...)
   if (!length(fields) || is.null(names(fields)) ||
       !all(names(fields) %in% c("ids", "zoomTo", "mask", "opacity", "mode",
-                                "channels", "viewport", "colorBy", "waypoint", "visible", "imageOnly")))
+                                "channels", "viewport", "colorBy", "waypoint", "visible", "imageOnly",
+                                "group", "linkGroup", "gates", "selectGate")))
     stop("Supply named Mosaic Data command fields.")
   for (key in intersect(c("ids", "zoomTo"), names(fields)))
     fields[[key]] <- I(.mdIds(fields[[key]]))
@@ -199,6 +200,8 @@ mosaicData <- function(story = NULL, mask = NULL, nuclei = NULL, table = NULL,
     select = function(ids) command(ids = ids),
     colorBy = function(column) command(colorBy = column),
     zoomTo = function(ids) command(zoomTo = ids),
+    setGates = function(gates) command(gates = gates),
+    selectGate = function(output) command(selectGate = output),
     updateTable = function(x) invisible(request("table", list(csv = .mdCSV(x)))),
     command = command, close = end
   ), class = "mosaicData")

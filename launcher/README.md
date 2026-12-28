@@ -1,11 +1,13 @@
 # Mosaic Data portable launcher
 
-Extract the full ZIP to a local folder. On Windows 10 or 11 x64, double-click **MosaicData.exe**. Keep its console open and press Ctrl+C to end the local session. The launcher is unsigned. The default browser displays the viewer.
+Extract the full ZIP to a local folder. On Windows 10 or 11 x64, double-click **MosaicData.exe**. Keep its console open and press Ctrl+C to end the local session. The launcher is unsigned. Your default browser opens the 4× Exemplar-001 story with full-resolution cell and nuclear masks and an editable CD45p gate. Use **Files** to switch to the full story or synthetic CD3 demo.
 
 The launcher finds `runtime\python.exe` and `bridge.py` relative to its own executable. It passes every remaining argument through to Python and keeps the caller's working directory for relative input paths. No system Python, PATH edits, administrator access or package installation are required for the viewer. Run these examples in PowerShell in the extracted folder.
 
 ```powershell
 .\MosaicData.exe --help
+.\MosaicData.exe --synthetic
+.\MosaicData.exe --exemplar
 .\MosaicData.exe --low-res
 .\MosaicData.exe ".\demo\Exemplar-001.html" --mask ".\demo\cell.ome.tif" --nuclei ".\demo\nuclei.ome.tif" --table ".\demo\quantification.csv" --color-by CD45
 ```

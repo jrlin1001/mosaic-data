@@ -20,8 +20,25 @@ cells$LogCD45 <- log1p(cells$CD45)
 v$updateTable(cells)
 v$colorBy("LogCD45")
 v$select(numeric())
-v$close()
 ```
+
+## Select cells by a marker threshold
+
+The script uses the full Exemplar-001 story when available. On a fresh checkout it automatically uses the 4× downsampled image with the original masks and measurements.
+
+Link measurements to the **Lymphocytes** channel group and define a CD45 gate. The example threshold is specific to the bundled intensity values.
+
+```r
+gate <- list(marker = "CD45", threshold = 1500)
+change <- v$command(group = "Lymphocytes", linkGroup = TRUE,
+                    gates = list(gate), selectGate = "CD45p")
+```
+
+The browser computes this selection. Wait for `v$state()$applied >= change$revision` and an empty `error`, then run `v$getSelection()`. This example selects 2,198 of 10,991 rows. To select the negative rows once, call `v$selectGate("CD45p=0")`.
+
+`v$setGates(list(gate))` replaces all user-defined gates. Use one finite threshold per marker. Values at or above the threshold are positive. Missing measurements belong to neither selection. Pass `v$setGates(list())` to clear the definitions. To try the synthetic example, run `python bridge.py --synthetic` and attach to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+
+End the example session with `v$close()`.
 
 ## Open your own data
 
@@ -35,7 +52,7 @@ Only the story or image is required. For a crop, pass `bounds = c(x, y, width, h
 
 You can pass a data frame as `table` and numeric matrices as `mask` or `nuclei`. Zero denotes background. Use R numeric vectors for IDs over 2147483647, up to 4294967295. The label at matrix row 1, column 1 corresponds to image pixel (0, 0). The client writes temporary 32-bit TIFFs for matrix inputs. For large masks, supply existing TIFF or BigTIFF paths. A replacement table should use the same ID column and labels.
 
-Inspect `v$state()` for `ready`, `error`, the latest command `revision`, and the revision `applied` in the browser. The bridge records API selections immediately. Only a connected browser can report interactive changes.
+Inspect `v$state()` for `ready`, `error`, the latest command `revision`, and the revision `applied` in the browser. The bridge records explicit ID selections immediately. Gate-based selections require an open viewer. Only a connected browser can report interactive changes.
 
 ## Share a session on the same computer
 

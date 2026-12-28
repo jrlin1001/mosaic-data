@@ -37,7 +37,12 @@ def main():
                     return json.load(resp)
             try:
                 assert api('version')['apiVersion'] == 1
-                inputs = api('config')['inputs']
+                config = api('config')
+                assert config['demoGate'] == {'marker': 'CD45', 'threshold': 1500}
+                inputs = config['inputs']
+                assert inputs['mask']['name'] == 'cell.ome.tif'
+                assert inputs['nuclei']['name'] == 'nuclei.ome.tif'
+                assert inputs['table']['name'] == 'quantification.csv'
                 assert inputs['story']['name'] == 'Exemplar-001-4x.html'
                 for role in ['story', 'mask', 'nuclei', 'table']:
                     req = Request(url + 'file/' + role, headers={'Range': 'bytes=0-15'})

@@ -1,4 +1,4 @@
-"""Mosaic Data v0.1. Local-only UI and language-independent session API."""
+"""Mosaic Data. Local-only UI and language-independent session API."""
 import argparse
 import csv
 import io
@@ -15,17 +15,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 TABLE_LIMIT = 256 * 1024**2
 ROLES = ('story', 'mask', 'nuclei', 'table')
+PREVIEW_GATE = dict(marker='CD45', threshold=1500)
 ASSETS = {name: ROOT / 'src' / name for name in (
-    'index.html', 'app.js', 'data.js', 'overlay.js', 'mask-reader.js',
+    'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'mask-reader.js',
     'sources.js', 'style.css', '400Regular.woff', '700Bold.woff')}
 ASSETS['codecs.js'] = ROOT / 'vendor/mosaic/codecs.js'
 
 
-def sample(small=False):
+def sample(small=False, synthetic=False):
     base = ROOT / 'demo'
+    if synthetic:
+        base = base / 'synthetic'
+        return dict(story=base / 'story.html', mask=base / 'cell.tif',
+                    nuclei=base / 'nuclei.tif', table=base / 'cells.csv')
     return dict(story=base / ('Exemplar-001-4x.html' if small else 'Exemplar-001.html'),
                 mask=base / 'cell.ome.tif', nuclei=base / 'nuclei.ome.tif',
                 table=base / 'quantification.csv')
@@ -55,8 +60,28 @@ def check_ids(a):
     return list(dict.fromkeys(map(int, a)))
 
 
-def validate(cmd):
+def check_gates(value):
+    require(isinstance(value, list), 'Expected an array of gate definitions.')
+    markers = set()
+    gates = []
+    for item in value:
+        require(isinstance(item, dict) and set(item) == {'marker', 'threshold'},
+                'Each gate requires marker and threshold.')
+        marker = item['marker']
+        require(isinstance(marker, str) and marker.strip(), 'Expected a marker name.')
+        marker = marker.strip()
+        require(marker.casefold() not in markers, 'Duplicate gate marker: ' + marker)
+        require(is_number(item['threshold']), 'Expected a finite numeric threshold.')
+        markers.add(marker.casefold())
+        gates.append(dict(marker=marker, threshold=item['threshold']))
+    return gates
+
+
+def validate(cmd, report=False):
     require(isinstance(cmd, dict) and cmd, 'Expected a JSON command object.')
+    require('ids' not in cmd or 'selectGate' not in cmd,
+            'Choose either ids or selectGate in one command.')
+    cmd = dict(cmd)
     for k,v in cmd.items():
         if k in ('ids', 'zoomTo'):
             cmd[k] = check_ids(v)
@@ -70,9 +95,17 @@ def validate(cmd):
             require(is_number(v) and 0 <= v <= 1, 'Opacity must be between 0 and 1.')
         elif k == 'channels':
             require(isinstance(v, list) and all(isinstance(x, str) for x in v), 'Expected channel names.')
+        elif k == 'group':
+            require(isinstance(v, str) and (report or v.strip()), 'Expected a group name.')
+        elif k == 'gates':
+            cmd[k] = check_gates(v)
+        elif k == 'selectGate':
+            match = re.fullmatch(r'(.+)[pP](?:=[01])?', v) if isinstance(v, str) else None
+            require(not report and match and match[1].strip(),
+                    'Select a gate by output name, for example CD3p or CD3p=0.')
         elif k == 'viewport':
             bounds(v)
-        elif k in ('visible', 'imageOnly'):
+        elif k in ('visible', 'imageOnly', 'linkGroup'):
             require(type(v) == bool, 'Expected a boolean.')
         elif k == 'waypoint':
             require(type(v) == int and v >= 0, 'Expected a zero-based waypoint index.')
@@ -101,13 +134,17 @@ class Session:
     def __init__(self, config):
         self.files = paths(config)
         self.settings = dict(idColumn=config.get('idColumn') or '', colorBy=config.get('colorBy') or '')
+        if self.files == sample(synthetic=True):
+            self.settings['synthetic'] = True
+        if config.get('preview') and self.files == sample(small=True):
+            self.settings['demoGate'] = PREVIEW_GATE
         if config.get('bounds'):
             self.settings['bounds'] = bounds(config['bounds'], True)
         self.lock = threading.RLock()
         self.updated = None
         self.token = secrets.token_urlsafe(24)
         self.state = dict(version=VERSION, apiVersion=1, revision=0, applied=0, ready=False,
-                          error='', ids=[], colorBy=self.settings['colorBy'], tableRevision=0)
+                          error='', ids=[], gates=[], colorBy=self.settings['colorBy'], tableRevision=0)
         self.pending = {}
 
     def accept(self, cmd):
@@ -118,7 +155,17 @@ class Session:
         if 'zoomTo' in cmd or 'viewport' in cmd or 'waypoint' in cmd:
             for field in ('zoomTo','viewport','waypoint'):
                 self.pending.pop(field,None)
-        state.update({k:v for k,v in cmd.items() if k!='zoomTo'})
+        if 'waypoint' in cmd:
+            self.pending.pop('group', None)
+        if 'group' in cmd or 'waypoint' in cmd:
+            self.pending.pop('channels', None)
+        # A one-time selection uses the gate set and measurements it was sent for.
+        # Replacing either, or sending explicit IDs, cancels an unconsumed request.
+        if 'ids' in cmd or 'gates' in cmd or 'tableRevision' in cmd:
+            self.pending.pop('selectGate', None)
+        if 'selectGate' in cmd:
+            self.pending.pop('ids', None)
+        state.update({k:v for k,v in cmd.items() if k not in ('zoomTo', 'selectGate')})
         self.pending.update(cmd)
         return dict(ok=True, revision=state['revision'])
 
@@ -141,7 +188,7 @@ class Session:
                 st = self.state
                 if data.get('seen') != st['revision']:
                     return dict(ok=False,revision=st['revision'])
-                actual = validate(data.get('view',{}))
+                actual = validate(data.get('view',{}), report=True)
                 st.update(actual)
                 st['applied'] = st['revision']
                 st['ready'] = bool(data.get('ready'))
@@ -255,8 +302,15 @@ class Handler(BaseHTTPRequestHandler):
                     same=str(rev)==parse_qs(url.query).get('after',[None])[0]
                     result=dict(revision=rev,command={} if same else dict(s.pending))
             return self.reply(result)
-        for route_prefix,files in [('file',s.files),('full',sample()),('low',sample(True))]:
-            if route==route_prefix+'/config':return self.reply(dict(inputs=describe(files)))
+        for route_prefix,files in [('file',s.files),('full',sample()),('low',sample(True)),
+                                   ('synthetic',sample(synthetic=True))]:
+            if route==route_prefix+'/config':
+                config = dict(inputs=describe(files))
+                if route_prefix == 'synthetic' or (route_prefix == 'file' and s.settings.get('synthetic')):
+                    config['synthetic'] = True
+                if route_prefix == 'low' or (route_prefix == 'file' and s.settings.get('demoGate')):
+                    config['demoGate'] = PREVIEW_GATE
+                return self.reply(config)
             if route.startswith(route_prefix+'/') and route.split('/',1)[1] in files:
                 return self.send_file(files[route.split('/',1)[1]])
         self.reply(dict(error='No such resource.'),404)
@@ -289,16 +343,26 @@ def main():
     ap.add_argument('--config',type=Path)
     ap.add_argument('--ready',type=Path)
     ap.add_argument('--no-browser',action='store_true')
-    ap.add_argument('--low-res',action='store_true',help='Use the downsampled demo story')
+    demos = ap.add_mutually_exclusive_group()
+    demos.add_argument('--low-res', action='store_true', help='Open the 4× Exemplar-001 CD45p demo (default)')
+    demos.add_argument('--exemplar', action='store_true', help='Use the full Exemplar-001 story')
+    demos.add_argument('--synthetic', action='store_true', help='Use the synthetic CD3p demo')
     args=ap.parse_args()
     try:
+        require(not (args.low_res or args.synthetic or args.exemplar) or not (args.story or args.config),
+                'Use demo switches without a story or session configuration.')
         if args.config:
             config=json.loads(args.config.read_text(encoding='utf-8-sig'))
         elif args.story:
             config=dict(story=args.story,mask=args.mask,nuclei=args.nuclei,table=args.table,idColumn=args.id_column,colorBy=args.color_by,bounds=args.bounds)
         else:
             require(not any((args.mask,args.table,args.nuclei,args.bounds)), 'Provide the image or story path.')
-            config=sample(args.low_res)
+            preview = not (args.synthetic or args.exemplar)
+            config = sample(small=preview, synthetic=args.synthetic)
+            config['preview'] = preview
+            if args.exemplar:
+                require(config['story'].is_file(),
+                        'Run python tools/prepare_demo.py to assemble the full Exemplar-001 story.')
         srv=LocalServer(config)
         ready(args.ready,dict(url=srv.url))
     except Exception as exc:

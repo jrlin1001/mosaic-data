@@ -7,8 +7,11 @@ from mosaicdata import Viewer
 
 def example():
     demo = Path(__file__).resolve().parents[1] / 'demo'
+    story = demo / 'Exemplar-001.html'
+    if not story.is_file():
+        story = demo / 'Exemplar-001-4x.html'
     return Viewer(
-        demo / 'Exemplar-001.html',
+        story,
         mask=demo / 'cell.ome.tif',
         nuclei=demo / 'nuclei.ome.tif',
         table=demo / 'quantification.csv',

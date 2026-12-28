@@ -23,6 +23,16 @@ function testMosaicData(varargin)
     other = mosaicData.attach(v.URL);
     v.select(9);
     assert(isequal(other.getSelection(), uint32(9)));
+    gate = struct('marker', 'CD45', 'threshold', 0.5);
+    other.command('group', 'Tissue', 'linkGroup', true, 'gates', gate, 'selectGate', 'CD45p');
+    state = v.state();
+    assert(strcmp(state.version, '0.2.0') && strcmp(state.group, 'Tissue') && state.linkGroup);
+    assert(strcmp(state.gates(1).marker, 'CD45') && state.gates(1).threshold == 0.5);
+    assert(~isfield(state, 'selectGate'));
+    v.selectGate('CD45p=0');
+    v.setGates([]);
+    state = v.state();
+    assert(isempty(state.gates) && isequal(v.getSelection(), uint32(9)));
     other.command('mode', 'fill', 'opacity', 0.4);
     other.close();
     v.colorBy('CD45');

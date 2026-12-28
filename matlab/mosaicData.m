@@ -163,7 +163,20 @@ classdef mosaicData < handle
                     case 'channels'
                         names = string(value);
                         value = cellstr(names(:).');
-                    case {'colorBy','mask','mode','opacity','viewport','visible','imageOnly','waypoint'}
+                    case 'gates'
+                        % A scalar struct normally encodes as a single object.
+                        % Always send an array, even for one gate.
+                        if isstruct(value)
+                            value = arrayfun(@(s) s, reshape(value, 1, []), 'UniformOutput', false);
+                        elseif isnumeric(value) && isempty(value)
+                            value = {};
+                        elseif iscell(value) && all(cellfun(@(s) isstruct(s) && isscalar(s), value(:)))
+                            value = value(:).';
+                        else
+                            error('MosaicData:Gates', 'Supply gate structs or [] to clear the gates.');
+                        end
+                    case {'colorBy','mask','mode','opacity','viewport','visible','imageOnly', ...
+                          'waypoint','group','linkGroup','selectGate'}
                         % The bridge validates the requested display values.
                     otherwise
                         error('MosaicData:Command', 'Unknown command field %s.', field);
@@ -181,6 +194,16 @@ classdef mosaicData < handle
 
         function result = zoomTo(obj, ids)
             result = obj.command('zoomTo', ids);
+        end
+
+        function result = setGates(obj, gates)
+            % Replace all gates. Pass [] to clear them.
+            result = obj.command('gates', gates);
+        end
+
+        function result = selectGate(obj, output)
+            % Select a gate once, for example CD45p or CD45p=0.
+            result = obj.command('selectGate', output);
         end
 
         function result = updateTable(obj, data)
