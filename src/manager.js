@@ -1,0 +1,219 @@
+'use strict';
+// Rasterize the current positive population once in story space. Camera
+// changes reuse the same relative density map for either mask resolution.
+function gateHeat(rows,test,pos,image){
+  const c=document.createElement('canvas'),s=160/Math.max(image.width,image.height);
+  const w=c.width=Math.max(1,Math.round(image.width*s)),h=c.height=Math.max(1,Math.round(image.height*s));
+  const counts=new Float32Array(w*h),a=new Float32Array(w*h),b=new Float32Array(w*h);
+  for(const row of rows)if(test(row)){
+    const [x,y]=pos(row),u=Math.floor(x*w/image.width),v=Math.floor(y*h/image.height);
+    if(u>=0&&u<w&&v>=0&&v<h)counts[v*w+u]++
+  }
+  const kernel=Array.from({length:15},(_,i)=>Math.exp(-((i-7)**2)/12));
+  for(let i=0;i<a.length;i++)for(let j=-7;j<=7;j++){
+    if(i%w+j>=0&&i%w+j<w)a[i]+=counts[i+j]*kernel[j+7]
+  }
+  for(let i=0;i<b.length;i++)for(let j=-7;j<=7;j++)b[i]+=(a[i+j*w]||0)*kernel[j+7];
+  const max=Math.max(...b)||1,ctx=c.getContext('2d'),img=ctx.createImageData(w,h);
+  b.forEach((n,i)=>{
+    const f=Math.sqrt(n/max);
+    img.data.set([Math.min(255,f*380),50+185*f,250-188*f,255*Math.min(1,f*1.6)],i*4)
+  });
+  ctx.putImageData(img,0,0);return c
+}
+function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
+  const $=id=>document.getElementById(id);
+  const dialog=document.createElement('dialog');
+  dialog.id='manager';dialog.setAttribute('aria-labelledby','managerTitle');
+  dialog.innerHTML=`
+    <div class="line heading"><h2 id="managerTitle">Gate manager</h2><span class="push"></span>
+      <button id="gmUndo">Undo</button><button id="gmRedo">Redo</button><button id="gmClose">Done</button></div>
+    <div class="line gm-filters"><input type="search" placeholder="Find a marker" aria-label="Filter markers" id="gmFind">
+      <select id="gmFilter" aria-label="Show markers"><option value="all">All markers</option><option value="set">With calls</option><option value="review">Needs review</option></select>
+      <small id="gmSummary"></small></div>
+    <div id="gmRows"><table><thead><tr><th>Output</th><th>Rule</th><th>Positive</th><th>Status</th><th>Actions</th></tr></thead><tbody id="gmBody"></tbody></table></div>
+    <p id="gmNotice" role="status"></p>
+    <div class="line gm-actions"><button id="gmLoad">Load gates</button><input type="file" id="gmFile" accept=".json,.csv" hidden>
+      <button id="gmJson">Save gates.json</button><button id="gmCsv">Save gateTable.csv</button>
+      <span class="push"></span><button id="gmWrite" class="primary">Save CSV</button></div>
+    <div id="gmLoadPanel" hidden>
+      <label>Slide<select id="gmSlide"></select></label>
+      <label>Cutoffs<select id="gmUnits"><option value="cycif">CyCIF · x &gt; exp(gate)</option><option value="raw">Raw · x ≥ gate</option></select></label>
+      <div class="line"><button id="gmImport" class="primary">Apply slide gates</button><button id="gmCancel">Cancel</button></div>
+    </div>`;
+  document.body.append(dialog);
+  let locks=new Set(),approved=new Set(),permissions=new Set(),past=[],future=[],slides=[];
+  const name=GateMath.name;
+  const key=d=>d.pair?name(d):d.marker;
+  const isLocked=k=>locks.has(k),canReplace=k=>permissions.has(k);
+  const notice=t=>$('gmNotice').textContent=t;
+  const error=e=>dialog.open?notice(e.message||String(e)):toast(e.message||String(e));
+  const snapshot=()=>({defs:get().table.defs,locks:new Set(locks),approved:new Set(approved),permissions:new Set(permissions)});
+  const same=(a,b)=>!a||!b?a===b:a.pair||b.pair?JSON.stringify(a.pair)===JSON.stringify(b.pair):
+    a.threshold===b.threshold&&(a.scale||'raw')===(b.scale||'raw')&&(a.op||(a.scale==='cycif'?'>':'>='))===(b.op||(b.scale==='cycif'?'>':'>='));
+  function changed(defs){
+    const old=get().table.defs;
+    const result=new Set([...old,...defs].filter(d=>!same(old.find(r=>name(r)===name(d)),defs.find(r=>name(r)===name(d)))).map(key));
+    for(const d of [...old,...defs])if(d.pair?.some(m=>result.has(m)))result.add(key(d));
+    return result
+  }
+  function check(defs){
+    for(const k of changed(defs))invariant(!locks.has(k),'Unlock '+k+' in Gate manager before editing it or its inputs.')
+  }
+  function restore(s,color){
+    const prev=snapshot();
+    locks=s.locks;approved=s.approved;permissions=s.permissions;
+    try{onRender(s.defs,color)}
+    catch(e){locks=prev.locks;approved=prev.approved;permissions=prev.permissions;throw e}
+    if(dialog.open)draw()
+  }
+  function commit(s,color){
+    const old=snapshot();restore(s,color);past.push(old);if(past.length>80)past.shift();
+    future=[];if(dialog.open)draw()
+  }
+  function step(redo){
+    const from=redo?future:past,to=redo?past:future;
+    if(!from.length)return;
+    const current=snapshot();restore(from.at(-1));from.pop();to.push(current);
+    if(dialog.open)draw();else toast(redo?'Redid gate edit':'Undid gate edit',1800)
+  }
+  function apply(defs,color,meta){
+    try{
+      check(defs);
+      const s=snapshot();s.defs=defs;
+      for(const k of changed(defs))s.approved.delete(k);
+      if(meta){
+        invariant((meta.locks===undefined||Array.isArray(meta.locks))&&
+          (meta.approved===undefined||Array.isArray(meta.approved)),'Invalid gate review metadata.');
+        s.approved.clear();
+        for(const d of defs){
+          if(meta.locks?.includes(key(d)))s.locks.add(key(d));
+          if(meta.approved?.includes(key(d)))s.approved.add(key(d))
+        }
+      }
+      commit(s,color);return true
+    }catch(e){error(e);return false}
+  }
+  function external(){past=[];future=[];approved.clear();permissions.clear();if(dialog.open)draw()}
+  function reset(){
+    dialog.close();locks.clear();external();slides=[];$('gmLoadPanel').hidden=true;
+    $('gmFind').value='';$('gmFilter').value='all'
+  }
+  function toggle(field,k){
+    const s=snapshot(),set=s[field];if(set.has(k))set.delete(k);else set.add(k);
+    commit(s)
+  }
+  function button(title,action,disabled=false){
+    const b=document.createElement('button');b.textContent=title;b.disabled=disabled;
+    b.onclick=()=>{try{action()}catch(e){error(e)}};return b
+  }
+  function draw(){
+    const {base,table}=get(),rules=new Map(table.defs.map(d=>[name(d),d]));
+    const markers=GateData.markers(base),entries=new Map(table.binary);
+    for(const marker of markers)if(![...table.binary.values()].some(d=>d.marker===marker))entries.set(marker+'p',{marker});
+    $('gmUndo').disabled=!past.length;$('gmRedo').disabled=!future.length;
+    $('gmJson').disabled=!rules.size;$('gmCsv').disabled=!table.defs.some(d=>!d.pair);
+    const filter=$('gmFilter').value,find=$('gmFind').value.toLowerCase();
+    const body=$('gmBody');body.replaceChildren();
+    let reviewed=0;
+    for(const [out,d] of entries){
+      const rule=rules.get(out),k=key(d),isSet=table.binary.has(out),imported=isSet&&!rule;
+      const allow=d.pair?GateData.canPair(base,d.pair,true):GateData.allowed(base,d.marker,true);
+      const locked=isLocked(k),reviewedHere=approved.has(k);
+      if(reviewedHere)reviewed++;
+      if(!out.toLowerCase().includes(find)||filter==='set'&&!isSet||filter==='review'&&reviewedHere)continue;
+      const row=body.insertRow();row.dataset.gate=out;
+      const cell=t=>{const td=row.insertCell();td.textContent=t;td.title=t;return td};
+      cell(out);
+      const expr=rule?.pair?rule.pair.join(' AND '):rule?
+        ((rule.scale==='cycif'?'> exp('+rule.threshold+')':(rule.op==='>'?'> ':'≥ ')+rule.threshold)+' · '+(rule.scale||'raw')):
+        (imported?'Supplied calls':'—');
+      cell(expr);
+      const stats=table.gateCounts[out],n=stats&&stats.positive+stats.negative;
+      const counts=cell(stats?stats.positive.toLocaleString('en-US')+' · '+(n?(100*stats.positive/n).toFixed(1)+'%':'—'):'—');
+      if(stats)counts.title=stats.negative+' negative · '+stats.missing+' missing';
+      const status=cell(reviewedHere?'Approved':imported?(permissions.has(k)?'Editable':'Protected'):rule?'Applied':allow?'Unset':'Unavailable');
+      if(reviewedHere)status.className='ok';
+      const actions=row.insertCell();
+      const edit=()=>{dialog.close();onEdit(d)};
+      const viewOnly=imported&&!permissions.has(k);
+      if(!d.pair||d.pair.every(m=>markers.includes(m))){
+        actions.append(button(rule?'Edit':viewOnly?'View':'Set',edit,(!allow&&!imported)||(!d.pair&&!markers.includes(k))))
+      }
+      if(imported&&allow)actions.append(button(permissions.has(k)?'Protect':'Allow replacement',()=>toggle('permissions',k),locked));
+      if(rule){
+        actions.append(button(reviewedHere?'Unapprove':'Approve',()=>toggle('approved',k)));
+        actions.append(button(locked?'Unlock':'Lock',()=>toggle('locks',k)));
+        const dependentLock=table.defs.some(r=>r.pair?.includes(k)&&isLocked(key(r)));
+        const remove=button('Remove',()=>apply(table.defs.filter(r=>r!==rule&&!r.pair?.includes(k))),locked||dependentLock);
+        remove.title='Remove this rule and dependent pairs in memory. Existing CSV columns remain on disk.';
+        actions.append(remove)
+      }
+    }
+    $('gmSummary').textContent=rules.size+' applied · '+reviewed+' approved · '+locks.size+' locked';
+    notice(dirty()?'Unapplied plot edits are excluded. Changing rules resets the plot.':'Apply changes before saving. Removing a rule keeps previously written CSV columns on disk.')
+  }
+  function download(file,data,type){
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=file;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+  }
+  function saveWide(){
+    const {cfg,table,image}=get(),singles=table.defs.filter(d=>!d.pair);
+    const log=singles.every(d=>d.scale==='cycif');
+    if(!log&&singles.some(d=>d.scale==='cycif'||d.op==='>'))return notice('Mixed units or strict raw comparisons require gates.json.');
+    const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
+    const slide=cfg.table?.name.replace(/\.csv$/i,'')||image.title;
+    download('gateTable.csv',[['slideName',...singles.map(d=>d.marker)],[slide,...singles.map(d=>d.threshold)]]
+      .map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n','text/csv');
+    notice('Single thresholds exported in '+(log?'CyCIF log':'raw')+' units. Use gates.json for pairs and review status.')
+  }
+  function loadDefs(defs,meta){
+    invariant(Array.isArray(defs)&&defs.length,'No gates to load.');
+    const {base}=get();
+    const clean=defs.map(d=>{
+      const {replace,...rule}=d;
+      if(base.binary.has(name(rule))){
+        invariant(permissions.has(key(rule)),'First allow replacement of '+name(rule)+' in Gate manager.');
+        rule.replace=true
+      }
+      return rule
+    });
+    if(apply(clean,null,meta)){
+      $('gmLoadPanel').hidden=true;notice('Loaded '+clean.length+' rules in memory. Undo restores the previous set.')
+    }
+  }
+  $('gmFile').onchange=async e=>{
+    const file=e.target.files[0],base=get().base;e.target.value='';if(!file)return;
+    try{
+      invariant(file.size<8*1024*1024,'Gate file exceeds 8 MiB.');
+      const text=await file.text();if(base!==get().base||!dialog.open)return;
+      $('gmLoadPanel').hidden=true;
+      if(/\.json$/i.test(file.name)){
+        const doc=JSON.parse(text);
+        invariant(Array.isArray(doc)||doc?.version===undefined||doc.version===1,'Unsupported gate file version.');
+        loadDefs(Array.isArray(doc)?doc:doc.gates,doc);return
+      }
+      const [head,...rows]=readRows(text,',');
+      invariant(head?.[0]?.toLowerCase()==='slidename'&&rows.length&&new Set(head).size===head.length,'Expected slideName followed by unique marker columns.');
+      slides=rows.map(row=>{
+        invariant(row.length===head.length,'Check gate table column counts.');
+        return row.flatMap((v,i)=>!i||!v.trim()||/^nan$/i.test(v)?[]:[{marker:head[i],threshold:Number(v)}])
+      });
+      $('gmSlide').replaceChildren(...rows.map((r,i)=>new Option(r[0],i)));
+      $('gmLoadPanel').hidden=false;notice('Select the slide and cutoff units. Loading replaces the current rule set in memory.')
+    }catch(e){error(e)}
+  };
+  $('gmImport').onclick=()=>{
+    try{loadDefs(slides[+$('gmSlide').value].map(d=>$('gmUnits').value==='raw'?d:{...d,scale:'cycif',op:'>'}))}catch(e){error(e)}
+  };
+  $('gmCancel').onclick=()=>$('gmLoadPanel').hidden=true;
+  $('gmJson').onclick=()=>download('gates.json',JSON.stringify({version:1,gates:get().table.defs.map(({replace,...d})=>d),locks:[...locks],approved:[...approved]},null,2),'application/json');
+  $('gmCsv').onclick=saveWide;
+  $('gmLoad').onclick=()=>$('gmFile').click();
+  $('gmWrite').onclick=()=>{dialog.close();onWrite()};
+  $('gmUndo').onclick=()=>step(false);$('gmRedo').onclick=()=>step(true);
+  $('gmFind').oninput=$('gmFilter').onchange=draw;
+  $('gmClose').onclick=()=>dialog.close();
+  const open=()=>{$('gmLoadPanel').hidden=true;draw();dialog.showModal()};
+  return {apply,open,reset,isLocked,canReplace,check,external,step}
+}

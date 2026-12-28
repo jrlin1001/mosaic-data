@@ -68,7 +68,7 @@ function measurements(text,idColumn='',filename=''){
   const infer=options=>options.map(k=>header.find(h=>normal(h)===k)).find(Boolean);
   const key=idColumn||infer(['cellid','objectnumber','label','objectid','id']);
   invariant(header.includes(key),'Choose the column containing integer mask IDs in Files.');
-  const xi=infer(['xcentroid','centroidx','x']),yi=infer(['ycentroid','centroidy','y']);
+  const xi=infer(['xcentroid','centroidx','xt','x']),yi=infer(['ycentroid','centroidy','yt','y']);
   const rows=[],index=new Map(),numeric=[],ranges=new Map(),ki=header.indexOf(key);
   for(const [i,a] of values.entries()){
     invariant(a.length===header.length,'Inconsistent column count at data row '+(i+1)+'.');

@@ -1,0 +1,139 @@
+/* Run with node tests/gate_math.js. Only the built-in Node modules are needed. */
+'use strict';
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInThisContext}=require('node:vm');
+const load=path=>readFileSync(join(__dirname,'..',path),'utf8');
+const scripts=['data.js','gate-math.js','gates.js'].map(k=>load('src/'+k)).join('\n');
+const {GateData:G,GateMath:M,measurements,csvRows}=runInThisContext(
+  '(()=>{'+scripts+'\nreturn {GateData,GateMath,measurements,csvRows}})()');
+const parse=csv=>G.source(measurements(csv));
+const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-11*Math.max(1,Math.abs(y)),[x,y].join(' vs '));
+const values=(t,k)=>t.rows.map(r=>G.status(t,k,r));
+const single={marker:'CD3',threshold:1};
+const other={marker:'CD8',threshold:2};
+const pair={pair:['CD3','CD8']};
+const t=parse('CellID,CD3,CD8,X,Y,Area\n1,1,2,0,1,123\n2,0,4,1,1,2\n3,,1,3,4,6\n4,8,0,2,2,2\n5,2,5,0,0,1\n6,0,,4,4,4');
+const rules=[pair,other,single];
+const derived=G.derive(t,rules);
+assert.deepEqual(derived.defs,rules);
+assert.deepEqual(derived.cols,['CellID','CD3','CD3p','CD8','CD8p','X','Y','Area','CD3pCD8p']);
+assert.deepEqual(values(derived,'CD3p'),[1,0,null,1,1,0]);
+assert.deepEqual(values(derived,'CD8p'),[1,1,0,0,1,null]);
+assert.deepEqual(values(derived,'CD3pCD8p'),[1,0,null,0,1,null]);
+assert.equal(M.name(pair),'CD3pCD8p');
+assert.deepEqual(derived.gateCounts.CD3pCD8p,{positive:2,negative:2,missing:2});
+assert.deepEqual(G.select(derived,'CD3pCD8p'),[1,5]);
+assert.deepEqual(G.select(derived,'CD3pCD8p=0'),[2,4]);
+assert.ok(!t.cols.includes('CD3p')&&!Object.hasOwn(t.rows[0],'CD3p'));
+const channels=['CD3','CD8'].map(name=>({name,on:true}));
+assert.ok(G.linked(derived,channels).cols.includes('CD3pCD8p'));
+channels[1].on=false;
+assert.deepEqual(G.linked(derived,channels).cols,['CD3','CD3p']);
+assert.deepEqual(G.compatible(t,rules),rules);
+assert.deepEqual(G.compatible(t,[pair,other]),[other]);
+assert.deepEqual(G.compatible(t,[{...single,replace:true}]),[single]);
+assert.throws(()=>G.derive(t,[pair,single]));
+assert.throws(()=>G.derive(t,[{pair:['CD3','CD3']},single]));
+assert.throws(()=>G.derive(t,[single,single]));
+assert.throws(()=>G.derive(t,[single,other,pair,pair]));
+for(const bad of [{op:'<'},{threshold:NaN},{threshold:null},{scale:'log'},{scale:'cycif',op:'>='},
+                  {scale:'cycif',threshold:900},{scale:'cycif',threshold:-900},{replace:'yes'}]){
+  assert.throws(()=>G.derive(t,[{...single,...bad}]))
+}
+
+// CycIF_setgate's > exp(gate) must agree exactly with table, graph and export.
+// Offsets shift only the visualization or the automatic density estimate.
+const strict={marker:'CD3',scale:'cycif',threshold:0};
+for(const d of [strict,{...single,op:'>'}]){
+  const a=G.derive(t,[d,other,pair]);
+  assert.deepEqual(values(a,'CD3p'),[0,0,null,1,1,0]);
+  assert.deepEqual(values(a,'CD3p'),t.rows.map(r=>M.call(r.CD3,d)));
+  assert.deepEqual(G.select(a,'CD3pCD8p'),[5])
+}
+for(const dim of [1,2]){
+  for(const scale of ['raw','ln','log10','asinh','cycif']){
+    const v=123.45;
+    const rule={marker:'CD3',scale,threshold:scale==='cycif'?Math.log(v):v};
+    const x=M.transform(v,scale,dim);
+    close(M.inverse(x,scale,dim),v);
+    close(M.rawCut(rule),v);
+    close(M.displayCut(rule,dim),x);
+    close(M.fromDisplay(x,scale,dim),rule.threshold);
+    if(scale==='cycif')close(x,Math.log(v+(dim===2?5:3)))
+  }
+}
+for(const scale of ['raw','ln','log10','asinh']){
+  assert.deepEqual(values(G.derive(t,[{...single,scale}]),'CD3p'),values(derived,'CD3p'))
+}
+assert.ok(Number.isNaN(M.transform(0,'ln')));
+assert.equal(M.call(null,single),null);
+assert.equal(M.call(NaN,single),null);
+assert.equal(M.call(0,{...single,threshold:0}),1);
+
+// Reload output with only the cells CSV, then explicitly recalculate each call.
+const out=csvRows(derived,derived.index.keys());
+const old=parse(out);
+assert.deepEqual(old.binary.get('CD3pCD8p').pair,pair.pair);
+assert.deepEqual(old.gateCounts,derived.gateCounts);
+assert.throws(()=>G.derive(old,[single]));
+assert.throws(()=>G.derive(old,[pair]));
+const replaced=G.derive(old,[{...pair,replace:true},{...strict,replace:true}]);
+assert.deepEqual(replaced.cols,old.cols);
+assert.deepEqual(G.select(replaced,'CD3pCD8p'),[5]);
+assert.deepEqual(G.select(old,'CD3pCD8p'),[1,5]);
+assert.deepEqual(G.compatible(old,replaced.defs),[]);
+assert.deepEqual(parse(csvRows(replaced,replaced.index.keys())).gateCounts,replaced.gateCounts);
+const imported=parse('CellID,pERK,pERKp,CD8,CD8p\n1,1,true,4,1\n2,8,FALSE,4,1\n3,0,,0,0');
+const joined=G.derive(imported,[{pair:['pERK','CD8']}]);
+assert.deepEqual(values(joined,'pERKpCD8p'),[1,0,null]);
+assert.deepEqual(parse(csvRows(joined,joined.index.keys())).gateCounts,joined.gateCounts);
+const mixed=parse('CellID,CD3,CD3p,CD8\n1,7,false,5\n2,0,true,5');
+assert.deepEqual(G.compatible(mixed,rules),[pair,other]);
+assert.deepEqual(G.select(G.derive(mixed,[pair,other]),'CD3pCD8p'),[2]);
+const blanks=parse('CellID,CD3,CD3p\n1,0,\n2,5,');
+assert.deepEqual(values(G.derive(blanks,[{...single,replace:true}]),'CD3p'),[0,1]);
+for(const input of ['CD3p\n1,3,42','cd_3p\n1,3,1','CD3p,CD_3p\n1,3,1,1']){
+  const supplied=parse('CellID,CD3,'+input);
+  assert.throws(()=>G.derive(supplied,[{...single,replace:true}]))
+}
+assert.throws(()=>G.derive(parse('CellID,CD3,CD8,CD3pCD8\n1,2,3,4'),rules));
+const alias=parse('CellID,CD3,cd_3p,CD8\n1,3,1,3');
+assert.ok(!G.canPair(alias,pair.pair));
+assert.throws(()=>G.derive(alias,[pair,other]));
+
+// Only suggestion sampling may exclude rows. All table calls remain present.
+assert.deepEqual(M.sample(t,'CD3',true),[1,2]);
+assert.deepEqual(M.sample(derived,'CD3',true),[1,2]);
+assert.deepEqual(M.sample(t,'CD3'),[1,0,8,2,0]);
+assert.deepEqual(M.sample(parse('CellID,A,B\n1,-1,-1\n2,-2,3\n3,0,1\n4,1,0'),'A',true),[-1]);
+assert.equal(M.suggest([1,1,1]),null);
+assert.equal(M.suggest([null,NaN]),null);
+const big={rows:Array.from({length:80000},(_,i)=>({CD3:i}))};
+const s=M.sample(big,'CD3');
+assert.equal(s.length,50000);
+assert.equal(new Set(s).size,50000);
+assert.deepEqual(s,M.sample(big,'CD3'));
+
+// Real full-cell Exemplar measurements and a fixed threshold shared by both views.
+const ex=parse(load('demo/quantification.csv'));
+const exDefs=[{marker:'CD45',threshold:1500},{marker:'ECAD',threshold:1500},{pair:['CD45','ECAD']}];
+const both=G.derive(ex,exDefs);
+assert.equal(both.rows.length,10991);
+assert.equal(both.gateCounts.CD45p.positive,2198);
+assert.equal(both.gateCounts.ECADp.positive,5907);
+assert.equal(both.gateCounts.CD45pECADp.positive,510);
+const counts=[0,0,0,0];
+for(const r of both.rows)counts[2*r.CD45p+r.ECADp]++;
+assert.deepEqual(counts,[3396,5397,1688,510]);
+for(const dim of [1,2]){
+  const x=M.sample(ex,'CD45',true);
+  const a=M.suggest(x,'cycif',dim);
+  assert.ok(a.low<a.peak&&a.peak<a.threshold&&a.high>=a.peak);
+  assert.ok(a.n>1000&&a.n<=10991);
+  close(a.threshold,M.suggest(x.map(v=>Math.log(v+(dim===1?3:5)))).threshold);
+  assert.ok(a.threshold>=M.suggest(x,'cycif',dim,.2).threshold);
+  console.log('Exemplar-001 CD45, CycIF',dim+'D, suggestion',a.threshold,'on',a.n,'cells')
+}
+console.log('Passed single, paired, CycIF, missing, replacement, CSV round-trip and Exemplar checks.');

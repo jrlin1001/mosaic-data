@@ -40,7 +40,21 @@ change = viewSession.command('group', 'Lymphocytes', 'linkGroup', true, ...
 
 The browser computes this selection. Check `s = viewSession.state()`. Once `s.applied >= change.revision` and `s.error` is empty, run `viewSession.getSelection()`. This example selects 2,198 of 10,991 rows. To select the negative rows once, call `viewSession.selectGate('CD45p=0')`.
 
-`viewSession.setGates(gate)` replaces all user-defined gates. To define multiple gates, pass a struct array with a distinct marker and a finite threshold in each element. Values at or above the threshold are positive. Missing measurements belong to neither selection. Pass `viewSession.setGates([])` to clear the definitions. For the synthetic example, run `python bridge.py --synthetic` and attach to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+`viewSession.setGates(gate)` replaces all user-defined gates. To define multiple gates, pass a struct array with a distinct marker and a finite threshold in each element. By default, values at or above the threshold are positive. Missing measurements belong to neither selection. Pass `viewSession.setGates([])` to clear the definitions. For the synthetic example, run `python bridge.py --synthetic` and attach to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+
+## Select double-positive cells
+
+On the same Exemplar-001 table, apply both single gates and their AND. Use a cell array of scalar structs for rules with different fields. Once the browser applies this revision, the selection contains 510 cells.
+
+```matlab
+x = struct('marker', 'CD45', 'threshold', 1500);
+y = struct('marker', 'ECAD', 'threshold', 1500);
+xy = struct('pair', {{'CD45', 'ECAD'}});
+change = viewSession.command('group', 'Tissue', 'gates', {x, y, xy}, ...
+    'selectGate', 'CD45pECADp');
+```
+
+For a strict cutoff use `op` set to `>`. In `cycif` scale the threshold is a natural logarithm and the comparison is always strict. See [single and paired gates](../API.md#single-and-paired-gates) for the rule format. API commands change the session. To save calls to the source CSV, launch with a writable table path and use **Save CSV** in the viewer. Bundled demos and in-memory tables support separate exports.
 
 End the example session with `viewSession.close()`.
 

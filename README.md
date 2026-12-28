@@ -1,91 +1,71 @@
-# Mosaic Data 0.2.0
+# Mosaic Data 0.3.0
 
-Explore a multiplex image, segmentation masks and single-cell measurements together. Changing channel groups updates the data view. Threshold a marker to create a binary column such as **CD45p**, see the calls on the tissue and retrieve selected CellIDs from MATLAB, Python or R. The original files stay unchanged.
+View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
-## Start with Exemplar-001
+## Start the viewer
 
-**Windows x64** — Download the [portable Windows package](https://github.com/jrlin1001/mosaic-data/releases/download/v0.2.0/Mosaic-Data-0.2.0-Win64.zip). Extract the entire folder and double-click **MosaicData.exe**. Keep its console open while viewing. Python is bundled and the unsigned launcher opens the viewer in your default browser. Use a current version of Edge or Chrome.
+- **Windows x64** — Extract all of `Mosaic-Data-0.3.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
-**GitHub checkout or source archive** — In the project folder, run `python bridge.py` with Python 3.9+ and a modern browser. Use `python3` if needed. No external viewer packages or data downloads are required.
+## Gate Exemplar-001 in two minutes
 
-### Inspect CD45p on a low-resolution story
+The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) story with full-resolution 2,511 × 3,139 cell and nuclear masks. The 10,991 whole-cell measurements come from the original 16-bit image. These cutoffs illustrate the software and have no biological calibration.
 
-1. The **4× preview** opens the 628 × 785 [MCMICRO Exemplar-001](demo/README.md) story. The whole-cell and nuclear masks are both 2,511 × 3,139. The table contains 10,991 whole-cell measurements for each marker, computed from the original 16-bit image.
-2. Under **Gates**, the editable example **CD45 ≥ 1,500** creates **CD45p**. Click **Positive** to select 2,198 cells (20.0%) or **Negative** for the other 8,793. This is a software demonstration. Choose a calibrated cutoff for your own data.
-3. In **Cells**, switch from **Tissue** to **Lymphocytes**. CD45 and CD45p stay together. **Myeloid** hides both while retaining your selection. Switching to nuclear masks changes the displayed boundaries and keeps the same whole-cell values.
-4. Return to **Tissue**. Under **Gates**, choose **CD45**, change the threshold to `2000` and click **Update CD45p**. Click **Positive** again to select the new 927-cell population. **All cells · CSV** exports all measurements and the current gate. Open **Files → 4× preview** to reset the example.
+1. In **Gates → 1D**, choose **CD45**. The example uses **≥ 1500**. Click **Positive** to select 2,198 cells. Drag the line or enter a cutoff to preview changes. Applying a rule updates the session. The selected IDs stay fixed until you select again. Above the image, compare **Gates**, X-marker **Intensity** and the relative spatial **Density** of positives.
+2. With **Tissue** active, switch to **2D**. Choose **CD45** for X and **ECAD** for Y, both raw **≥ 1500**. Drag either line or their intersection to preview different cutoffs, then restore both to 1500. Keep **CD45pECADp** checked to create the double-positive column when you apply.
+3. Click **Apply gates**, then **+ +** to select 510 double-positive cells. Compare the [four quadrant counts](demo/README.md#double-positive-example). Switch between cell and nuclear boundaries to inspect the same IDs. Use **All cells** to download a CSV including the applied gates.
+4. In **Cells**, switch channel groups. **Link data** follows active markers and their calls. Pairs appear when both markers are active. Turn linking off to see all measurements. Choose **Group gates** to mix positive markers in channel colors, or **Group intensity** to mix their normalized measurements.
 
-### Try the synthetic CD3 demo
+**Files → Exemplar-001** opens the full image with the same masks and measurements. Reapply the rules to compare resolutions. **Files → Synthetic gates** opens a [CD3 example](demo/synthetic/README.md) with an exact threshold match, a zero and a missing value. Launch the preview with `--low-res`, the full story with `--exemplar` or the synthetic demo with `--synthetic`.
 
-Choose **Files → Synthetic gates** or run `python bridge.py --synthetic`.
+## Set and review gates
 
-1. The [synthetic immune field](demo/synthetic/README.md) opens in **T cells**. The **Gates** panel shows a CD3 threshold of 0.5. CD3p is 1 at or above the threshold, 0 below and blank when CD3 is missing. Cell 1 is exactly 0.5. The example threshold is for simulated data only.
-2. Click **Positive** to select 164 cells. Open **Cells** and click the selected count to restrict the table. The original CD3 measurement and CD3p result appear together. **Negative** selects 491 cells. The one missing value belongs to neither population. Percentages use measured cells as the denominator.
-3. With **Link data** enabled, change **Channels** to **Epithelium**. CD3 and CD3p leave the table while your selection stays in place. Switch back to **T cells** to see both columns again. Turn off **Link data** to inspect all fields. Eye toggles and waypoints also update the linked views.
-4. In **Gates**, drag the vertical cutoff or type `0.75`. The histogram and counts preview your edit. Click **Update CD3p** to commit it to the session. There are now 116 positives. Click **Positive** again to replace your previous selection. A selection is a snapshot of CellIDs.
-5. Choose **CD8**, enter `0.5`, and click **Create CD8p**. Choose **Color by → Group gates** to combine the markers in their channel colors. Pick **Group intensity** to compare normalized continuous values instead. Switch between the cell and nuclear boundaries without changing the measurements.
-6. Open **Scatter** to see threshold lines on matching axes. Drag a rectangle to select cells or Shift-drag to add them. The **CSV** button exports the selection. In **Gates**, **All cells · CSV** exports the full table. Both include all measurements and applied binary columns, even when hidden. Use the trash button to remove a derived column.
+- **1D** creates a column named for the original marker plus `p`. The default comparison is ≥. Select `>` for a strict cutoff. **2D** uses two independent single-marker gates and an optional AND column. Positive is 1, negative is 0, and a missing input leaves the call blank. Every applied gate covers the entire table, including hidden and unselected rows.
+- **Raw, ln, log₁₀ and asinh** use cutoffs in the original measurement units. Log plots omit nonpositive coordinates, but all finite values count. **CyCIF** takes a natural-log cutoff and calls `value > exp(cutoff)`, following `CycIF_setgate`. The plot and automatic estimate use ln(value + 3) in 1D and ln(value + 5) in 2D. The plotted line marks the actual decision boundary.
+- **Auto** suggests a starting point using a Gaussian density estimate on up to 50,000 observations. It approximates MATLAB’s `findgate3` by reflecting the left density crossing about the dominant peak, with a cap halfway to the upper grid limit. Settings adjust the default 5% peak bound and optionally exclude zero-containing rows for estimation. Review suggestions before applying them. Sampling and bandwidth can produce different values from MATLAB.
+- **Gate manager** reviews single and paired gates across groups. Use **Approve** to track review, **Lock** to prevent changes to a rule or its inputs, and **Undo** or **Redo** for session edits. Use **Lock X** in 2D to hold the reference axis while stepping through Y markers. Arrow keys step between markers. Enter applies and advances.
+- **Reuse thresholds** with `gates.json` for the full rules, locks and review status. Use the wide `gateTable.csv` for single-marker thresholds, with one row per slide and headers like `slideName,CD45,ECAD`. Choose **Load gates**, select the slide and choose raw ≥ or CyCIF. Loading replaces the current rule list in memory. Use JSON for pairs, mixed units or strict raw comparisons. Review one active slide at a time.
 
-Drag the image to pan, scroll to zoom, click a label to select and Shift-click to toggle additional labels. Press **0** to fit, **M** for the image alone or **F** to expand the image. To end the session, use the information button or press Ctrl+C in the console.
+## Save calls to your CSV
 
-## Link channels and measurements
+**Save CSV** (Ctrl+S) reviews applied columns before updating the whole table. Imported binary columns are protected by default. Choose **Gate manager → Allow replacement** only for the calls you intend to recalculate. Reapply dependent pairs when changing one of their inputs. Removing a session rule leaves earlier columns on disk. Save threshold definitions separately to edit them later.
 
-Exact channel and column names have priority. A unique match ignoring case, spaces, underscores, hyphens and periods also works. CD3 and CD3e are distinct. Unmatched channels are listed in the sidebar. When nothing matches, all columns stay available. The linked table includes the ID, active measurements, matching binary columns, centroids and area where available. Click a matched channel name to color its mask by the measurement.
+- **Launch with a table path** to update a writable local UTF-8 CSV or TSV. Choose **Update CSV**. The local bridge matches IDs, checks for changed files, verifies a staged copy and creates a separate `.bak` beside the original before replacing it.
+- **Open files in the browser** using **Files → Open files**. In the save dialog select **Choose folder & update** and grant access to the containing folder in Edge or Chrome. The viewer checks the file and saves a backup in that folder.
+- **Download a copy** with **Save As** or **All cells** for bundled demos, tables replaced in memory, or when folder access is unavailable. The **CSV** button by the selected count exports just the selection. Both exports include hidden measurements and applied calls.
 
-The **Gates** histogram always covers the full table, independent of search, selection, contrast and zoom. Thresholds are in the table's units. The two built-in gate demos have example thresholds. User-supplied measurements and the full Exemplar-001 story start without preset rules. A source column such as CD3p is protected. Imported 0/1 or true/false calls with matching marker names can be displayed without inferring a cutoff. Updating the table recalculates compatible rules and drops any whose input disappeared or output is now supplied.
+To try direct write-back safely, run this PowerShell example from the extracted Windows folder. It creates a separate working table.
 
-**Group intensity** scales each active numeric measurement by its full-table minimum and maximum. **Group gates** mixes only positive markers using their active channel colors. Co-positive colors add, capped at full brightness. Gray-blue means all measured calls are negative. A cell with no positive call and an unknown required marker is shown as missing. Neither view rescales the underlying data. Thresholds are session settings. Export calls as CSV or keep the exact rule list with your analysis script.
+```powershell
+$table = ".\Exemplar-$(New-Guid).csv"
+Copy-Item .\demo\quantification.csv $table -ErrorAction Stop
+.\MosaicData.exe .\demo\Exemplar-001-4x.html --mask .\demo\cell.ome.tif --nuclei .\demo\nuclei.ome.tif --table $table
+```
 
-## Compare the full and 4× stories
-
-Use **Files → 4× preview** for the small MCMICRO story and full-resolution masks. The portable package and prepared source ZIP also include the full story under **Files → Exemplar-001**. After a GitHub checkout only, run `python tools/prepare_demo.py` once to reassemble the full story from eight local parts. On the full story, open **Gates**, pick **CD45**, enter `1500` and click **Create CD45p** to repeat the preview gate. At both resolutions, CellID 2221 is positive with an area of 115 pixels and mean CD45 of 1,711.04.
-
-Use `--low-res` for the default CD45p example, `--exemplar` for the full story or `--synthetic` for CD3p. See [testing and build instructions](TESTING.md#rebuild) to build a Windows ZIP.
-
-## Open your files
-
-Choose **Files**, set the story or image, then add any masks and table together. Click **Open files**. This local reader has no import wizard, remote service or story editor. Browser file selections last for the current tab. Reloading returns to the files supplied at launch. To reopen the same set, use a script or command line.
+## Open your own files
 
 | Layer | Accepted inputs |
 | --- | --- |
-| Image | Self-contained Mosaic HTML, single-image Mosaic or Minerva ZIP with a single exhibit.json and tiles, unsigned 8/16-bit grayscale channels in TIFF or OME-TIFF, single-page RGB TIFF, PNG or JPEG |
-| Cell and nuclear masks | Single-channel integer TIFF, BigTIFF or grayscale PNG. Provide one file per label layer. Zero is background. Positive IDs can be sparse, up to 4,294,967,295 in a 32-bit TIFF. |
-| Measurements | UTF-8 CSV or TSV with a header and a unique positive integer key. CellID, ObjectNumber, Label, ObjectID and ID are recognized. An explicit ID column overrides detection. Use X_centroid and Y_centroid for navigation. |
+| Image | Self-contained Mosaic HTML, single-image Mosaic or Minerva ZIP with exhibit.json and tiles, unsigned 8/16-bit grayscale TIFF or OME-TIFF channels, single-page RGB TIFF, PNG or JPEG |
+| Cell and nuclear masks | Single-channel integer TIFF, BigTIFF or grayscale PNG. Zero is background. Sparse labels up to 4,294,967,295 work in 32-bit TIFF. |
+| Measurements | UTF-8 CSV or TSV up to 256 MiB. Use a unique positive integer key such as CellID, ObjectNumber, Label, ObjectID or ID, or specify the ID column. X_centroid and Y_centroid enable navigation. |
 
-Use the table from the **same segmentation run**. Labels join to rows by value. Cell and nuclear masks should have matching dimensions and share IDs. A binary mask has just one foreground ID. Probability images and RGB color maps are unsuitable as labels. Numeric columns use a continuous scale. Text columns use repeating categorical colors. Missing rows are flagged as tiles are sampled. This is a partial check, so a clean status alone cannot guarantee that two files belong together.
+Use masks and a table from the **same segmentation run**. Labels join by ID. Channel names first match exact headers, then unique matches ignoring case, spaces, underscores, hyphens and periods. CD3 and CD3e are distinct.
 
-## Low-resolution stories and crops
+**Low-resolution stories** share the original mask coordinate system. Leave **Mask bounds** blank for a full field. The viewer reads MosaicRegion and MosaicDownsample or infers scales from matching aspect ratios. For crops enter `x y width height` in original mask pixels. A 2,000 × 1,200 crop starting at (1,000, 600) uses `1000 600 2000 1200`. Coordinates start at (0, 0) in the top left, with X right and Y down. Subtract one from MATLAB column and row indices. Inspect several distant boundaries to check alignment. The viewer cannot correct tissue deformation.
 
-The original mask defines coordinates. X goes right, Y goes down. The top-left pixel has index (0, 0). Supply table centroids in those original pixel indices. For MATLAB array subscripts, subtract 1 from the column and row. Keep your original labels and measurements.
+Drag to pan, scroll to zoom and Shift-click to toggle cells. Press **0** to fit, **M** for the image alone or **F** to expand it. In **Scatter**, drag a rectangle to select cells. End the session with the information button or Ctrl+C in the console.
 
-- **Full field** — Leave **Mask bounds** blank. Matching dimensions map directly. The viewer reads MosaicRegion and MosaicDownsample where available, including partially filled last blocks. With matching aspect ratios but no usable metadata it assumes the same full field, aligns X and Y independently and flags the inference.
-- **Crop** — Enter the rectangle as `x y width height` in original label pixels. A 500 × 300 story of a 2,000 × 1,200 crop starting at X 1,000 and Y 600 takes `1000 600 2000 1200`. Use this even for same-aspect crops when the original offset is missing. Enter full dimensions here too if you have a low-resolution image and only a full-resolution centroid table.
-- **Check** — Inspect several distant boundaries before interpreting an overlay. The header button lets you change bounds. The viewer handles scaling, translation and the story camera's rotation and flips. It cannot estimate registration between different scans or correct tissue deformation. Clicks in outline or fill mode read the original label. Centroid mode picks the nearest displayed point.
+## Connect analysis scripts
 
-The image rendering is a display representation. Measurements come directly from the supplied table. A small story is sufficient for overlays. It cannot recover lost image detail.
+Start in the extracted project folder. Each client can launch a session or attach through **API → Copy session URL**. Keep that address private and use one viewer tab per session.
 
-## Run scripts
+| Client | Start the example | Get selected IDs |
+| --- | --- | --- |
+| [MATLAB](matlab/README.md) | `addpath('matlab')` then `exampleMosaicData` | `viewSession.getSelection()` |
+| [Python](python/README.md) | `python -i python/example.py` | `v.get_selection()` |
+| [R](R/README.md) | `source("R/example.R")` | `v$getSelection()` |
 
-For the two-marker synthetic example, run `addpath('matlab')` then `exampleGates` in MATLAB, `python python/example_gates.py` in Python, or `source("R/example_gates.R")` in R. Each example defines CD3p and CD8p and selects CD3-positive cells.
+This research prototype displays one field at a time, using the first OME image, one Z plane and one time point. Use complete, standard ZIPs with fewer than 65,535 entries. Linked HTML, ZIP64 and remote tiles are unsupported. Performance depends on memory, image tiling and disk speed.
 
-The examples below open Exemplar-001. Start in the extracted project folder. Each client can launch a session, or attach to a running one using **API → Copy session URL**. Keep the URL private. Use one viewer tab per session. Several analysis clients can share it.
-
-| Client | Start the example | Get selected IDs | Guide |
-| --- | --- | --- | --- |
-| MATLAB | `addpath('matlab')` then `exampleMosaicData` | `viewSession.getSelection()` | [MATLAB](matlab/README.md) |
-| Python | `python -i python/example.py` | `v.get_selection()` | [Python](python/README.md) |
-| R | `source("R/example.R")` | `v$getSelection()` | [R](R/README.md) |
-
-Use your own analysis environment for scripts. MATLAB targets R2021a+ with Java. Python file paths use the standard library. R uses jsonlite, httr and processx. Each guide covers installation, in-memory label matrices and table replacement.
-
-For a Windows command-line launch from PowerShell, run the following in the extracted folder.
-
-```powershell
-.\MosaicData.exe ".\demo\Exemplar-001-4x.html" --mask ".\demo\cell.ome.tif" --nuclei ".\demo\nuclei.ome.tif" --table ".\demo\quantification.csv" --color-by CD45
-```
-
-## Scope and further reading
-
-One field is active at a time. OME-TIFF support targets the first image, one Z plane and one time point. Use a complete standard ZIP with fewer than 65,535 entries. Linked HTML, ZIP64 and remote tiles are outside this version. The browser holds the table in memory, with a 256 MiB input limit. Tiled TIFF is recommended for large masks. Whole-slide performance depends on image tiling, memory and disk speed.
-
-See [API and project layout](API.md), [validation and build notes](TESTING.md), [Exemplar-001 provenance](demo/README.md) and [Windows launcher](launcher/README.md). This is a research prototype.
+See the [API and project layout](API.md), [validation and build instructions](TESTING.md), [Exemplar-001 provenance](demo/README.md) and [Windows launcher guide](launcher/README.md).

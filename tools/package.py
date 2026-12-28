@@ -11,7 +11,7 @@ from bridge import VERSION
 
 NAME = 'Mosaic-Data-' + VERSION
 FOLDERS = ('src', 'vendor/mosaic', 'matlab', 'python', 'R', 'launcher', 'demo', 'tests', 'tools')
-FILES = ('README.md', 'API.md', 'TESTING.md', 'bridge.py', '.gitignore')
+FILES = ('README.md', 'API.md', 'TESTING.md', 'bridge.py', 'writeback.py', '.gitignore')
 
 
 def tree(root, folder):
@@ -53,7 +53,8 @@ def main():
     for name in ('demo/Exemplar-001.html', 'demo/Exemplar-001-4x.html', 'demo/cell.ome.tif',
                  'demo/nuclei.ome.tif', 'demo/quantification.csv', 'src/index.html', 'vendor/mosaic/codecs.js',
                  'demo/synthetic/story.html', 'demo/synthetic/cell.tif', 'demo/synthetic/nuclei.tif',
-                 'demo/synthetic/cells.csv', 'src/gates.js'):
+                 'demo/synthetic/cells.csv', 'src/gates.js', 'src/workbench.js', 'src/workbench.css',
+                 'src/manager.js', 'src/manager.css', 'src/gate-math.js', 'src/csv.js'):
         if name not in files:
             raise FileNotFoundError(name)
     package(dest / (NAME+'-Source.zip'), files)

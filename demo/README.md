@@ -16,7 +16,19 @@ Measurements were computed from the registered 16-bit pixels before display wind
 
 The default launch and **Files → 4× preview** open an editable gate. The whole-cell CD45 mean is taken from the original table. At a demonstration cutoff of 1,500, inclusive, 2,198 cells are positive and 8,793 are negative. The viewer derives CD45p in memory so you can adjust the cutoff while preserving the original intensities. To reproduce the comparison in the full story, choose **Gates → CD45**, enter 1500 and create CD45p.
 
-When supplying your own paths or attaching data through an analysis script, set your own thresholds. The demo threshold has no biological calibration. An exported CSV with CD45p already present is treated as a supplied classification and protected from overwriting.
+When supplying your own paths or attaching data through an analysis script, set your own thresholds. The demo threshold has no biological calibration. An existing CD45p column is a supplied classification. Recalculating it requires explicit replacement.
+
+## Double-positive example
+
+In **Tissue → Gates → 2D**, set X to CD45 and Y to ECAD. Use raw ≥ 1,500 on both axes, check **CD45pECADp** and click **Apply gates**. These counts apply to both stories.
+
+| CD45 | ECAD negative | ECAD positive | Total |
+| --- | ---: | ---: | ---: |
+| Negative | 3,396 | 5,397 | 8,793 |
+| Positive | 1,688 | 510 | 2,198 |
+| Total | 5,084 | 5,907 | 10,991 |
+
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](../README.md#save-calls-to-your-csv).
 
 ## Sources and method
 

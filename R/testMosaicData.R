@@ -27,7 +27,7 @@ testMosaicData <- function(bridge = TRUE, ...) {
   gate <- list(marker = "CD45", threshold = 0.5)
   other$command(group = "Tissue", linkGroup = TRUE, gates = list(gate), selectGate = "CD45p")
   s <- v$state()
-  stopifnot(s$version == "0.2.0", s$group == "Tissue", s$linkGroup,
+  stopifnot(s$version == "0.3.0", s$group == "Tissue", s$linkGroup,
             s$gates$marker == "CD45", s$gates$threshold == 0.5, is.null(s$selectGate))
   v$selectGate("CD45p=0")
   stopifnot(invalid(other$setGates(list(gate, list(marker = "cd45", threshold = 2)))),

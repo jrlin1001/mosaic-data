@@ -13,56 +13,130 @@ const GateData=(()=>{
   function markers(base){
     return base.numeric.filter(k=>k!==base.xi&&k!==base.yi&&!base.binary.has(k))
   }
-  function source(t,channels){
-    // Existing 0/1 or logical columns can be viewed and selected without
-    // reconstructing a threshold from an existing classification.
+  // Resolve concatenated names against the actual headers, not a naive 'p'
+  // split. A marker such as pERK can itself start with (or contain) p.
+  function pairsFor(fields,k){
+    const choices=[];
+    for(let i=1;i<k.length-2;i++){
+      if(k[i]!=='p')continue;
+      const a=k.slice(0,i),b=k.slice(i+1,-1);
+      if(fields.includes(a)&&fields.includes(b)&&normal(a)!==normal(b))choices.push([a,b])
+    }
+    return choices
+  }
+  function source(t,channels=[]){
+    // Supplied calls can be displayed and selected without guessing thresholds.
     const binary=new Map(), fields=t.cols.filter(k=>k!==t.key);
     for(const k of fields){
       if(!/p$/i.test(k))continue;
       const name=k.slice(0,-1);
-      if(!name||(!match(fields,name)&&!match(channels.map(c=>c.name),name)))continue;
+      const marker=match(fields,name)||match(channels.map(c=>c.name),name);
+      const pairs=pairsFor(fields,k);
+      if(!name||Number(!!marker)+pairs.length!==1)continue;
       const values=new Map();
-      let ok=true,known=false;
+      let ok=true;
       for(const r of t.rows){
         let v=r[k];
         if(typeof v==='string'){
           const s=v.trim().toLowerCase();
-          v=({true:1,false:0,'1':1,'0':0})[s]??(/^(na|nan|null|n\/a)?$/.test(s)?null:NaN);
+          v=({true:1,false:0,'1':1,'0':0})[s]??(/^(na|nan|null|n\/a)?$/.test(s)?null:NaN)
         }
         if(v!==null&&v!==0&&v!==1){ok=false;break}
-        if(v!=null)known=true;
         values.set(r[t.key],v)
       }
-      if(ok&&known)binary.set(k,{marker:match(fields,name)||name,values})
+      if(ok)binary.set(k,marker?{marker,values}:{pair:pairs[0],values})
     }
     return summarize({...t,binary,defs:[]})
   }
-  function allowed(t,marker){
-    return markers(t).includes(marker)&&!t.cols.some(c=>normal(c)===normal(marker+'p'))
+  function available(t,name,replace){
+    const matches=t.cols.filter(c=>normal(c)===normal(name));
+    return !matches.length||(replace===true&&matches.length===1&&t.binary.has(name))
+  }
+  function allowed(t,marker,replace=false){
+    const name=marker+'p';
+    return markers(t).includes(marker)&&!pairsFor(t.cols,name).length&&
+      available(t,name,replace)&&(!t.binary.has(name)||t.binary.get(name).marker===marker)
+  }
+  function canPair(t,pair,replace=false){
+    if(!Array.isArray(pair)||pair.length!==2||!pair.every(m=>markers(t).includes(m))||
+       normal(pair[0])===normal(pair[1]))return false;
+    // The stored pair references the exact output names. A normalized
+    // channel link such as CD_3p is fine for viewing but unsafe for CD3pCD8p.
+    if(!pair.every(m=>allowed(t,m,true)))return false;
+    const name=GateMath.name({pair});
+    return !match(t.cols,name.slice(0,-1))&&pairsFor(t.cols,name).length===1&&
+      available(t,name,replace)&&(!t.binary.has(name)||!!t.binary.get(name).pair)
+  }
+  function input(t,marker){
+    const output=marker+'p';
+    return t.binary.get(output)?.marker===marker?output:null
+  }
+  // A table replacement has its own supplied columns. Never carry permission
+  // to replace those columns forward from a previous table.
+  function compatible(t,defs){
+    const keep=new Set(defs.filter(d=>!d.pair&&allowed(t,d.marker)).map(d=>d.marker));
+    return defs.filter(d=>d.pair?canPair(t,d.pair)&&d.pair.every(m=>keep.has(m)||input(t,m)):
+      keep.has(d.marker)).map(({replace,...rule})=>rule)
   }
   function derive(t,defs){
     invariant(Array.isArray(defs),'Expected a list of binary gates.');
-    const used=new Set(), added=new Map();
-    for(const {marker,threshold} of defs){
-      invariant(markers(t).includes(marker),'Choose a numeric source marker. Cannot gate '+marker+'.');
-      invariant(defined(threshold),'Enter a finite threshold for '+marker+'.');
-      const name=marker+'p';
-      invariant(allowed(t,marker),'The source table already contains '+name+'. Its values are protected.');
-      invariant(!used.has(normal(name)),'Duplicate gate for '+marker+'.');
-      used.add(normal(name));added.set(name,{marker,threshold})
+    if(!defs.length)return t;
+    const used=new Set(),added=new Map(),singles=[],pairs=[];
+    for(const def of defs){
+      invariant(def&&typeof def==='object'&&!Array.isArray(def),'Expected a gate definition.');
+      invariant(!('replace' in def)||typeof def.replace==='boolean','Invalid replace flag.');
+      if('pair' in def){
+        invariant(Object.keys(def).every(k=>['pair','replace'].includes(k))&&
+          canPair(t,def.pair,def.replace),'Choose two different markers with an available double-gate column.')
+      }else{
+        const {marker,threshold,scale='raw',op}=def;
+        invariant(Object.keys(def).every(k=>['marker','threshold','scale','op','replace'].includes(k)),
+          'Unknown gate setting.');
+        invariant(markers(t).includes(marker),'Choose a numeric source marker. Cannot gate '+marker+'.');
+        invariant(defined(threshold),'Enter a finite threshold for '+marker+'.');
+        invariant(GateMath.scales.includes(scale),'Unknown gate scale.');
+        invariant(op===undefined||op==='>'||op==='>=','Choose > or ≥.');
+        if(scale==='cycif'){
+          invariant(op!=='>=','CyCIF uses strict >.');
+          invariant(defined(Math.exp(threshold))&&Math.exp(threshold)>0,'CyCIF threshold is out of range.')
+        }
+        invariant(allowed(t,marker,def.replace),'The source table already contains '+marker+'p or its name is ambiguous. Its values are protected.')
+      }
+      const name=GateMath.name(def);
+      invariant(!used.has(normal(name)),'Duplicate gate for '+name+'.');
+      used.add(normal(name));
+      const rule=def.pair?{...def,pair:[...def.pair]}:{...def};
+      added.set(name,rule);
+      if(!rule.pair)singles.push([name,rule,GateMath.rawCut(rule),rule.scale==='cycif'||rule.op==='>'])
     }
-    if(!added.size)return t;
+    // Resolve dependencies after parsing every rule, regardless of input order.
+    const binary=new Map([...t.binary,...added]),lookup={binary,key:t.key};
+    for(const [name,rule] of added){
+      if(!rule.pair)continue;
+      const [a,b]=rule.pair.map(m=>input(lookup,m));
+      invariant(a&&b,'Define both single gates before calculating '+name+'.');
+      pairs.push([name,a,b])
+    }
     const rows=[],index=new Map();
     for(const r of t.rows){
       const row=Object.create(r);
-      for(const [name,def] of added){
-        const v=r[def.marker];
-        row[name]=defined(v)?Number(v>=def.threshold):null
+      for(const [name,rule,cut,strict] of singles){
+        const v=r[rule.marker];
+        row[name]=defined(v)?Number(strict?v>cut:v>=cut):null
+      }
+      for(const [name,a,b] of pairs){
+        const x=status(lookup,a,row),y=status(lookup,b,row);
+        row[name]=x==null||y==null?null:x*y
       }
       rows.push(row);index.set(row[t.key],row)
     }
-    const cols=t.cols.flatMap(k=>added.has(k+'p')?[k,k+'p']:[k]);
-    const binary=new Map([...t.binary,...added]),ranges=new Map(t.ranges);
+    // Existing outputs retain their positions and appear only once.
+    const original=new Set(t.cols),cols=t.cols.flatMap(k=>{
+      const out=k+'p';
+      return added.get(out)?.marker===k&&!original.has(out)?[k,out]:[k]
+    });
+    for(const [name] of pairs)if(!original.has(name))cols.push(name);
+    const ranges=new Map(t.ranges);
     for(const k of added.keys())ranges.set(k,[0,1]);
     return summarize({...t,cols,rows,index,binary,ranges,numeric:cols.filter(k=>ranges.has(k)),defs:[...added.values()]})
   }
@@ -97,6 +171,10 @@ const GateData=(()=>{
       if(!value&&!gate){unmatched.push(ch.name);continue}
       const keys=[value,gate].filter(Boolean);
       links.push({ch,value,gate});cols.push(...keys)
+    }
+    const active=new Set(links.map(l=>l.value));
+    for(const [name,def] of t.binary){
+      if(def.pair&&def.pair.every(m=>active.has(m)))cols.push(name)
     }
     return {links,unmatched,cols:[...new Set(cols)]}
   }
@@ -144,110 +222,5 @@ const GateData=(()=>{
     if(t.binary.has(key)||(key===composite&&categories.size>1))categories.set('Missing',unknown);
     return {scale:null,categories,bytes,color:id=>'rgb('+bytes(id).join(',')+')'}
   }
-  return {source,derive,allowed,markers,select,stats,status,linked,palette,binaryColors,composite,intensity}
+  return {source,derive,allowed,canPair,compatible,markers,select,stats,status,linked,palette,binaryColors,composite,intensity}
 })();
-
-// A pending edit changes the distribution and counts only. Writing a column
-// and changing the overlay are explicit so a draft cannot leak into a CSV.
-function gateEditor({el,onApply,onSelect,onView}){
-  const marker=el('marker'),cut=el('cut'),save=el('saveGate'),hist=el('hist');
-  const pos=el('positive'),neg=el('negative'),remove=el('removeGate');
-  const fmt=n=>n.toLocaleString('en-US');
-  const concise=n=>String(+n.toPrecision(5));
-  let table,base,links,values=[],lo=0,hi=1,bins=[],current,imported,output,accent,valid;
-  function reset(){
-    const k=marker.value;if(!k)return;
-    current=table.defs.find(g=>g.marker===k);
-    output=current?k+'p':([...base.binary].find(([,def])=>def.marker===k)?.[0]||k+'p');
-    imported=base.binary.has(output);
-    const link=links.find(l=>l.value===k||l.gate===output);
-    accent=link?.ch.color||GateData.binaryColors.positive;
-    el('gates').style.setProperty('--pos',accent);
-    [lo,hi]=table.ranges.get(k)||[0,1];
-    values=table.rows.map(r=>r[k]).filter(Number.isFinite);
-    const mid=lo/2+hi/2;
-    if(lo===hi){const pad=Math.abs(lo)*.05||.5;lo-=pad;hi+=pad}
-    bins=new Uint32Array(70);
-    for(const v of values)bins[clamp(Math.floor((v-lo)/(hi-lo)*bins.length),0,bins.length-1)]++;
-    cut.disabled=imported||!GateData.allowed(base,k);
-    cut.value=imported?'':String(current?.threshold??+mid.toPrecision(6));
-    cut.placeholder=imported?'Imported':'';
-    remove.hidden=!current;
-    el('histMin').textContent=concise(lo);el('histMax').textContent=concise(hi);
-    update()
-  }
-  function draw(){
-    const W=hist.clientWidth,H=hist.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
-    if(!W||!H||!marker.value)return;
-    hist.width=W*dpr;hist.height=H*dpr;
-    const c=hist.getContext('2d');c.scale(dpr,dpr);
-    const w=W/bins.length,hMax=Math.max(1,...bins);
-    const t=cut.valueAsNumber,x=(t-lo)/(hi-lo)*W;
-    c.strokeStyle='#303543';c.lineWidth=1;
-    for(let i=1;i<5;i++){
-      const y=Math.round(H*i/4)-.5;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()
-    }
-    const paint=(color)=>{
-      c.fillStyle=color;
-      bins.forEach((count,i)=>{
-        if(count){const h=Math.max(1,(H-8)*count/hMax);c.fillRect(w*i,H-h,Math.max(1,w-1),h)}
-      })
-    };
-    paint(GateData.binaryColors.negative);
-    if(!valid||cut.disabled)return;
-    const edge=clamp(x,0,W);
-    c.save();c.beginPath();c.rect(edge,0,W-edge,H);c.clip();
-    c.fillStyle=accent+'10';c.fillRect(0,0,W,H);paint(accent);c.restore();
-    if(x<0||x>W)return;
-    c.fillStyle='#f5eabc';c.fillRect(edge-1,0,2,H);
-    c.beginPath();c.moveTo(edge-5,0);c.lineTo(edge+5,0);c.lineTo(edge,7);c.fill()
-  }
-  function update(){
-    const k=marker.value,t=cut.valueAsNumber,conflict=cut.disabled&&!imported;
-    valid=Number.isFinite(t);
-    const applied=imported||current?.threshold===t;
-    const missing=table.rows.length-values.length;
-    let p=0,n=0;
-    if(imported){const stats=table.gateCounts[output];p=stats.positive;n=stats.negative}
-    else if(valid&&!conflict){for(const v of values)v>=t?p++:n++}
-    const formula=imported?output+' · Imported':conflict?output+' already exists':output+' = '+k+' ≥ '+(valid?t:'…');
-    el('formula').textContent=formula;el('formula').title=formula;
-    el('frequency').textContent=p+n?(100*p/(p+n)).toFixed(1)+'% positive':'';
-    pos.querySelector('b').textContent=fmt(p);neg.querySelector('b').textContent=fmt(n);
-    pos.disabled=!applied||!p;neg.disabled=!applied||!n;
-    const excluded=imported?table.rows.length-p-n:missing;
-    const hint=conflict?'Protected source column':imported?'Read-only gate':!valid?'Enter a number':
-      (applied?'Drag cutoff':'Preview · apply to save');
-    el('gateHint').textContent=hint+(excluded?' · '+fmt(excluded)+' missing':'');
-    el('gateHint').title=fmt(p+n)+' measured cells · '+fmt(excluded)+' missing';
-    save.disabled=conflict||(!imported&&!valid);
-    save.textContent=(applied?'Show ':current?'Update ':'Create ')+output;
-    save.title=save.textContent;draw()
-  }
-  function configure(t,src,matched,names,pick){
-    base=src;table=t;links=matched;
-    const options=names.map(k=>{
-      const suffix=table.defs.some(d=>d.marker===k)||[...base.binary.values()].some(d=>d.marker===k)?'  ✓':'';
-      return new Option(k+suffix,k)
-    });
-    marker.replaceChildren(...options);
-    if(pick&&names.includes(pick))marker.value=pick;
-    if(names.length)reset()
-  }
-  marker.onchange=reset;cut.oninput=update;
-  cut.onkeydown=e=>{if(e.key==='Enter')save.click()};
-  save.onclick=()=>{
-    if(imported||current?.threshold===cut.valueAsNumber)onView(output);
-    else if(valid)onApply(marker.value,cut.valueAsNumber)
-  };
-  remove.onclick=()=>onApply(marker.value,null);
-  pos.onclick=()=>onSelect(output);neg.onclick=()=>onSelect(output+'=0');
-  function move(e){
-    const x=clamp(e.offsetX/hist.clientWidth,0,1);
-    cut.value=String(+(lo*(1-x)+hi*x).toPrecision(6));update()
-  }
-  hist.onpointerdown=e=>{if(!cut.disabled&&!e.button){hist.setPointerCapture(e.pointerId);move(e)}};
-  hist.onpointermove=e=>{if(!cut.disabled&&hist.hasPointerCapture(e.pointerId))move(e)};
-  new ResizeObserver(draw).observe(hist);
-  return {configure,draw,focus:k=>{marker.value=k;reset()}}
-}
