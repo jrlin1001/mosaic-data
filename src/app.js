@@ -54,7 +54,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.5.1');
+$('about').onclick=()=>show('help','Mosaic Data · 0.6.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -266,7 +266,7 @@ function setTable(t,preferred=''){
   if(!t.xy&&$('mode').value==='center'&&overlay)$('mode').value='outline';
   $('maskPanel').hidden=!overlay&&!t.xy;
   if(t.rows.length)$('drawer').hidden=false;
-  bindData(preferred,true)
+  bindData(preferred,{reset:true})
 }
 const unique=a=>[...new Set(a)];
 const composite=GateData.composite,intensity=GateData.intensity;
@@ -286,34 +286,28 @@ const manager=gateManager({get:current,onEdit:openRule,onRender:renderRules,onWr
   dirty:()=>editor.dirty()});
 function saveCsv(){writer.open(editor.dirty())}
 function openRule(d){
-  const keys=d.pair||[d.marker], show=()=>d.pair?editor.pair(...keys):editor.focus(d.marker);
   panel(false,true);
-  if(show())return;
-  const group=image.groups.findIndex(gr=>{
-    const visible=image.channels.map((c,i)=>({...c,on:gr.mix[i]?.on}));
-    const links=GateData.linked(table,visible).links;
-    return keys.every(k=>links.some(l=>l.value===k))
-  });
-  if(group>=0){changeGroup(group);bindData();if(show())return}
-  linkGroup=false;bindData();show()
+  if(d.pair)editor.pair(...d.pair);
+  else editor.focus(d.marker)
 }
 function renderRules(defs,color){
   const next=GateData.derive(baseTable,defs);
   cfg.demoGate=null;lastError='';table=next;
-  bindData(color??$('color').value);
+  bindData(color??$('color').value,{rules:true});
   if(color&&table.cols.includes(color))brighten(color)
 }
 function pickGate(ids){
   selected=new Set(ids);only=false;clickCount++;
   $('search').value='';setOn($('raw'),raw=false);refresh()
 }
-const editor=gateEditor({el:$,onApply:({defs,colorBy})=>manager.apply(defs,colorBy),onSelect:pickGate,onView:k=>{standardLayer();brighten(k)},
+const markerColor=k=>matched.links.find(l=>l.value===k)?.ch.color||GateData.binaryColors.positive;
+const editor=gateEditor({el:$,markerColor,onApply:({defs,colorBy})=>manager.apply(defs,colorBy),onSelect:pickGate,onView:k=>{standardLayer();brighten(k)},
   onPreview:updatePreview,onExport:exportAll,onManage:manager.open,onWrite:saveCsv,onError:warn,
   isLocked:manager.isLocked,canReplace:manager.canReplace});
 $('manageGates').onclick=manager.open;
 let gateView='gates',previewLayer=null,heat=null;
-// Focus temporarily substitutes one linked image plane at render time. The
-// underlying mix still drives marker lists, saved waypoints and API commands.
+// Focus can use any individual plane, including one outside the current mix.
+// The underlying channel group still drives linked table columns and API state.
 let focused=false,focusIndex=-1,reference=null;
 const focusGains=new Map();
 function planeFor(marker){
@@ -352,7 +346,8 @@ function focusControls(){
   if(focused){
     put('focusMarker',(a.two?'Y  ·  ':'')+target);
     const sliderEl=$('focusGain');
-    sliderEl.value=focusGains.get(focusIndex)??(mix[focusIndex].gain||100);
+    if(!focusGains.has(focusIndex))focusGains.set(focusIndex,mix[focusIndex].gain||100);
+    sliderEl.value=focusGains.get(focusIndex);
     slider(sliderEl);put('focusLevel',sliderEl.value+'%');
     $('focusReference').hidden=!a.two;
     put('focusReference',a.two?'X reference  ·  '+a.x+(editor.axes().lockX?'  ·  Locked':''):'')
@@ -423,7 +418,7 @@ function updatePreview(p,standard=false){
         previewLayer=paletteFor(table,marker);
         legend.textContent=marker+' · intensity'
       }else{
-        const positive=y?'#39d9a0':matched.links.find(l=>l.value===x.marker)?.ch.color||GateData.binaryColors.positive;
+        const positive=y?'#39d9a0':markerColor(x.marker);
         const colors=['#617494',positive,'#ff6985','#ffdc69','#988b9c'],bytes=colors.map(rgb);
         const filter=filterControls(x.marker,y?.marker);
         const included=i=>filter==='all'||(i>0&&i<4&&(filter==='any'||i===3||
@@ -455,7 +450,24 @@ function updatePreview(p,standard=false){
 for(const btn of $('gateViews').querySelectorAll('[data-view]'))btn.onclick=()=>{
   gateView=btn.dataset.view;updatePreview(editor.preview());showMasks()
 };
-function bindData(preferred,reset=false){
+// Only a new table or a gate edit can change the plot inputs. Image controls
+// must leave the pending cutoffs, reference lock, scales and axes alone.
+function bindPlots(markers,reset){
+  const axes=table.numeric,standard=['ECAD','CD45'];
+  const defaults=standard.every(k=>markers.includes(k))?standard:
+    unique([...markers.filter(k=>!/^(DNA|DAPI|Hoechst)/i.test(k)),...markers,...axes]);
+  $('gateTab').disabled=!markers.length;$('manageGates').disabled=!markers.length&&!table.binary.size;
+  $('gateCount').hidden=!table.binary.size;put('gateCount',table.binary.size);
+  editor.configure(table,baseTable,markers,defaults);
+  const old=[$('xCol').value,$('yCol').value];
+  const pair=!reset&&old.every(k=>axes.includes(k))?old:defaults;
+  for(const [i,id] of ['xCol','yCol'].entries()){
+    $(id).replaceChildren(...axes.map(k=>new Option(k,k)));
+    $(id).value=pair[i]||pair[0]||''
+  }
+  $('plotTab').disabled=axes.length<2
+}
+function bindData(preferred,{reset=false,rules=false}={}){
   const last=$('color').value,prev=matched;
   matched=groupData();
   const follows=linkGroup&&matched.cols.length>0;
@@ -465,25 +477,14 @@ function bindData(preferred,reset=false){
   hint.textContent=matched.unmatched.length?(follows?'Unmatched · ':'All columns · no match for ')+matched.unmatched.join(', '):'All columns · no channels enabled';
   shown=follows?unique([table.key,...matched.cols,...[table.xi,table.yi,'Area'].filter(k=>table.cols.includes(k))]):table.cols;
   if(!shown.includes(sort)){sort=table.key;order=1}
-  const nums=table.numeric,all=GateData.markers(baseTable);
+  const all=GateData.markers(baseTable);
+  if(reset||rules)bindPlots(all,reset);
+  else if(gating&&!editor.axes().two){
+    editor.draw();
+    if(previewLayer&&gateView==='gates')updatePreview(editor.preview())
+  }
   const priority=matched.links.map(l=>l.value).filter(k=>all.includes(k));
   const panelMarkers=unique([...priority.filter(k=>!/^DNA|^DAPI|^Hoechst/i.test(k)),...priority]);
-  const editable=follows&&panelMarkers.length?panelMarkers:all;
-  const choices=follows?unique([...panelMarkers,...matched.cols.filter(k=>nums.includes(k))]):nums;
-  const axes=choices.length>1?choices:unique([...choices,...nums]);
-  const pickMarker=!reset&&editable.includes($('marker').value)?$('marker').value:editable[0];
-  $('gateTab').disabled=!editable.length;$('manageGates').disabled=!all.length&&!table.binary.size;
-  $('gateCount').hidden=!table.binary.size;put('gateCount',table.binary.size);
-  editor.configure(table,baseTable,matched.links,editable,pickMarker);
-  const old=[$('xCol').value,$('yCol').value];
-  const keep=!reset&&old.every(k=>axes.includes(k));
-  const standard=['ECAD','CD45'];
-  const pair=keep?old:standard.every(k=>axes.includes(k))?standard:axes;
-  for(const [i,id] of ['xCol','yCol'].entries()){
-    $(id).replaceChildren(...axes.map(k=>new Option(k,k)));
-    $(id).value=pair[i]||pair[0]||''
-  }
-  $('plotTab').disabled=axes.length<2;
   const gates=matched.links.filter(l=>l.gate);
   const special=[];
   if(priority.length&&!table.cols.includes(intensity))special.push(new Option('Group intensity',intensity));
@@ -491,7 +492,7 @@ function bindData(preferred,reset=false){
   const cols=follows?unique([...matched.cols,...table.cols]):table.cols;
   $('color').replaceChildren(new Option('Single color',''),...special,...cols.map(k=>new Option(k===table.key?'Cell ID':k,k)));
   let color=preferred??last;
-  if(preferred===undefined&&linkGroup&&prev.cols.includes(last)&&!matched.cols.includes(last))
+  if(preferred===undefined&&!gating&&linkGroup&&prev.cols.includes(last)&&!matched.cols.includes(last))
     color=table.binary.has(last)?(gates[0]?.gate||composite):(panelMarkers[0]||'');
   if(color===composite&&!table.binary.size)color='';
   $('color').value=color;
@@ -547,7 +548,7 @@ function layoutButtons(){
   setOn($('expand'),full);
   side.setAttribute('aria-expanded',String(open));
   side.title=(open?'Hide':'Show')+' sidebar (B)';
-  side.setAttribute('aria-label',side.title);reportSoon()
+  side.setAttribute('aria-label',side.title);layoutPlots();reportSoon()
 }
 $('toggleSidebar').onclick=()=>{
   const open=$('toggleSidebar').getAttribute('aria-expanded')==='true';
@@ -894,7 +895,19 @@ function scatterScale(marker,scale,tickCount){
       return hi===lo ? .5 : (v-lo)/(hi-lo)
     }}
 }
-function togglePanel(open){$('drawer').classList.toggle('shut',!open);$('collapse').setAttribute('aria-expanded',open)}
+// Use the available workspace, including changes from hiding the sidebar.
+// Existing canvases and their pointer handlers stay mounted in either layout.
+function layoutPlots(){
+ const work=$('work'),drawer=$('drawer');
+ const tall=(scatter||gating)&&!drawer.hidden&&!drawer.classList.contains('shut')&&
+   !document.body.classList.contains('max')&&work.clientWidth>=740&&work.clientHeight>=530;
+ work.classList.toggle('tall',tall);
+ overview.layout(tall)
+}
+function togglePanel(open){
+ $('drawer').classList.toggle('shut',!open);$('collapse').setAttribute('aria-expanded',open);
+ layoutPlots()
+}
 $('collapse').onclick=()=>togglePanel($('drawer').classList.contains('shut'));
 function panel(showPlot,showGates=false){
  scatter=showPlot;gating=showGates;togglePanel(true);
@@ -918,8 +931,9 @@ function drawPlot(){
  if(W<=76||H<=36||!scatter||table.numeric.length<2)return;
  plot.width=Math.round(W*ratio);plot.height=Math.round(H*ratio);pc.scale(ratio,ratio);
  const k=$('xCol').value,l=$('yCol').value,scale=$('plotScale').value;
+ put('plotXLabel','X · '+k);put('plotYLabel','Y · '+l);
  const X=scatterScale(k,scale,clamp(Math.floor(W/110),3,9));
- const Y=scatterScale(l,scale,clamp(Math.floor(H/32),3,6));
+ const Y=scatterScale(l,scale,clamp(Math.floor((H-36)/38)+1,3,14));
  const px=f=>48+f*(W-76),py=f=>H-24-f*(H-36);
  pc.font='11px Interface, sans-serif';pc.fillStyle='#bdc6da';pc.strokeStyle='#2c3443';
  function line(x1,y1,x2,y2){
@@ -1098,7 +1112,7 @@ async function apply(cmd,restoreDemo=false){
     if(dropped)toast('Demo or incompatible gates were removed for the new table.')
   }else if(next!==table||group!=null||way||names||cmd.linkGroup!=null){
     table=next;if(cmd.gates)manager.external();
-    bindData(cmd.colorBy)
+    bindData(cmd.colorBy,{rules:cmd.gates!==undefined})
   }else if(cmd.colorBy!=null){
     $('color').value=cmd.colorBy;changeColor()
   }
@@ -1144,6 +1158,7 @@ async function sync(initial=false){
 }
 async function main(){
   resize();new ResizeObserver(resize).observe(field);
+  new ResizeObserver(layoutPlots).observe($('work'));
   new ResizeObserver(schedulePlot).observe(plot);
   new ResizeObserver(()=>drawRows(true)).observe($('sheet'));
   await load(()=>configured(),true);

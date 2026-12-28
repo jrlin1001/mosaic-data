@@ -196,9 +196,10 @@ dialog button{background:#313746}button.primary{background:#c7b6ff;color:#1e182f
 #alignment{gap:3px}
 @media(max-width:735px){#alignment span{display:none}#alignment{max-width:none}}
 
-/* Keep the gate drawer across the entire work area, even with two image panes. */
+/* Image panes in the table and compact layouts. */
 #views{display:flex;min-height:0;flex:1}
-#views .stage{min-width:0}
+.detail{display:flex;flex:1;min-width:0;min-height:0}
+.stage{min-width:0}
 #splitView,#toggleSidebar{flex-shrink:0}
 #splitView[aria-pressed=true],#toggleSidebar[aria-expanded=false]{background:#3b3256;color:#e9e3ff;border-color:#7667a9}
 #splitView[aria-pressed=true] svg,#toggleSidebar[aria-expanded=false] svg{color:#d6c9ff}

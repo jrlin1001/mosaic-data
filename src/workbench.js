@@ -1,7 +1,7 @@
 /* Gate workbench. Only Apply mutates the session table. Display coordinates,
    numerical cutoffs and the calls used for writing are intentionally separate. */
 'use strict';
-function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWrite,onError,
+function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,onManage,onWrite,onError,
                      isLocked=()=>false,canReplace=()=>false}){
   const root=el('gates'), qColors=['#617494','#ff6985','#39d9a0','#ffdc69'];
   const fmt=n=>n.toLocaleString('en-US');
@@ -98,8 +98,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     button.onclick=()=>select(i);
     return button
   });
-  let table,base,links=[],names=[],two=false,active=false,pairTouched=false,state=null;
-  let dim=1,density=null,drag=null,autoText='',accent='#54e4b7',pairRule=null,existingPair=false,fitPlots=true;
+  let table,base,names=[],two=false,active=false,pairTouched=false,state=null;
+  let dim=1,density=null,drag=null,autoText='',pairRule=null,existingPair=false,fitPlots=true;
   const axes=()=>two?[X,Y]:[X];
   // Raw and ln(1+x) are two views of the same raw rule. Remember each
   // marker's display preference through rebinds without changing the API.
@@ -245,18 +245,18 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       el('pairName').title=existingPair?'Supplied column protected':pairRule?'Remove the applied pair with the trash button':pairKey()
     }
     for(const a of axes())restrict(a);
-    accent=links.find(l=>l.value===key(X))?.ch.color||GateData.binaryColors.positive;
-    root.style.setProperty('--pos',accent);
     initPlot();update()
   }
-  function configure(t,src,matched,editable,pick){
-    const fresh=base!==src,priorY=key(Y);
+  function configure(t,src,markers,defaults){
+    const fresh=base!==src;
+    const x=fresh?t.defs.find(d=>!d.pair)?.marker||defaults[0]:key(X);
+    const y=fresh?defaults.find(k=>k!==x):key(Y);
     if(fresh){viewScales.clear();fitPlots=true}
-    base=src;table=t;links=matched;names=editable;
+    base=src;table=t;names=markers;
     if(fresh||names.length<2)two=false;
     if(!two||!names.includes(key(X)))lock.checked=false;
-    fillMarkers(X,pick||names[0]);
-    fillMarkers(Y,priorY);
+    fillMarkers(X,x);
+    fillMarkers(Y,y);
     if(names.length)setup(X);
     if(two)setup(Y);
     resetPlot()
@@ -503,7 +503,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     }
     if(two){
       ctx.textAlign='right';ctx.textBaseline='middle';
-      for(const {f,label} of ticks(Y,clamp(Math.floor(ph/36)+1,2,7))){
+      for(const {f,label} of ticks(Y,clamp(Math.floor(ph/38)+1,2,14))){
         const vy=bottom-ph*f;
         line(l,vy,right,vy,'#ffffff19');
         line(l-3,vy,l,vy,'#acb6cd8c');
@@ -519,6 +519,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       ctx.drawImage(renderDensity(pw,ph,dpr),l,t,pw,ph);
     }else {
       for(let i=1;i<4;i++)line(l,t+ph*i/4,right,t+ph*i/4,'#ffffff10');
+      const accent=markerColor(key(X));
+      root.style.setProperty('--pos',accent);
       const peak=Math.max(1,...X.bins),width=pw/X.bins.length;
       for(let i=0;i<X.bins.length;i++){
         if(!X.bins[i])continue;
@@ -639,7 +641,10 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   el('gateManage').onclick=onManage;el('gateWrite').onclick=onWrite;
   el('exportAll').onclick=onExport;
   document.addEventListener('keydown',e=>{
-    if(!active||!state||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||!root.getClientRects().length)return;
+    // In the tall layout the root uses display:contents. Test a real control.
+    if(!active||!state||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||
+        document.querySelector('dialog[open]')||!X.marker.getClientRects().length||
+        e.target.matches('[role="separator"]'))return;
     if(e.key==='Escape'&&dirty()&&(root.contains(e.target)||e.target===document.body)){
       e.preventDefault();e.stopImmediatePropagation();revert();return
     }

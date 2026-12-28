@@ -117,14 +117,14 @@ def check_ui(browser):
         assert {'CD3p','CD8p'}<=headers(p)
         p.click('button[aria-label="Toggle CD3"]')
         assert not {'CD3','CD3p'} & headers(p)
-        assert 'CD3' not in p.locator('#marker option').evaluate_all('(a)=>a.map(e=>e.value)')
+        assert 'CD3' in p.locator('#marker option').evaluate_all('(a)=>a.map(e=>e.value)')
         p.click('#linkGroup')
         assert {'CD3','CD3p','PanCK','Phenotype'}<=headers(p)
         p.click('#linkGroup')
         p.select_option('#waypoint',label='Epithelial ring')
         until(lambda:v.state()['group']=='Epithelium')
         assert {'PanCK','CD68','Ki67'}<=headers(p) and 'CD3' not in headers(p)
-        assert p.input_value('#xCol')=='PanCK' and p.input_value('#marker')=='PanCK'
+        assert p.input_value('#xCol')=='CD3' and p.input_value('#marker')=='CD8'
         p.select_option('#waypoint',label='Synthetic T cells')
         assert 'CD3p' in headers(p) and 'CD8p' in headers(p)
         p.click('#gateTab')
