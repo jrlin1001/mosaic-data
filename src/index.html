@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 0.6.0</title>
+<title>Mosaic Data 0.6.1</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 </head><body>
@@ -10,7 +10,7 @@
  <i class="pipe"></i><div id="file"></div><span class="push"></span>
  <button id="tryDemo" title="Explore channel groups and CD3 gates on a synthetic field">Synthetic demo</button>
  <button id="alignment" title="Show resolution and alignment">Starting…</button>
- <button id="splitView" data-icon="split" title="Split view with whole image (V)" aria-pressed="false" aria-controls="overviewPanel"><span>Split view</span></button>
+ <button id="splitView" data-icon="split" title="Toggle the overview (V)" aria-pressed="true" aria-controls="overviewPanel"><span>Split view</span></button>
  <button id="manageGates" title="Review gates, locks and thresholds" aria-label="Gate manager" data-icon="tune" disabled><span>Gate manager</span></button>
  <button id="openFiles" data-icon="layers">Files</button>
  <button id="api" data-icon="terminal">API</button>
@@ -20,14 +20,14 @@
 <main>
  <div id="work">
   <div id="views">
-  <div id="overviewPanel" hidden>
-   <div id="heightDivider" role="separator" aria-orientation="horizontal" aria-label="Overview height" title="Drag to resize the overview. Double-click to reset." tabindex="0" aria-valuemin="24" aria-valuemax="50" aria-valuenow="36"></div>
+  <div id="overviewPanel">
    <div class="overviewTitle"><h2 data-icon="fit">Overview</h2><span id="overviewGroup"></span></div>
    <div id="overviewFrame">
     <canvas id="overview" tabindex="0" aria-label="Full image. Click or drag to move the detail view. Scroll to zoom or use the arrow keys to pan." aria-busy="false"></canvas>
     <span id="overviewStatus" role="status" hidden></span>
    </div>
    <div class="overviewHint"><i data-icon="pointer"></i>Drag to pan<span> · Scroll to zoom</span></div>
+   <div id="heightDivider" role="separator" aria-orientation="horizontal" aria-label="Overview height" title="Drag to resize the overview. Double-click to reset." tabindex="0" aria-valuemin="24" aria-valuemax="50" aria-valuenow="36"></div>
   </div>
   <div id="divider" role="separator" aria-orientation="vertical" aria-label="Overview width" title="Drag to resize the overview. Double-click to reset." tabindex="0" aria-valuemin="15" aria-valuemax="40" aria-valuenow="23"></div>
   <div class="detail"><div class="stage">
@@ -71,7 +71,15 @@
      <div id="plotOptions"><label title="Show original measurements on log axes in Scatter and Gates"><input id="plotRawTicks" type="checkbox">Raw ticks</label><button id="plotFit" hidden aria-pressed="true"></button></div>
      <small>Drag to select. Shift adds cells.</small>
     </div>
-    <div class="plotCanvas"><div id="plotAxes"><strong id="plotXLabel"></strong><strong id="plotYLabel"></strong></div><div class="plotFrame"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div></div>
+    <div class="plotCanvas">
+     <div id="plotAxes">
+      <strong id="plotXLabel"></strong><strong id="plotYLabel"></strong>
+      <button id="swapPlot" class="axisSwap" aria-label="Swap X and Y axes" title="Swap X and Y axes">
+       <span>X</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg><span>Y</span>
+      </button>
+     </div>
+     <div class="plotFrame"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div>
+    </div>
    </div>
   </div>
  </div>
@@ -137,10 +145,10 @@
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Click the selected count to filter rows.</p>
  <p>Gates and Scatter let you choose measurements from any channel group. Link data follows visible channels in Cells and Selection. Turn it off for all table columns. Select Group intensity or Group gates to mix values in the active channel colors.</p>
- <p>Use Sidebar (B) to give the image and plots more room. On wide screens, Gates and Scatter place the plot on the left. Split view (V) shows the full image below the plot. Drag either divider to resize or double-click to reset. Click or drag the overview to move the detail view, or scroll to zoom.</p>
+ <p>Use Sidebar (B) to give the image and plots more room. On wide screens, Gates and Scatter place the plot on the left. The overview opens above the plot by default. Press V to hide or restore it. Drag either divider to resize or double-click to reset. Click or drag the overview to move the detail view, or scroll to zoom.</p>
  <p>Gates and Scatter use natural logs. The default ln(1+x) axis keeps zeros and reflects negatives. The ln(x) option plots only positive values. Raw ticks in Scatter or Gate settings restores intensity labels. Enter ordinary cutoffs in measurement units. Linear and Raw restore linear spacing.</p>
  <p>Use Focus (G) for a single grayscale channel in both panes. In 2D, X is the reference and Y is the visible marker. Masks, gate previews, filters, opacity and selections stay synchronized. Use M to hide the overlays, and G again to restore the channel group.</p>
- <p>Scatter and 2D Gates use point density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. The Density button over the image shows spatial density of positive cells in the tissue.</p>
+ <p>Use X ⇄ Y above Scatter or 2D Gates to swap axes. Clear Lock X first in Gates. Each marker keeps its cutoff, comparison and scale. Scatter and 2D Gates use point density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. The Density button over the image shows spatial density of positive cells in the tissue.</p>
  <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
  <p>The gate manager reviews all markers and pairs, loads and saves thresholds, and protects imported calls until you enable replacement. Use Save CSV to update a local table with an automatic backup. Only applied rules are written. The bundled examples support Save As.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>

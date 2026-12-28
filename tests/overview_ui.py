@@ -1,4 +1,4 @@
-"""Check sidebar resizing and overview navigation with both Exemplar-001 stories."""
+"""Check the default upper overview, resizing and navigation on both Exemplar-001 stories."""
 import math
 import os
 
@@ -18,13 +18,19 @@ def height(page, selector):
 
 def check_layout(page, chart):
     box = lambda k: page.locator(k).bounding_box()
-    plot, overview, image = map(box, (chart, '#overview', '#field'))
+    plot, overview, divider, image = map(box, (chart, '#overview', '#heightDivider', '#field'))
     assert plot['height'] > 300 and overview['height'] > 170
     assert plot['x'] + plot['width'] <= image['x']
-    assert plot['y'] + plot['height'] <= overview['y']
+    assert overview['y'] + overview['height'] <= divider['y']
+    assert divider['y'] + divider['height'] <= plot['y']
+    assert plot['y'] + plot['height'] <= page.viewport_size['height']
     assert abs(overview['x'] - plot['x']) < 15
-    for item in (['#marker', '#cutY', '#qPP', '#saveGate'] if chart == '#gateScatter'
-                 else ['#xCol', '#yCol', '#plotScale']):
+    controls = {
+        '#hist': ['#marker', '#cut', '#positive', '#saveGate'],
+        '#gateScatter': ['#marker', '#cutY', '#qPP', '#saveGate'],
+        '#plot': ['#xCol', '#yCol', '#plotScale'],
+    }
+    for item in controls[chart]:
         rect = box(item)
         assert rect['y'] >= image['y'] + image['height'] - 1
         assert rect['x'] > image['x'] and rect['y'] + rect['height'] <= page.viewport_size['height']
@@ -184,10 +190,12 @@ def test_story(browser, small):
         assert page.input_value('#search') == 'bv'
         page.fill('#search', '')
         assert page.get_attribute('#toggleSidebar', 'aria-expanded') == 'true'
-        assert page.get_attribute('#splitView', 'aria-pressed') == 'false'
-        assert page.is_visible('aside') and page.is_hidden('#overview')
+        assert page.get_attribute('#splitView', 'aria-pressed') == 'true'
+        assert page.is_visible('aside') and page.is_visible('#overview')
+        assert original['dataset']['splitView']
         page.click('#gateTab')
         page.select_option('#marker', 'CD45')
+        check_layout(page, '#hist')
         field, hist = width(page, '#field'), width(page, '#hist')
         page.click('#toggleSidebar')
         page.locator('aside').wait_for(state='hidden')
@@ -205,16 +213,22 @@ def test_story(browser, small):
         page.keyboard.press('g')
         page.keyboard.press('m')
         focus(page, viewer, 'ECAD')
+        check_layout(page, '#gateScatter')
         chart = width(page, '#gateScatter')
+        page.click('#splitView')
+        assert page.is_hidden('#overview') and page.is_hidden('#heightDivider')
+        until(lambda: not viewer.state()['dataset']['splitView'])
         full_height = height(page, '#gateScatter')
         page.click('#splitView')
         page.locator('#overview').wait_for(state='visible')
+        until(lambda: viewer.state()['dataset']['splitView'])
         assert page.get_attribute('#splitView', 'aria-pressed') == 'true'
         assert width(page, '#overview') < width(page, '#field')
         assert abs(width(page, '#field') - field) < 1
         check_layout(page, '#gateScatter')
         assert full_height > height(page, '#gateScatter') + 200
         assert abs(width(page, '#gateScatter') - chart) < 1
+        assert viewer.get_selection() == ids and counts(page) == (3396, 1688, 5397, 510)
         # Both panes follow the grayscale focus, annotation settings and preview.
         focus(page, viewer, 'ECAD')
         check_layers(page, viewer, ids)
@@ -227,17 +241,19 @@ def test_story(browser, small):
         until(lambda: viewer.state()['viewport'][2] < .9 * current[2])
         # Each divider changes only its own dimension. Neither changes the gate.
         plot_height, overview_height = height(page, '#gateScatter'), height(page, '#overview')
-        page.press('#heightDivider', 'ArrowUp')
+        page.press('#heightDivider', 'ArrowDown')
         assert height(page, '#overview') > overview_height + 10
         assert height(page, '#gateScatter') < plot_height - 10
         page.press('#heightDivider', 'Enter')
+        assert abs(height(page, '#overview') - overview_height) < 1
         handle = page.locator('#heightDivider').bounding_box()
         x, y = handle['x'] + handle['width']/2, handle['y'] + handle['height']/2
         page.mouse.move(x, y)
         page.mouse.down()
-        page.mouse.move(x, y-40, steps=5)
+        page.mouse.move(x, y+40, steps=5)
         page.mouse.up()
         assert height(page, '#overview') > overview_height + 30
+        assert height(page, '#gateScatter') < plot_height - 30
         page.dblclick('#heightDivider')
         assert abs(height(page, '#gateScatter') - plot_height) < 1
         assert width(page, '#field') == field
@@ -272,9 +288,12 @@ def test_story(browser, small):
         assert state['channels'] == original['channels'] and state['mask'] == 'nucleus'
         page.set_viewport_size({'width':1366, 'height':768})
         page.click('#plotTab')
+        assert page.is_hidden('#overview') and page.is_hidden('#heightDivider')
+        full_height = height(page, '#plot')
         page.click('#splitView')
         idle(page)
         check_layout(page, '#plot')
+        assert full_height > height(page, '#plot') + 200
         assert page.is_visible('#plotInk')
         page.click('#collapse')
         assert page.is_hidden('#plot') and page.is_hidden('#heightDivider')
@@ -289,7 +308,8 @@ def test_story(browser, small):
         assert viewer.get_selection() == ids
         assert not errors, errors
         page.close()
-        print(story.name, 'passed sidebar, overview navigation, rotation, synchronized masks, focus and gates')
+        print(story.name, 'passed sidebar, default overview above histogram and scatter plots, '
+              'divider resizing, navigation, rotation, synchronized masks, focus and gates')
 
 
 if __name__ == '__main__':

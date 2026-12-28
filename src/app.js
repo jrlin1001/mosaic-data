@@ -54,7 +54,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.6.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.6.1');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -330,10 +330,13 @@ function focusControls(){
   if(before!==(focused?focusIndex:-1))reportSoon();
   if((!focused||!a.two)&&autoY){$('gateFilter').value='all';autoY=false}
   if(focused&&a.two){
-    if(!reference||reference.x!==a.x){
-      reference={x:a.x,wasLocked:a.lockX};editor.setReference(true);
+    // Preserve a manual unlock across X/Y swaps so a second click can undo the swap.
+    if(reference&&reference.x===a.y&&reference.y===a.x){
+      reference={x:a.x,y:a.y,wasLocked:a.lockX}
+    }else if(!reference||reference.x!==a.x){
+      reference={x:a.x,y:a.y,wasLocked:a.lockX};editor.setReference(true);
       if(!$('gateFilter').value||$('gateFilter').value==='all')autoY=true
-    }
+    }else reference.y=a.y
   }else if(reference){
     if(a.two&&a.x===reference.x)editor.setReference(reference.wasLocked);
     reference=null
@@ -1040,7 +1043,13 @@ document.onkeydown=e=>{
  const id=({b:'toggleSidebar',v:'splitView',f:'expand',m:'raw','+':'plus','=':'plus','-':'minus','0':'fit',escape:document.body.classList.contains('max')?'expand':'clear'})[e.key.toLowerCase()];
  if(id){e.preventDefault();$(id).click()}
 };
-$('plotScale').onchange=$('xCol').onchange=$('yCol').onchange=()=>{brush=null;schedulePlot()};
+function updateAxes(){brush=null;schedulePlot()}
+$('plotScale').onchange=$('xCol').onchange=$('yCol').onchange=updateAxes;
+$('swapPlot').onclick=()=>{
+ const x=$('xCol'),y=$('yCol');
+ [x.value,y.value]=[y.value,x.value];
+ updateAxes()
+};
 function stateReport(){
   const view={ids:[...selected],colorBy:$('color').value||'',mode:$('mode').value,mask,opacity:+$('alpha').value/100,
     visible,imageOnly:raw,group:image?.groups[+$('group').value]?.name||'',linkGroup,gates:table.defs||[],channels:mix.flatMap((c,i)=>c.on?[image.channels[i].name]:[])};
