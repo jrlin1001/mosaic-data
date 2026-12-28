@@ -1,0 +1,2 @@
+# Preserve the original byte stream on every operating system.
+demo/parts/* binary

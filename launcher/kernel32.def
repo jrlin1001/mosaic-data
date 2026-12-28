@@ -1,0 +1,15 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+    CloseHandle
+    CreateProcessW
+    ExitProcess
+    GetCommandLineW
+    GetConsoleProcessList
+    GetExitCodeProcess
+    GetFileAttributesW
+    GetModuleFileNameW
+    GetStdHandle
+    SetConsoleCtrlHandler
+    Sleep
+    WaitForSingleObject
+    WriteFile

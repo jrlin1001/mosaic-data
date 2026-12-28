@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mosaic Data</title>
+<link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
+</head><body>
+<header>
+ <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20l14 8 14-8" stroke="#6bded2"/><path d="M2 14l14 8 14-8" stroke="#eb8fb4"/><path d="M2 9l14 8 14-8-14-8Z" fill="#6f5bb4" stroke="#bca8ff"/></svg>Mosaic <b>Data</b></div>
+ <i class="pipe"></i><div id="file"></div><span class="push"></span>
+ <button id="alignment" title="Show resolution and alignment">Starting…</button>
+ <button id="openFiles" data-icon="layers">Files</button>
+ <button id="api" data-icon="terminal">API</button>
+ <button id="about" data-icon="info" title="Help and session controls"></button>
+</header>
+<main>
+ <div id="work">
+  <div class="stage">
+   <canvas id="field" aria-label="Tissue image. Click a cell, drag to pan or scroll to zoom."></canvas>
+   <div class="zoom float"><button id="minus" title="Zoom out" data-icon="minus"></button><button id="fit" title="Fit sample to view">100%</button><button id="plus" title="Zoom in" data-icon="plus"></button><i class="pipe"></i><button id="home" title="Restore starting view" data-icon="fit"></button></div>
+   <div class="float tools"><button id="raw" data-icon="layers" aria-pressed="false" title="Toggle image without annotations (M)"><span>Image only</span></button><button id="expand" title="Toggle full image (F)" data-icon="full"></button></div>
+   <div id="scale"><span></span><i></i></div>
+   <div id="toast" role="status" hidden></div><div id="busy">Opening dataset…</div><div id="bubble" hidden></div><div id="cursor" hidden></div>
+  </div>
+  <div id="drawer">
+   <div id="tabs">
+    <button id="gridTab" class="active" data-icon="table" aria-pressed="true">Cells <span id="count"></span></button>
+    <button id="plotTab" data-icon="plot" aria-pressed="false">Scatter</button>
+    <span class="push"></span>
+    <label class="query"><i data-icon="search"></i><input id="search" type="search" size="9" placeholder="Cell ID" aria-label="Search by cell ID"></label>
+    <button id="only" aria-pressed="false" title="Toggle selected rows only"></button>
+    <button id="export" title="Download selected rows as CSV" data-icon="download"><span>CSV</span></button>
+    <button id="collapse" title="Collapse or expand data" data-icon="down" aria-expanded="true"></button>
+   </div>
+   <div id="sheet"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><p id="noResults" hidden>No matching cells in this field.</p></div>
+   <div id="plotPanel" hidden>
+    <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label><small>Drag to select a group. Shift adds cells.</small></div>
+    <div class="plotCanvas"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div>
+   </div>
+  </div>
+ </div>
+ <aside>
+  <section id="storyPanel"><label class="line">Waypoint<select id="waypoint"></select></label><p id="desc"></p></section>
+  <section id="maskPanel">
+    <div class="line heading"><h2 data-icon="layers">Segmentation</h2><button class="switch" id="visible" aria-label="Show segmentation" aria-pressed="true"></button></div>
+    <div class="seg"><button id="cell" aria-pressed="true">Cell</button><button id="nucleus" aria-pressed="false">Nucleus</button></div>
+    <label class="line">Display<select id="mode"><option value="outline">Outline</option><option value="fill">Fill</option><option value="both">Fill + outline</option><option value="center">Centroid</option></select></label>
+    <label class="line">Color by<select id="color"><option value="">Single color</option><option value="CellID">Cell ID</option></select></label>
+    <div id="gradient" hidden><span id="lo"></span><i></i><span id="hi"></span></div>
+    <div id="categories" hidden></div><label class="line opacity">Opacity <input type="range" id="alpha" min="0" max="100" value="42"><output id="opacity"></output></label>
+  </section>
+  <section>
+    <div class="line heading"><h2 data-icon="tune">Channels</h2><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
+    <select id="group" aria-label="Channel group"></select>
+    <div id="channels"></div>
+    <details id="extra"><summary>Other channels</summary><div id="other"></div></details>
+  </section>
+  <section id="inspect">
+    <div class="line heading"><h2 data-icon="cross">Selection</h2><button id="clear">Clear</button></div>
+    <div id="selection"></div>
+  </section>
+  <div class="spacer"></div>
+  <div id="hint"><i data-icon="pointer"></i>Click a cell to inspect it. Shift-click to add or remove cells. Drag to pan.</div>
+ </aside>
+</main>
+<dialog aria-labelledby="dlgTitle" id="notes"><div class="line heading"><h2 id="dlgTitle"></h2><button id="close" data-icon="close" title="Close"></button></div>
+ <div id="choose" hidden>
+ <p>Open a local image with optional masks and a single-cell table. Choose files from the same acquisition.</p>
+ <label>Story or image<input id="storyFile" type="file" accept=".html,.htm,.zip,.tif,.tiff,.png,.jpg,.jpeg"></label>
+ <label>Cell labels<input id="maskFile" type="file" accept=".tif,.tiff,.png"></label>
+ <label>Nuclear labels<input id="nucleiFile" type="file" accept=".tif,.tiff,.png"></label>
+ <label>Measurements<input id="tableFile" type="file" accept=".csv,.tsv,.txt"></label>
+ <label>ID column<input id="keyField" placeholder="Auto · CellID"></label>
+ <label>Mask bounds<input id="bounds" placeholder="Auto or x, y, width, height"></label>
+ <small>For cropped stories, enter the rectangle in the original mask using zero-based coordinates. Leave blank for the same full field at different resolutions.</small>
+ <p class="error" id="loadError" role="alert"></p>
+ <div class="line"><button id="demoFull">Exemplar-001</button><button id="demoLow">4× preview</button><button id="openNow" class="primary">Open files</button></div>
+ </div>
+ <div id="info" hidden>
+ <p id="dimensions"></p><p id="geometry"></p><p id="warnings"></p>
+ <p>Verify the mask over cell boundaries at several locations. Matching dimensions alone cannot establish registration.</p>
+ <label>Mask bounds<input id="reframe" placeholder="Auto or x, y, width, height"></label>
+ <small>Use full-mask pixels, starting at zero. Leave blank to restore automatic alignment. The viewer does not estimate registration.</small>
+ <p class="error" id="alignError"></p><button id="applyBounds" class="primary">Apply alignment</button>
+ </div>
+ <div id="clients" hidden>
+ <p>Connect another client to this session. Anyone with the local URL on this computer can access the session. Keep it private.</p>
+ <button id="copyURL" class="primary">Copy session URL</button>
+ <pre id="examples"></pre><p id="selPreview"></p>
+ <small>Replace URL with the copied address. See the included examples to launch directly from a script.</small>
+ </div>
+ <div id="help" hidden>
+ <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
+ <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Click the selected count to filter rows.</p>
+ <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>
+ <p>Switching masks changes label geometry. Measurements always come from the active table. The example uses whole-cell means from MCMICRO Exemplar-001.</p>
+ <small>Local files are read-only. Closing the browser leaves the server running until you stop it here, close the launcher, or call close from the owning script.</small>
+ <p><button id="shutdown">End local session</button></p>
+ </div>
+</dialog>
+<script src="codecs.js"></script><script src="mask-reader.js"></script><script src="sources.js"></script>
+<script src="data.js"></script><script src="overlay.js"></script><script src="app.js"></script>
+</body></html>

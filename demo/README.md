@@ -1,0 +1,26 @@
+# Exemplar-001
+
+The two packaged Mosaic stories show the same registered CyCIF field. Use **Files** in Mosaic Data to switch between them. Open either story alongside the same two masks and quantification.csv. Only the display image differs.
+
+| File | Contents |
+| --- | --- |
+| Exemplar-001.html | 2,511 × 3,139, 0.65 µm per pixel, 12 windowed image channels |
+| Exemplar-001-4x.html | 628 × 785, 2.60 µm per pixel, 4 × 4 box averages with edge padding |
+| cell.ome.tif | Tiled 32-bit whole-cell labels, full field |
+| nuclei.ome.tif | Tiled 32-bit nuclear labels with the same IDs |
+| quantification.csv | 10,991 cells, 12 whole-cell channel means, X and Y centroids and area in pixels |
+
+Measurements were computed from the registered 16-bit pixels before display windowing. Zero denotes background. The table uses zero-based pixel coordinates. For example, CellID 2221 has centroid (955.98, 1264.22), area 115 pixels and mean CD45 of 1,711.04.
+
+## Sources and method
+
+- [MCMICRO datasets](https://mcmicro.org/datasets/) and [Schapiro et al., Nature Methods, 2022](https://doi.org/10.1038/s41592-021-01308-y)
+- [Registered Exemplar-001 image](https://mcmicro.s3.amazonaws.com/test/exemplar-001/registration/exemplar-001.ome.tif) and [cycle 6 probability map](https://mcmicro.s3.amazonaws.com/ci/exemplar-001-cycle6_Probabilities_1.tif)
+- [Marker names](https://mcmicro.s3.amazonaws.com/exemplars/001/exemplar-001/markers.csv) from channels 21 through 32
+- [S3segmenter revision](https://github.com/HMS-IDAC/S3segmenter/tree/21c2931b64ac96a43b8aecb59ea2366876315506)
+
+These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
+
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](../tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](../tests/validate_exemplar.py) checks the result independently.
+
+The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

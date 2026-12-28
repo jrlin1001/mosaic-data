@@ -2,6 +2,17 @@
 
 Explore a local multiplex image, a labeled mask and a cell table together. Click a cell on the tissue, select a row or draw a gate on the scatterplot. The same CellIDs are available to MATLAB, Python and R. Source files stay unchanged.
 
+## Start from a GitHub checkout
+
+Clone the repository or extract GitHub’s source ZIP. Use Python 3.9+ from the project folder. Run the first command once to assemble the full-resolution demo from eight local parts and verify its SHA-256 checksum. Run the second command to open the viewer in your default browser.
+
+```sh
+python tools/prepare_demo.py
+python bridge.py
+```
+
+On macOS or Linux, use `python3` if needed. For a quick start with the 4× preview alone, run `python bridge.py --low-res`. The prepared source and Win64 distributions already contain the complete story. See [build instructions](TESTING.md#rebuild) for creating the portable Windows ZIP from this repository.
+
 ## Start on Windows x64
 
 1. Extract the entire Win64 ZIP to a local folder. Open **MosaicData.exe**. Keep its console window open. The viewer uses your default browser. Current Edge or Chrome is recommended.

@@ -1,0 +1,1289 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https: http://localhost:* http://127.0.0.1:*; img-src data: blob: 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="generator" content="Mosaic Viewer 2.6.0">
+<title>Mosaic • Multiplex imaging</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#f5f5fa;--muted:#a6a6b7;--line:#30313d;--panel:#181920;--accent:#b6a2ff;--base:#101116;font:14px/1.45 'Segoe UI',Arial,sans-serif}
+body{margin:0;background:var(--base);color:var(--ink);height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{color:inherit;font:inherit;outline-offset:3px;accent-color:var(--accent)}
+button,select,input[type=text],textarea,input[type=number]{background:#22232d;border:1px solid #393a48;border-radius:8px;padding:8px 12px;min-width:0}
+button{display:inline-flex;justify-content:center;align-items:center;gap:8px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .14s}
+button:hover:not(:disabled){background:#353643}button:disabled{opacity:.38;cursor:default}button.on,button.on:hover:not(:disabled){background:#403758;color:#d7ccff}
+.primary{background:var(--accent);color:#17112a;font-weight:600;border-color:transparent}.primary:hover:not(:disabled){background:#cbbdff}
+svg{width:18px;height:18px;flex-shrink:0}.icon{padding:0;width:32px;height:32px;border:0;background:none;color:#cbcbd8;border-radius:6px;flex-shrink:0}
+.row,header,.bar,footer,.rail{display:flex;align-items:center;gap:10px}.spread{justify-content:space-between}.grow{flex:1;min-width:0}.clip{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+header{height:66px;padding:0 22px;gap:12px;background:var(--panel);border-bottom:1px solid var(--line);flex-shrink:0}
+.brand{font-weight:650;font-size:21px;letter-spacing:-.65px;gap:9px}.brand svg{width:31px;height:31px}
+.pipe{width:1px;height:24px;background:#393946;margin:0 8px}
+#title{font-weight:550;font-size:15px;max-width:42vw}#status{font-size:12px;color:#b7bac8;margin-right:5px;gap:7px}
+#status:before{content:'';background:#60dfba;width:7px;height:7px;border-radius:50%}
+main{display:flex;min-height:0;flex:1}#field{flex:1;min-width:0;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;background:#07080d;overflow:hidden}
+#view{display:block;width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}
+.bar{position:absolute;gap:3px;border:1px solid #ffffff26;padding:4px;background:#14151df5;box-shadow:0 3px 14px #0004;border-radius:10px}
+.bar .pipe{margin:0 3px;height:19px}.bar .icon{width:34px;height:34px}.bar button{color:#eeeef7}
+#tools{top:17px;left:17px}#utils{top:17px;right:17px}#zoom{bottom:17px;left:17px}
+#percent{background:none;border:0;min-width:62px;padding:6px;font-size:13px;font-variant-numeric:tabular-nums}
+footer{height:34px;background:#13141b;border-top:1px solid var(--line);padding:0 17px;color:var(--muted);font-size:12px;gap:15px;font-variant-numeric:tabular-nums}
+#scale{position:absolute;bottom:19px;right:21px;text-align:center;color:white;font-size:12px;text-shadow:0 1px 3px black;background:#11131cbb;padding:6px 12px;border-radius:5px}
+#scale div{height:6px;border:solid white;border-width:0 2px 2px;margin:2px auto}
+#notice{position:absolute;bottom:78px;left:50%;transform:translateX(-50%);background:#282637f5;padding:9px 16px;border-radius:9px;text-align:center;width:max-content;max-width:92%;pointer-events:none;box-shadow:0 4px 16px #0004}
+aside{width:clamp(326px,26vw,402px);background:var(--panel);border-left:1px solid var(--line);overflow:auto;scrollbar-width:thin;scrollbar-color:#42424f transparent}
+section{padding:19px 22px}section+section{border-top:1px solid var(--line)}h2,h3,p{margin:0}h2{font-size:16px;letter-spacing:-.25px;font-weight:600}h2 svg{color:var(--accent);width:19px;height:19px}
+h3{font-size:22px;letter-spacing:-.6px;line-height:1.22;margin:12px 0 8px}
+p{font-size:14px;line-height:1.56;color:#c2c2d0;white-space:pre-line;overflow-wrap:anywhere}
+#desc{max-height:28vh;overflow:auto}#storyTitle{overflow-wrap:anywhere}
+.rail{gap:4px;flex:1}#rail button{border:0;flex:1;min-width:1px;height:14px;background:linear-gradient(#3e3f4b,#3e3f4b) center/100% 4px no-repeat;padding:0}
+#rail button.past{background-image:linear-gradient(#7969ae,#7969ae)}#rail button.here,#rail button:hover{background-image:linear-gradient(var(--accent),var(--accent))}
+#counter{font-size:12px;letter-spacing:.5px;font-weight:600;color:#c3b5ff;font-variant-numeric:tabular-nums}
+.nav{margin-top:18px;gap:8px}.nav button{height:36px}.nav #next{flex:1;background:#322b49;color:#d5c9ff;border-color:#4c406b}.nav #next:hover{background:#42365e}
+.playback{margin-top:10px;gap:10px;color:#c2c2d0;font-size:13px}
+.playback label{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#autoplay{flex:1;position:relative;overflow:hidden;padding:7px 9px;gap:6px;color:#d8cdff}
+#autoplay svg{width:15px;height:15px;fill:currentColor}
+#autoplay[aria-pressed=true]{color:#83efdb;background:#193432;border-color:#31544f}
+#autoplay.counting:after{content:"";position:absolute;bottom:0;left:0;width:100%;height:2px;background:currentColor;transform-origin:left;animation:advance var(--duration) linear}
+@keyframes advance{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){#autoplay.counting:after{animation:none}}
+#interval{width:61px;padding:6px 4px 6px 8px;font-variant-numeric:tabular-nums}
+#loop{margin:0}
+select{width:100%;margin:13px 0 12px;cursor:pointer;padding:9px}
+.channel{display:grid;align-items:center;gap:9px;grid-template-columns:17px minmax(74px,1fr) minmax(65px,1.1fr) 33px 30px;min-height:45px}
+.channel .icon{width:30px}.channel output{font-size:11px;color:#b3b4c3;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:4px;appearance:none;border-radius:4px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--color)}
+input[type=color],.rgb{width:15px;height:15px;padding:0;border:0;appearance:none;background:var(--color);border-radius:50%;overflow:hidden;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:none}
+.rgb{background:linear-gradient(135deg,#6551ab,#fab5c6,#fff);cursor:default}
+.off>*:not(button){opacity:.45}.off button{color:#858698}
+details{border-top:1px solid var(--line);margin-top:14px;padding-top:15px}summary{cursor:pointer;color:#bbbbca;font-size:13px}
+.muted,small{color:var(--muted);font-size:13px}
+dialog{max-width:min(470px,94vw);width:100%;border:1px solid #414251;border-radius:15px;background:var(--panel);padding:22px;color:var(--ink);box-shadow:0 15px 80px #0009;max-height:90dvh}
+dialog::backdrop{background:#03040ab0;backdrop-filter:blur(4px)}
+dialog h2{font-size:20px}dialog p{margin:12px 0}dialog input:not([type=checkbox]),dialog textarea{width:100%;display:block;margin:6px 0 12px}dialog textarea{resize:vertical}
+dialog label{display:block;color:#dcdcea;margin:14px 0;font-size:13px}.option{width:100%;white-space:normal;justify-content:start;text-align:left;margin:10px 0;padding:14px;gap:14px}.option svg{color:var(--accent);width:23px;height:23px}.option small{display:block;margin-top:2px;font-weight:400}
+#tileFailure{overflow-wrap:anywhere;white-space:pre-wrap}#tileError{padding:2px 7px;color:#ffb4ae;font-size:12px}#loading{flex-shrink:0}
+.danger{color:#ff9da9}#error{color:#ffacac;white-space:pre-wrap;overflow-wrap:anywhere}#helptext{max-height:54vh;overflow:auto}kbd{color:var(--accent)}
+[hidden]{display:none!important}#compact{display:none}
+@media (max-height:760px){section{padding:13px 18px}.channel{min-height:38px}header{height:56px}.nav{margin-top:12px}h3{margin:9px 0 6px;font-size:20px}}
+@media(max-width:920px){#status,header .pipe{display:none}header{padding:0 12px;gap:8px}.brand span{display:none}}
+@media(max-width:760px){main{flex-direction:column}aside{width:100%;height:43%;border-left:0;border-top:1px solid var(--line)}header{height:54px}header button{padding:8px}header button span,#coords{display:none}#title{max-width:unset;flex:1}.bar{padding:2px;gap:1px}#utils{right:8px;top:8px}#tools{left:8px;top:8px}#zoom{left:8px;bottom:8px}.bar .icon{width:30px;height:30px}footer{height:26px;font-size:11px;padding:0 8px;gap:8px}section{padding:12px 16px}#scale{bottom:9px;right:9px}#notice{bottom:53px}#compact{display:inline-flex}}
+#planes{max-height:27vh;overflow:auto;margin-top:8px}
+.plane{display:grid;grid-template-columns:20px 24px 1fr 26px;align-items:center;gap:6px;margin:4px 0}
+.plane input[type=text]{padding:6px;margin:0}
+.plane input[type=color]{width:21px;height:21px;margin:0}
+.plane input[type=checkbox]:not(:checked)~input{opacity:.55}
+#allPlanes,#noPlanes{font-size:12px;padding:4px 9px}
+.numbers{display:grid;grid-template-columns:repeat(3,1fr);gap:0 10px}
+.numbers label{margin:0}
+#content progress{width:100%;margin-bottom:10px}
+#content input[type=file]{font-size:13px}
+#content input[type=file]::file-selector-button{background:#353448;border:1px solid #57586b;border-radius:6px;color:white;padding:8px;margin-right:10px}
+#warnings{font-size:13px;color:#ffda8d}
+#sizeSummary{text-align:right}
+#content .row label{margin:0}
+#record.recording{color:#ffadba;border-color:#9f455a;background:#391c27;font-variant-numeric:tabular-nums}
+#record.recording svg{fill:currentColor}
+@media(max-width:1080px){#record span{display:none}}
+@media(max-width:400px){header{gap:4px;padding:0 6px}header button{padding:6px}.brand svg{width:24px}}
+@media(max-width:350px){#utils{top:50px}.bar .icon{width:28px}}
+#rotate{height:34px;padding:0 7px;font-size:13px;font-variant-numeric:tabular-nums;background:none;border:none}
+#rotate[aria-expanded=true]{background:#403758;color:#d7ccff}
+#rotationPanel{position:absolute;bottom:70px;left:17px;width:min(310px,94%);max-height:calc(100% - 78px);overflow:auto;padding:13px;border:1px solid #474759;border-radius:12px;background:#181920fa;box-shadow:0 8px 25px #0008;z-index:2}
+#rotationPanel .row{gap:6px}
+#rotationPanel p{margin:9px 0 12px;font-size:13px}
+#rotationPanel button:not(.icon){flex:1;padding:7px;font-size:13px}
+#rotationPanel .icon{width:26px;height:26px}
+#rotationInput{width:92px;padding:6px 8px}
+#rotationSlider{--color:var(--accent);margin:17px 0 19px;background:#555268;display:block;height:6px}
+#rotationSlider::-webkit-slider-thumb{width:16px;height:16px}
+@media(max-width:820px){#rotate{width:30px;padding:0;height:30px}#angleLabel{display:none}#rotationPanel{left:8px;bottom:52px;max-height:calc(100% - 60px)}}
+@media(max-width:760px){
+ #stage:has(#rotationPanel:not([hidden])){overflow:visible}
+ #rotationPanel{top:100%;bottom:auto;max-height:42dvh;left:50%;transform:translateX(-50%)}
+}
+@media(max-width:370px){#scale{bottom:54px}}
+#viewModes{margin:11px 0;gap:8px}
+#viewModes button{flex:1;font-size:13px;gap:6px;padding:7px}
+#groupHome select{margin-top:0}
+#pairControls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;flex:none;padding:8px 12px;background:#14151d;border-bottom:1px solid var(--line)}
+#pairControls label,#slotB{min-width:0;display:flex;gap:10px;align-items:center}
+#pairControls select{margin:0;min-width:0;flex:1;padding:6px;background:#21222e}
+#pairControls b{font-size:12px;border-radius:5px;padding:4px 8px}
+#slotA b,#adjustA[aria-pressed=true]{color:#d6caff;background:#403758}
+#slotB b,#adjustB[aria-pressed=true]{color:#98efde;background:#143734}
+#mixEditor{margin:12px 0 8px;gap:6px;font-size:13px;color:var(--muted)}
+#mixEditor button{flex:1;font-size:13px;padding:5px}
+#matchPoint{position:absolute;pointer-events:none;width:21px;height:21px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px black);background:linear-gradient(white,white) center/100% 1px no-repeat,linear-gradient(white,white) center/1px 100% no-repeat}
+@media(max-width:580px){#pairControls{padding:5px;gap:3px}#pairControls label,#slotB{gap:3px}#pairControls select{font-size:12px;padding:5px 0}#pairControls b{padding:3px 4px}#pairControls .icon{width:25px}}
+#lens.on{color:#98efde;background:#143734;border-color:#2c7369}
+#lensControls{padding:10px 12px 12px;border:1px solid #355151;border-radius:10px;background:#172427;margin-bottom:10px}
+#lensControls select{margin:0;flex:1;min-width:0;padding:6px}
+#lensControls label{display:grid;grid-template-columns:50px 1fr 48px;align-items:center;gap:10px;margin-top:11px;font-size:13px}
+#lensControls output{text-align:right;font-variant-numeric:tabular-nums}
+#lensControls input{--color:#6be6d0;background:#45595a}
+#lensControls p{font-size:12px;color:#b6cece;margin-top:10px}
+#roiBar{top:68px;left:17px;padding:3px 5px;gap:4px}
+.roiDot{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;margin:0 3px}
+#roiCategory{width:126px;margin:0;background:none;border:0;font-size:13px;padding:6px 3px}
+#roiCategory option{background:var(--panel)}
+#roiManager{font-size:13px;color:#daccff;padding:5px 9px;gap:6px}
+#roiTotal{font-variant-numeric:tabular-nums}
+#dlg:has(#roiEditor){max-width:min(565px,96vw)}
+#roiEditor select,#roiEditor input{margin:0}
+#roiEditor .row{gap:7px;margin:9px 0}
+#roiEditor select{min-width:0}
+#roiEditor button:not(.icon){font-size:13px;padding:8px}
+#roiEditor input[type=color]{flex:none;width:30px;height:30px;border:2px solid #ffffff50}
+#roiEditor .numbers{margin-top:10px}
+#roiExports button{flex:1}
+#areaList{max-height:26vh;overflow:auto;scrollbar-width:thin;color:var(--muted);font-size:13px}
+#areaList .row{gap:4px}
+#areaList details{margin:0 0 9px 20px}
+#areaList details :is(textarea,input){width:100%;margin:4px 0}
+#areaList summary{cursor:pointer}
+#areaList input,#areaList select{padding:6px;color:var(--ink)}
+#areaList .icon{width:26px}
+#roiPreview{background:#252837;border-radius:8px;padding:10px}
+@media(max-width:760px){#roiBar{top:50px;left:8px}}
+@media(max-width:390px){#tools .icon{width:27px}#tools{gap:0}#roiEditor #roiExports{flex-wrap:wrap}#roiEditor #roiExports button:last-child{flex-basis:100%}#roiEditor button:not(.icon){padding:7px 4px}#dlg:has(#roiEditor){padding:14px}}
+@media(max-width:350px){#tools .icon{width:25px}#utils{top:8px}}
+#focus{height:34px;gap:6px;padding:0 10px;font-size:13px;border-color:#444456}
+#focus svg{color:var(--accent);width:16px}
+#channelDock{z-index:1;width:max-content;align-items:flex-start;gap:5px;max-width:calc(100% - 16px);background:#171820ed;backdrop-filter:blur(12px);box-shadow:0 4px 18px #0006}
+#dockGrip{touch-action:none;cursor:grab;width:22px;color:#a4a4b7}
+#dockGrip:active{cursor:grabbing}
+#dockGroup{min-width:0;flex:none;width:158px}
+#dockGroup select{margin:0;height:34px;padding:4px 8px;font-size:13px;font-weight:550;background-color:#2a283b;color:#e1d9ff;border-color:#504565}
+#channelDock #mixEditor{margin:0;gap:4px;flex:1;font-size:0}
+#channelDock #mixEditor button{height:34px;padding:4px 8px}
+#dockChips{display:flex;flex-wrap:wrap;gap:5px;max-height: min(105px,22dvh);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;align-self:center;min-width:0;padding-right:2px}
+#dockChips button{padding:0 9px;height:31px;max-width:100%;gap:7px;border-radius:7px;font-size:13px;border-color:#ffffff23;background:#ffffff0d}
+#dockChips button:hover{background:#ffffff20}
+#dockChips button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#dockChips i{width:11px;height:11px;flex:none;border-radius:50%;background:var(--color);box-shadow:0 0 0 1px #ffffff29}
+#dockChips .rgb{background:linear-gradient(135deg,#6551ab,#fab5c6,#fff)}
+#dockChips [aria-pressed=false]{color:#a1a2af;background:transparent;border-color:transparent}
+#dockChips [aria-pressed=false] i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--color);position:relative}
+#dockChips [aria-pressed=false] i:after{content:'';position:absolute;top:5px;left:-1px;width:13px;height:1.5px;background:#c5c6d1;transform:rotate(-45deg)}
+#dockFold[aria-expanded=false] svg{transform:rotate(180deg)}
+#dockMixer{position:absolute;z-index:3;width:min(368px,calc(100% - 16px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:#191a24fa;border:1px solid #454657;box-shadow:0 10px 36px #0007;border-radius:12px}
+#dockMixer section{padding:12px 15px}
+#dockMixer .channel{min-height:37px}
+#dockMixer #groupHome,#dockMixer #mixEditor{display:none}
+#dockDone{display:none}#dockMixer #dockDone{display:inline-flex}
+#channelDock.folded #dockChips{display:none}
+#channelDock.folded #dockGroup{width:auto;max-width:185px}
+@media(max-width:980px){
+ #focus{padding:0;width:32px;height:30px}#focus span{display:none}
+}
+@media(max-width:710px){
+ #channelDock:not(.folded){width:min(660px,100%);flex-wrap:wrap}#dockGroup{flex:1}
+ #dockChips{order:2;width:100%;max-height:69px}
+ #channelDock #mixEditor button{font-size:12px;padding:4px}
+ #channelDock.folded{max-width:calc(100% - 16px)}
+}
+@media(max-width:350px){#utils{gap:0}#utils button{width:25px}#tools .icon{width:24px}}
+@media(max-width:760px){#stage:has(#channelDock:not([hidden])) #rotationPanel{top:auto;bottom:52px;max-height:calc(100% - 60px)}}
+#saveStory{background:#302c43;color:#e0d9ff;border-color:#4c446d}
+#saveStory:hover{background:#453b60}
+#saveStory svg{width:16px}
+#partialForm p{margin:10px 0}
+@media(max-width:1150px){#saveStory span{display:none}}
+@media(max-width:430px){header{gap:3px;padding:0 5px}header button{padding:6px}header #title{display:none}header .brand svg{width:24px}}
+@media(max-width:340px){header button{padding:4px}header .brand{display:none}}
+/*__STUDIO_CSS__*/
+#profileBar{height:42px;flex-shrink:0;display:flex;align-items:center;gap:7px;padding:6px 15px;background:#15151f;border-bottom:1px solid var(--line);font-size:13px}
+#profileBar[hidden]{display:none}
+#profileBar button{padding:5px 10px;font-size:12px;background:#20202c;border:1px solid #363645}
+#profileBar button:hover{background:#343446}
+#profileBar [aria-pressed=true]{background:#41375e;color:#e0d4ff;border-color:#8975c3}
+#profileBar .newer:after{content:'';width:7px;height:7px;background:#ffca78;border-radius:50%}
+#profileBar #publishProfile{color:#b9e9e1}
+.profileModes{display:flex}.profileModes button:first-child{border-radius:7px 0 0 7px}.profileModes button:last-child{border-radius:0 7px 7px 0}
+#profileStatus{color:#a5a5ba;text-align:center;font-size:12px}
+#profileForm{display:grid;gap:12px}#profileForm p{margin:0}#profileForm .warning{color:#ffd386}
+#profileForm input[type=text]{width:100%;margin-top:6px}
+#partChoices{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#profileForm .partChoice{display:flex;gap:7px;align-items:center;padding:9px;border-radius:8px;background:#252533;margin:0;font-size:13px}
+#profileForm input[type=checkbox]{width:16px;flex-shrink:0}
+.profilePreview :is(#tools,#roiManager,#newGroup,#add,#edit,#studio,#list,.libraryCopy){display:none!important}
+.profileCompare :is(#pairControls,#viewModes,#channelPanel,#channelDock,#rotate,#export,#record,#restore,.playback,.nav,#rail){display:none!important}
+.profileCompare #stage:before,.profileCompare #stage:after{position:absolute;top:14px;z-index:1;pointer-events:none;padding:5px 12px;border-radius:12px;background:#222235e6;color:white;font-size:13px;transform:translateX(-50%)}
+.profileCompare #stage:before{content:'Local';left:25%}.profileCompare #stage:after{content:'Master';left:75%}
+@media(max-width:760px){#profileBar{height:auto;padding:5px;gap:4px;flex-wrap:wrap;justify-content:center}#profileBar button{padding:5px 6px;font-size:11px}#profileStatus{order:2;flex-basis:100%;font-size:11px}}
+@media(max-width:430px){#partChoices{grid-template-columns:1fr}#profileBar{gap:2px}#profileBar button{padding:5px 4px}}
+#annotationLayers,#mapToggle{font-size:13px;gap:6px;padding:5px 8px}
+#mapButton{right:17px;bottom:72px;padding:3px}
+#miniMap{position:absolute;right:17px;bottom:118px;padding:0 8px 8px;border:1px solid var(--line);border-radius:10px;background:#191921f5;box-shadow:0 4px 18px #0006;font-size:12px;z-index:3}
+#mapImage{display:block}#mapField{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#mapClose{width:24px;height:28px}#mapClose svg{width:15px}
+#layerForm{display:grid;gap:12px}#layerForm p{margin:0}#layerForm .layerTarget{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#layerForm .layerTarget label,#layerName{min-width:0;flex:1}
+#filterList,#markList{max-height:30vh;overflow:auto;background:#13131b;border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+#filterList h3{margin:8px 0;color:#bdb2fa;font-size:13px}
+#layerForm :is(#filterList,#markList) label{display:flex;align-items:center;gap:10px;padding:5px 0;margin:0;overflow-wrap:anywhere;cursor:pointer}
+#layerForm input[type=checkbox]{width:16px;height:16px;margin:0;flex-shrink:0}
+#filterList small{margin-left:auto}#markList{margin:10px 0}
+@media(max-width:760px),(max-height:530px){#mapButton{right:8px;bottom:52px}#miniMap{right:8px;bottom:94px}#mapToggle span{display:none}}
+@media(max-width:430px){#annotationLayers span{display:none}#layerForm .layerTarget{grid-template-columns:1fr}}
+/*__CONTRAST_CSS__*/
+#dlg:has(#previewContrast){max-width:min(570px,94vw)}
+#ceSetup{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:14px}
+#ceSetup select{min-width:0;flex:1}
+#ceSetup button{padding:9px}
+#mirrors{margin-top:10px}
+#penForm label{margin:7px 0;flex:1}
+#penForm select{margin:6px 0 12px}
+#penForm #pathInk{height:24px;width:24px}
+#penForm .row{gap:10px}
+#countStatus{top:115px;left:17px;max-width:70%;padding:5px 10px;color:#96fff1;font-size:13px;overflow-wrap:anywhere}
+#pointCounts{max-height:140px;overflow:auto;margin:10px 0;padding:8px;background:#22232d;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+#pointCounts summary{color:#96fff1}
+#pointCounts button{margin-top:6px}
+#areaList .pathInfo{display:block;font-size:12px;color:#a9e8df;overflow-wrap:anywhere}
+#roiEditor .lengthToggle{margin:5px 0}
+#tools{max-width:calc(100% - 212px);overflow-x:auto;scrollbar-width:thin}
+#tools .pipe{flex:none}
+#tools .icon{width:31px}
+#pathDone{padding:4px 8px;font-size:12px}
+@media(max-width:1000px){#tools{max-width:calc(100% - 160px)}#tools .icon{width:28px}}
+@media(max-width:760px){#tools{max-width:calc(100% - 120px)}#tools .icon{width:27px}#countStatus{top:92px;left:8px}}
+@media(max-width:510px){#tools{max-width:calc(100% - 128px)}#tools .icon{width:26px}#roiCategory{width:94px}}
+</style></head>
+<body>
+<header>
+<div class="row brand"><svg viewBox="0 0 32 32" fill="none" stroke-width="2.7" stroke-linejoin="round"><path d="m2 21 14 8 14-8" stroke="#51dfcc"/><path d="m2 15 14 8 14-8" stroke="#fb79ae"/><path d="m2 10 14 8 14-8-14-8Z" stroke="#b7a4ff" fill="#52457c"/></svg><span>Mosaic</span></div>
+<div class="pipe"></div><div class="clip" id="title"></div><div class="grow"></div>
+<div id="status" class="row">Offline</div>
+<button id="help" class="icon" data-i="info" title="About this image and controls"></button>
+<button id="studio" data-i="studio" title="Mosaic Studio"><span>Studio</span></button>
+<button id="fromURL" data-i="link" title="Fetch a Minerva story from a URL"><span>From URL</span></button>
+<button id="open" data-i="folder" title="Build from OME-TIFF or import a Minerva story"><span>Open</span></button>
+<button id="record" data-i="video" title="Record video"><span>Record video</span></button>
+<button id="saveStory" data-i="disk" title="Save current story (Ctrl+S)"><span>Save</span></button>
+<button id="export" data-i="export" class="primary" title="Save as or export story"><span>Save as</span></button>
+</header>
+<main><div id="field">
+<div id="pairControls" hidden>
+<label id="slotA"><b>A</b></label>
+<button id="swapGroups" class="icon" data-i="swap" title="Swap left and right groups"></button>
+<div class="row"><div class="grow" id="slotB"><b>B</b><select id="compareGroup" aria-label="Right channel group"></select></div><button id="closeCompare" class="icon" data-i="close" title="Close side-by-side view"></button></div>
+</div>
+<div id="stage">
+<canvas id="view" aria-label="Multiplex image. Drag to pan. Scroll to zoom."></canvas>
+<div id="matchPoint" hidden></div>
+<div class="bar" id="tools">
+<button class="icon on" id="pan" data-i="hand" title="Pan (V)"></button>
+<button class="icon" id="point" data-i="point" title="Count points (D)"></button>
+<button class="icon" id="line" data-i="line" title="Measure line (I)"></button>
+<button class="icon" id="polyline" data-i="polyline" title="Measure polyline (T)"></button>
+<button class="icon" id="box" data-i="box" title="Draw rectangle (R)"></button>
+<button class="icon" id="circle" data-i="circle" title="Circle from center (C)"></button>
+<button class="icon" id="ellipse" data-i="ellipse" title="Oval from corners (E)"></button>
+<button class="icon" id="polygon" data-i="polygon" title="Freehand polygon ROI (P)"></button>
+<button class="icon" id="arrow" data-i="arrow" title="Draw arrow (A)"></button>
+<div class="pipe"></div>
+<button class="icon" id="moveMark" data-i="moveMark" title="Move annotations or vertices (G)"></button>
+<button class="icon" id="penOptions" data-i="options" title="Point and line options"></button>
+<button class="icon" id="undo" data-i="undo" title="Undo last annotation"></button>
+<button class="icon" id="marks" data-i="eye" title="Show or hide annotations"></button>
+</div>
+<div class="bar" id="countStatus" role="status" hidden></div>
+<div class="bar" id="roiBar">
+<button id="pathDone" hidden>Finish</button>
+<span id="roiSwatch" class="roiDot"></span><select id="roiCategory" aria-label="ROI category for drawing"></select>
+<button id="roiManager" title="Manage, import or export regions of interest">ROIs <span id="roiTotal">0</span></button>
+<button id="annotationLayers" data-i="layers" aria-label="Annotation layers"><span>Layers</span></button>
+</div>
+<div class="bar" id="utils">
+<button id="focus" data-i="layers" aria-pressed="false" aria-controls="channelDock" title="Focus mode with floating channels (2)"><span>Focus</span></button>
+<button class="icon" id="snap" data-i="camera" title="Save current view as PNG"></button>
+<button class="icon" id="full" data-i="full" title="Full image view (F)"></button>
+</div>
+<div class="bar" id="channelDock" role="group" aria-label="Floating channels" hidden>
+<button class="icon" id="dockGrip" data-i="grip" title="Move toolbar with drag or arrow keys. Double-click or press Enter to recenter."></button>
+<div id="dockGroup"></div>
+<div id="dockChips" role="group" aria-label="Channel visibility"></div>
+<button class="icon" id="dockAdjust" data-i="tune" aria-controls="dockMixer" aria-expanded="false" title="Adjust channels and view modes"></button>
+<button class="icon" id="dockFold" data-i="fold" aria-controls="dockChips" aria-expanded="true" title="Collapse channel buttons"></button>
+</div>
+<div id="dockMixer" role="region" aria-label="Channel settings" hidden></div>
+<div class="bar" id="mapButton"><button id="mapToggle" data-i="map" aria-pressed="false" aria-controls="miniMap" title="Mini-map navigator (M)"><span>Map</span></button></div>
+<div id="miniMap" hidden>
+<div class="row spread"><span id="mapCaption">Overview</span><button class="icon" id="mapClose" data-i="close" title="Close navigator"></button></div>
+<div style="position:relative;width:fit-content;margin:auto"><canvas id="mapImage"></canvas><canvas id="mapField" tabindex="0" aria-label="Click or drag to pan, scroll to zoom, or use arrow keys"></canvas></div>
+</div>
+<div class="bar" id="zoom">
+<button class="icon" id="out" data-i="minus" title="Zoom out"></button><button id="percent" title="Set 1 image pixel per CSS pixel">100%</button>
+<button class="icon" id="in" data-i="plus" title="Zoom in"></button><div class="pipe"></div>
+<button class="icon" id="fit" data-i="fit" title="Fit image (0)"></button>
+<div class="pipe"></div><button id="rotate" data-i="rotate" title="Rotate image" aria-controls="rotationPanel" aria-expanded="false"><span id="angleLabel">0°</span></button>
+</div>
+<div id="rotationPanel" role="group" aria-label="Image orientation" hidden>
+<div class="row"><h2 class="grow">Orientation</h2><input id="rotationInput" aria-label="Clockwise degrees" type="number" step="any" required>°<button class="icon" id="closeRotation" data-i="close" title="Close rotation controls"></button></div>
+<input id="rotationSlider" type="range" min="-180" max="180" step="0.1" value="0" aria-label="Rotation in degrees">
+<div class="row"><button id="turnLeft" title="Rotate counterclockwise ([)">−90°</button><button id="zeroAngle">Reset view</button><button id="turnRight" title="Rotate clockwise (])">+90°</button></div>
+<div class="row" id="mirrors">
+<button id="flipH" aria-pressed="false" title="Flip horizontally (Shift+H)">↔ Horizontal</button>
+<button id="flipV" aria-pressed="false" title="Flip vertically (Shift+V)">↕ Vertical</button>
+</div>
+<p class="muted">Flips follow screen axes after rotation. Save here to update orientation only.</p>
+<div class="row"><button id="rotateAll">Apply to all</button><button id="saveAngle" class="primary">Save to waypoint</button></div>
+</div>
+<div id="notice" role="status" hidden></div><div id="scale"></div>
+</div>
+<footer><span class="clip" id="sample"></span><span id="dims"></span><div class="grow"></div><span id="coords"></span><span id="loading" role="status"></span><button id="tileError" hidden>Details</button><button class="icon" id="retry" title="Retry missing tiles" data-i="reset" hidden></button></footer>
+</div>
+<aside>
+<section>
+<div class="row spread"><h2 class="row" data-i="book">Story</h2><div class="row" style="gap:3px">
+<button class="icon" id="list" data-i="list" title="All waypoints"></button>
+<button class="icon" id="edit" data-i="pen" title="Edit or update waypoint"></button>
+<button class="icon" id="add" data-i="plus" title="Add waypoint from current view"></button></div></div>
+<div class="row" style="margin-top:13px;gap:14px"><span id="counter"></span><div id="rail" class="rail"></div></div>
+<h3 id="storyTitle"></h3><p id="desc"></p>
+<div class="row nav">
+<button id="prev" data-i="left" title="Previous waypoint (←)">Back</button>
+<button id="next" title="Next waypoint (→)">Next <span data-i="right" class="row"></span></button>
+<button id="restore" data-i="return" title="Return to saved waypoint"></button>
+</div>
+<div class="row playback" role="group" aria-label="Waypoint playback">
+<button id="autoplay" aria-pressed="false">Autoplay</button>
+<label title="Time per waypoint"><input id="interval" type="number" min="1" max="600" step="1" value="5" aria-label="Seconds per waypoint">sec</label>
+<label><input id="loop" type="checkbox">Loop</label>
+</div>
+</section>
+<section id="channelPanel">
+<div class="row spread"><h2 class="row" data-i="layers">Channels</h2><div class="row" style="gap:3px"><button class="icon" id="reset" data-i="reset" title="Reset channel group"></button><button class="icon" id="newGroup" data-i="plus" title="Save visible channels as a new group"></button><button class="icon" id="dockDone" data-i="close" title="Close channel settings"></button></div></div>
+<div class="row" id="viewModes"><button id="compare" data-i="compare" aria-pressed="false" aria-controls="pairControls" title="Toggle side-by-side view (B)">Side by side</button><button id="lens" data-i="lens" aria-controls="lensControls" aria-pressed="false" title="Toggle comparison lens (L)">Lens</button></div>
+<div id="groupHome"><select id="groups" aria-label="Channel group"></select></div>
+<div class="row" id="mixEditor" hidden>Adjust<button id="adjustA" aria-pressed="true">A · Left</button><button id="adjustB" aria-pressed="false">B · Right</button></div>
+<div id="lensControls" hidden>
+<div class="row"><strong>Lens</strong><select id="lensGroup" aria-label="Lens channel group"></select><button id="centerLens" class="icon" data-i="return" title="Center lens"></button></div>
+<label>Radius<input id="lensRadius" type="range" min="60" max="600" step="1"><output id="radiusValue" for="lensRadius"></output></label>
+<label>Opacity<input id="lensOpacity" type="range" min="0" max="100" step="1"><output id="opacityValue" for="lensOpacity"></output></label>
+<p>Drag inside to move, the rim to resize, or outside to pan. Use the pencil or + to save the view.</p>
+</div>
+<button type="button" id="showSavedGroup" hidden style="width:100%;margin:8px 0">All markers off · Show group</button>
+<div id="layers"></div>
+<details id="others"><summary></summary><div id="extra"></div></details>
+</section>
+</aside>
+</main>
+<dialog id="dlg"><div class="row spread"><h2 id="dlgTitle"></h2><button class="icon" id="close" data-i="close" title="Close dialog"></button></div><div id="content"></div><p id="error" role="alert"></p></dialog>
+<input id="tiff" type="file" accept=".tif,.tiff" hidden>
+<input id="archive" type="file" accept=".zip" hidden>
+<input id="folder" type="file" webkitdirectory multiple hidden><input id="images" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<script>/*__CODECS__*/</script>
+<script id="payload" type="application/json">__PAYLOAD__</script>
+<script>
+'use strict';
+const $=s=>document.getElementById(s), $$=s=>[...document.querySelectorAll(s)];
+const boot=JSON.parse($('payload').textContent);
+let writableStory=boot.mosaicSave||null;
+const initialTileIndex=boot.tiles&&JSON.stringify(boot.tiles);
+$('payload').textContent='__'+'PAYLOAD__';
+// Detach data blocks before serializing the reusable viewer shell. Only
+// decode a tile when it is displayed or included in another export.
+if(boot.tiles){
+ const blocks=$$('script.mosaic-block');
+ for(const block of blocks)block.remove();
+ boot.assets=new Map();
+ let offset=0;
+ for(const [key,size] of boot.tiles){
+  const end=offset+Math.ceil(size/boot.blockSize);
+  boot.assets.set(key,{size,blocks:blocks.slice(offset,end)});
+  offset=end;
+ }
+ delete boot.tiles;
+}
+const shell='<!doctype html>\n'+document.documentElement.outerHTML;
+const icons={
+ point:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+ line:'M6 18 18 6M2 17h5v5H2ZM17 2h5v5h-5Z',
+ polyline:'M3 18 8 6 16 16 21 4M2 17h2v2H2ZM7 5h2v2H7Zm8 10h2v2h-2Zm5-12h2v2h-2Z',
+ moveMark:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
+ options:'M3 7h5m4 0h9M3 17h9m4 0h5M8 5h4v4H8Zm4 10h4v4h-4Z',
+ disk:'M4 3h12l5 5v13H3V3h1M7 3v6h9V3M7 21v-8h10v8',
+ circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z',
+ ellipse:'M22 12a10 6 0 1 1-20 0 10 6 0 1 1 20 0Z',
+ compare:'M3 4h18v16H3ZM12 4v16',swap:'M4 8h16l-4-4M20 16H4l4 4',
+ lens:'M20 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM12 2v16m6-2 5 6',
+ rotate:'M21 4v6h-6M21 10a9 9 0 1 0-1 7',
+ video:'M3 5h12v14H3zM15 10l6-4v12l-6-4Z',stop:'M5 5h14v14H5Z',
+ play:'M6 4v16l13-8Z',pause:'M5 4h4v16H5ZM15 4h4v16h-4Z',
+ studio:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ sliders:'M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10M8 4h4v4H8zM14 10h4v4h-4zM6 16h4v4H6z',
+ link:'M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2',
+ up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',
+ trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
+ copy:'M8 8h12v13H8zM4 16V3h12',
+ info:'M12 11v6m0-10v.3M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+ folder:'M2 19V5h7l2 3h10v3M2 19l3-8h18l-3 8H2Z',
+ export:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ hand:'M7 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7c-3 0-4-2-6-4l-4-6q0-3 3-1l2 2',
+ box:'M8 4H4v4m0 8v4h4m8 0h4v-4m0-8V4h-4M4 11v2m16 0v-2m-9-7h2m0 16h-2',
+ polygon:'M3 9 10 3 21 7 17 14 19 20 7 21Z',
+ arrow:'M4 20 20 4M7 4h13v13',undo:'M4 10h10a5 5 0 0 1 0 10h-3M9 5l-5 5 5 5',
+ eye:'M2 12Q12-4 22 12 12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ hide:'M3 3l18 18M10 5q6-1 12 7l-3 4M6 7l-4 5q7 10 15 6',
+ camera:'M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ grip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+ tune:'M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+ fold:'M6 15l6-6 6 6',sidebar:'M3 4h18v16H3zM15 4v16',
+ full:'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6',fit:'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 8h10v8H7Z',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',close:'M5 5l14 14M19 5 5 19',
+ book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+ list:'M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1',
+ pen:'M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4',
+ left:'M19 12H5m6-6-6 6 6 6',right:'M5 12h14m-6-6 6 6-6 6',
+ return:'M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
+ map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17M15 5v17',
+ layers:'m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+ reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',image:'M3 3h18v18H3ZM3 17l6-6 4 4 3-3 5 5M15 7h1v1h-1Z'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
+$$('[data-i]').forEach(e=>{e.insertAdjacentHTML('afterbegin',icon(e.dataset.i));if(e.title)e.setAttribute('aria-label',e.title)});
+const put=(id,v)=>$(id).textContent=v, clone=structuredClone, clamp=(n,a,b)=>Math.min(b,Math.max(a,n)), pad=n=>String(n).padStart(2,'0');
+function requireThat(ok,msg){if(!ok)throw Error(msg)}
+function modal(title,html){toggleRotation(false);if(movie)finishVideo('Stopped when a dialog opened.');pausePlayback();stopJob();$('dlg').classList.remove('studio');put('dlgTitle',title);put('error','');$('content').innerHTML=html;$('dlg').showModal()}
+
+let timer;
+function say(msg){clearTimeout(timer);put('notice',msg);$('notice').hidden=false;timer=setTimeout(()=>$('notice').hidden=true,3100)}
+function problem(e){if($('dlg').open)put('error',e.message);else{modal('Could not complete action','');put('error',e.message)}}
+const palette=['8285ff','16efc5','ff4285','ffd045','52dafa','ffa52d','ff5248','c668ff'];
+function hex(c,i){let s=String(c||'').replace(/^#/,'');return '#'+(/^[a-f0-9]{6}$/i.test(s)?s:palette[i%palette.length])}
+function clean(s){let parts=String(s).replaceAll('\\','/').split('/').filter(x=>x&&x!=='.');requireThat(!parts.some(x=>x==='..'||/[:?#%\x00]/.test(x)),'Use relative local paths without traversal, URL escapes or query strings.');return parts.join('/')}
+function path(...args){return clean(args.join('/'))}
+function plain(s){return String(s||'').replace(/^#+\s+|^---\s*$/gm,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\*\*/g,'').trim()}
+let ex,im,channels,groups,steps,index,group,layers,files,linked,marks=[],showMarks=true,tool='pan',changed=false;
+let width,height,tw,th,maxLevel,scale=1,cx,cy,W=0,H=0,fitMode=true,seq=0;
+const canvas=$('view'),ctx=canvas.getContext('2d',{alpha:false}),scratch=document.createElement('canvas'),buf=scratch.getContext('2d',{alpha:false});
+// Keep Slideport 1.2 labels as labels. Reclassify only tagged vectors,
+// leaving ordinary Mosaic arrows and area overlays in their original order.
+function migrateSlideport(exhibit){
+ for(const story of exhibit.Stories||[])for(const w of story.Waypoints||[]){
+  if(!w.Arrows?.some(a=>['point','line','polyline'].includes(a.MosaicVector?.kind)))continue;
+  const arrows=[],types=[],paths=w.MosaicPaths??=[];
+  for(const a of w.Arrows){
+   const o=a.MosaicVector;
+   if(!['point','line','polyline'].includes(o?.kind)){arrows.push(a);types.push('arrow');continue}
+   const {vertices:points,...omero}=o;
+   requireThat(validPath(o.kind,points),'Invalid Slideport vector coordinates.');
+   paths.push({type:o.kind,points,name:a.MosaicName||'',category:a.MosaicCategory||'Unclassified',
+    layer:a.MosaicLayer,author:a.MosaicAuthor,omero,marker:'dot',size:4,
+    weight:o.width??2,opacity:100*(o.alpha??1),head:!!o.end,label:true});
+   types.push(o.kind)
+  }
+  w.Arrows=arrows;
+  let i=0;
+  if(w.MosaicMarkOrder)w.MosaicMarkOrder=w.MosaicMarkOrder.map(t=>t==='arrow'?types[i++]:t)
+ }
+ if(exhibit.OMEROImageID||exhibit.SlideportROIReport||exhibit.PathViewerGroupSet||
+    exhibit.Channels?.some(c=>c.OMEROChannelNumber))exhibit.SlideportVersion='1.3';
+ return exhibit
+}
+function parse(exhibit){
+ const d=migrateSlideport(clone(exhibit)), image=d.Images?.[0];
+ requireThat(d.Images?.length===1,'Choose a single-image Minerva exhibit. Multi-image layouts are unsupported.');
+ const degrees=d.Rotation??0;
+ requireThat((typeof degrees==='number'||typeof degrees==='string'&&degrees.trim())&&Number.isFinite(+degrees),'Invalid image rotation.');
+ d.Rotation=Number(degrees);checkFlips(d);
+ const {Width:w,Height:h,MaxLevel:m=0,TileSize:t=[1024,1024]}=image;
+ const [u,v]=Array.isArray(t)?t:[t,t];
+ requireThat([w,h,u,v].every(a=>Number.isSafeInteger(a)&&a>0)&&Number.isInteger(m)&&m>=0&&m<32,'Invalid image dimensions or pyramid levels.');
+ const gs=d.Groups||[],chs=d.Channels||[];
+ requireThat(gs.length,'No channel groups in this exhibit.');
+ const paths=new Map(),byName=new Map(),cc=[];
+ function add(c,rgb){
+  const p=path(image.Path||'',c.Path||'');
+  if(!paths.has(p)){paths.set(p,cc.length);cc.push({name:String(c.Name),p,rgb})}
+  byName.set(c.Name,paths.get(p));
+ }
+ chs.forEach(c=>add(c,!!c.Rendered));
+ const sets=gs.map(g=>{
+  let ids=[],colors=[];
+  if(g.Path&&(!chs.length||!g.Channels?.every(c=>byName.has(c)))){add(g,true);ids.push(byName.get(g.Name))}
+  else (g.Channels||[]).forEach((n,i)=>{
+   requireThat(byName.has(n),'Missing channel definition for '+n);
+   const id=byName.get(n);if(!ids.includes(id)){ids.push(id);colors.push(hex(g.Colors?.[i],id))}
+  });
+  requireThat(ids.length,'Empty channel group.');
+  if(g.MosaicChannelActive!==undefined)requireThat(Array.isArray(g.MosaicChannelActive)&&
+   g.MosaicChannelActive.length===ids.length&&g.MosaicChannelActive.every(on=>typeof on==='boolean'),
+   'Invalid visibility settings for '+g.Name);
+  return {name:g.Name,ids,colors,gains:g.MosaicGains,active:g.MosaicChannelActive}
+ });
+ const wps=(d.Stories||[]).flatMap(s=>s.Waypoints||[]);
+ if(!wps.length)wps.push({Name:'Overview',Description:d.Header||'',Lensing:d.Lensing,Group:d.FirstGroup||d.DefaultGroup||gs[0].Name,MosaicFit:!d.FirstViewport,...d.FirstViewport});
+ for(let wp of wps){
+  // Early Minerva stories use a single Overlay, with -100 for no selection.
+  if(wp.Overlay&&!wp.Overlays){
+   wp.Overlays=wp.Overlay.x===-100&&wp.Overlay.y===-100?[]:[wp.Overlay];
+   delete wp.Overlay;
+  }
+  requireThat(wp.MosaicRotation===undefined||Number.isFinite(wp.MosaicRotation),'Invalid waypoint rotation.');
+  if(!wp.Group)wp.Group=gs[0].Name;
+  requireThat(sets.some(g=>g.name===wp.Group),'Unknown waypoint group '+wp.Group);
+  requireThat(!wp.Pan||[wp.Pan[0],wp.Pan[1]].every(Number.isFinite),'Invalid waypoint position.');
+  requireThat((wp.Arrows||[]).every(a=>Array.isArray(a.Point)&&a.Point.length===2&&a.Point.every(Number.isFinite))
+    &&(wp.Overlays||[]).every(o=>[o.x,o.y,o.width,o.height].every(Number.isFinite)),'Invalid annotations.');
+  if(wp.MosaicPolygons!==undefined)requireThat(Array.isArray(wp.MosaicPolygons)&&wp.MosaicPolygons.every(validRing),
+   'Invalid polygon ROI. Each outline needs at least three coordinate pairs.');
+  checkAreas(wp);checkFlips(wp);
+  if(wp.MosaicLayers)requireThat(Array.isArray(wp.MosaicLayers)&&wp.MosaicLayers.length===cc.length,'Invalid channel settings.');
+ }
+ return {d,image,w,h,u,v,m,cc,sets,wps};
+}
+const cache=new Map();
+let dirty=false,waiting=0,missing=0,drawID=0;
+function start(d,assets,relative=false,stream=null,replaceApproved=false,opening=null){
+ const p=parse(d);
+ const map=new Map();
+ for(let [key,value] of (assets instanceof Map?assets:Object.entries(assets||{}))){
+  const match=key.match(/^(.+?)\.(jpe?g|png|webp)$/i);
+  if(match)map.set(match[1],{key,value})
+ }
+ if(!relative&&!stream){
+  for(const c of p.cc)requireThat(map.has(path(c.p,p.m+'_0_0'))||map.has(path(c.p,'0_0_0'))||[...map.keys()].some(k=>k.startsWith(c.p+'/')),'Cannot find tiles for '+c.name+'. Select the published folder containing exhibit.json and images.');
+ }
+ if(changed&&!replaceApproved&&!confirm('Open this story and discard unexported edits?'))return false;
+ personal?.flush();personal?.detach();
+ if(movie)finishVideo('Story changed.');
+ setPlaying(false);retireStream();
+ remote=stream?{...stream,controller:new AbortController(),queue:[],active:0}:null;
+ put('status',remote?'Streaming':'Offline');$('status').classList.toggle('live',!!remote);
+ $('status').title=remote?'Tiles from '+remote.base.origin:'Local images';
+ ({d:ex,image:im,w:width,h:height,u:tw,v:th,m:maxLevel,cc:channels,sets:groups,wps:steps}=p);
+ resetMarkLayers();initAreas();
+ const seconds=ex.MosaicPlayback?.seconds;
+ interval.value=Number.isInteger(seconds)&&seconds>=1&&seconds<=600?seconds:5;
+ loop.checked=ex.MosaicPlayback?.loop===true;
+ ex.Title=String(ex.Title||ex.Name||ex.Stories?.[0]?.Name||im.Description||'Untitled story');
+ canvas.width=canvas.width;scratch.width=1;plane.width=1;lensPlane.width=1;lens=null;previousLens=null;
+ files=map;linked=relative;seq++;cache.clear();changed=false;
+ put('title',ex.Title);document.title=ex.Title+' • Mosaic';put('sample',im.Description||im.Name||'Image');put('dims',width.toLocaleString()+' × '+height.toLocaleString()+' px');
+ $('groups').replaceChildren(...groups.map((g,i)=>new Option(g.name,i)));
+ $('dlg').close();setTool('pan');
+ // A previous project's full-image mode or channel scroll must not hide this story.
+ setLayout('standard');
+ document.querySelector('aside').scrollTop=0;
+ dockPosition=null;foldDock(false);
+ const saved=Number.isInteger(ex.MosaicStart)&&steps[ex.MosaicStart]?ex.MosaicStart:0;
+ openAtCurrent=!!opening||Number.isInteger(ex.MosaicStart);
+ visit(opening?.index??saved,opening?.view);
+ if(steps.some(w=>w.MosaicComparison?.Group&&!groups.some(g=>g.name===w.MosaicComparison.Group)))say('A comparison references a missing channel group and was skipped.');
+ else if(steps.some(w=>w.Lensing?.Group&&!groups.some(g=>g.name===w.Lensing.Group)))say('A lens references a missing channel group and was skipped.');
+ else if(ex.Masks?.length||steps.some(w=>Object.keys(w).some(k=>k.startsWith('Vis'))))say('Masks and linked plots are omitted. See image information.');
+ return true;
+}
+function redraw(){if(!dirty){dirty=true;requestAnimationFrame(paint)}}
+function tile(key){
+ let rec=cache.get(key);
+ if(rec){cache.delete(key);cache.set(key,rec);rec.frame=drawID;return rec}
+ let url;
+ const f=files.get(key), img=new Image(),id=seq;
+ rec={frame:drawID,img,state:0};cache.set(key,rec);
+ if(remote){streamTile(key,rec,render);return rec}
+ if(!f&&!linked){rec.state=-1;return rec}
+ if(linked)url=key.split('/').map(encodeURIComponent).join('/')+'.'+(ex.MosaicExtensions?.[key]||'jpg');
+ else if(typeof f.value==='string'){
+  if(!/^data:image\/(jpeg|png|webp);base64,/i.test(f.value)){rec.state=-1;return rec}
+  url=f.value
+ }else{
+  try{url=URL.createObjectURL(asBlob(f.value))}
+  catch{rec.state=-1;return rec}
+ }
+ function done(ok){
+  if(url.startsWith('blob:'))URL.revokeObjectURL(url);
+  rec.state=ok?1:-1;
+  if(id===seq)redraw()
+ }
+ function render(src){url=src;img.onload=()=>done(true);img.onerror=()=>done(false);img.src=url}
+ render(url);return rec
+}
+const sx=x=>(x-cx)*scale+paneWidth()/2,sy=y=>(y-cy)*scale+H/2;
+// Keep pixel coordinates and waypoints in the original image. Minerva rotates
+// the viewport clockwise around its center, including at non-right angles.
+// Store degrees in project data and use radians for the canvas transform.
+let angle=0,viewDegrees=0,flipH=false,flipV=false;
+const transformed=()=>angle!==0||flipH||flipV;
+function checkFlips(obj){
+ for(const key of ['MosaicFlipH','MosaicFlipV'])
+  requireThat(obj[key]===undefined||typeof obj[key]==='boolean','Invalid image flip.');
+}
+function orientationFields(){
+ return {MosaicFlipH:flipH===!!ex.MosaicFlipH?undefined:flipH,
+         MosaicFlipV:flipV===!!ex.MosaicFlipV?undefined:flipV};
+}
+// Undo the local drawing transform for readable arrow and measurement text.
+function upright(){
+ ctx.rotate(-angle);ctx.scale(flipH?-1:1,flipV?-1:1)
+}
+function signedDegrees(value){
+ const d=value%360;
+ return d>180?d-360:d< -180?d+360:d;
+}
+function savedDegrees(w){return signedDegrees(w.MosaicRotation??ex.Rotation)}
+function setRotation(value,typing=false){
+ viewDegrees=signedDegrees(value);
+ angle=viewDegrees*Math.PI/180;
+ const label=+viewDegrees.toFixed(6);
+ const summary=label+'°'+(flipH?' ↔':'')+(flipV?' ↕':'');
+ put('angleLabel',summary);
+ $('rotate').title='Orientation ('+summary+')';
+ $('rotate').setAttribute('aria-label',$('rotate').title);
+ for(const [id,on] of [['flipH',flipH],['flipV',flipV]]){
+  $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',on)
+ }
+ $('rotationSlider').value=viewDegrees;
+ if(!typing)$('rotationInput').value=label;
+}
+function turn(value,typing=false){
+ if(drag||!Number.isFinite(value))return;
+ pausePlayback();
+ setRotation(value,typing);
+ if(fitMode)fit();else constrain();
+}
+function toggleRotation(open){
+ $('rotationPanel').hidden=!open;
+ $('rotate').setAttribute('aria-expanded',String(open));
+ if(open){
+  pausePlayback();
+  setRotation(viewDegrees);
+ }
+}
+$('rotate').onclick=()=>toggleRotation($('rotationPanel').hidden);
+$('closeRotation').onclick=()=>{toggleRotation(false);$('rotate').focus()};
+document.addEventListener('pointerdown',e=>{
+ if(!$('rotationPanel').hidden&&!e.target.closest('#rotationPanel,#rotate'))toggleRotation(false);
+});
+$('rotationInput').oninput=e=>turn(e.target.valueAsNumber,true);
+$('rotationInput').onblur=()=>setRotation(viewDegrees);
+$('rotationSlider').oninput=e=>turn(e.target.valueAsNumber);
+$('turnLeft').onclick=()=>turn(viewDegrees-90);
+$('turnRight').onclick=()=>turn(viewDegrees+90);
+$('zeroAngle').onclick=()=>{if(!drag){flipH=flipV=false;turn(0)}};
+$('flipH').onclick=()=>{if(!drag){flipH=!flipH;turn(viewDegrees)}};
+$('flipV').onclick=()=>{if(!drag){flipV=!flipV;turn(viewDegrees)}};
+
+function saveRotation(all){
+ if(all&&steps.length>1&&!confirm('Set every waypoint to '+$('angleLabel').textContent+'? This replaces individual angles and flips.'))return;
+ for(const w of all?steps:[steps[index]]){
+  // Minerva stores arrow directions in screen space. Preserve the direction
+  // relative to the tissue, even on imported arrows with no explicit tail.
+  const delta=viewDegrees-savedDegrees(w);
+  if(delta)for(const a of w.Arrows||[])a.Angle=signedDegrees((+a.Angle||0)+delta);
+  if(all||viewDegrees===signedDegrees(ex.Rotation))delete w.MosaicRotation;
+  else w.MosaicRotation=viewDegrees;
+  if(all){delete w.MosaicFlipH;delete w.MosaicFlipV}
+  else Object.assign(w,orientationFields());
+ }
+ if(all)Object.assign(ex,{Rotation:viewDegrees,MosaicFlipH:flipH,MosaicFlipV:flipV});
+ changed=true;toggleRotation(false);$('rotate').focus();
+ say((all?'All orientations updated.':'Waypoint orientation saved.')+' Export to keep changes.');
+}
+$('rotateAll').onclick=()=>saveRotation(true);
+$('saveAngle').onclick=()=>saveRotation(false);
+const plane=document.createElement('canvas');
+function unrotate(x,y){
+ const c=Math.cos(angle),s=Math.sin(angle);
+ if(flipH)x=-x;if(flipV)y=-y;
+ return [c*x+s*y,c*y-s*x];
+}
+function rotatedBounds(w,h){
+ const c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+ return [w*c+h*s,w*s+h*c];
+}
+function rotateView(ratio){
+ const x=paneWidth()*ratio/2,y=H*ratio/2;
+ ctx.translate(x,y);ctx.scale(flipH?-1:1,flipV?-1:1);ctx.rotate(angle);ctx.translate(-x,-y);
+}
+function paint(){
+ dirty=false;drawID++;waiting=0;missing=0;
+ const ratio=canvas.width/W;
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#07080c';ctx.fillRect(0,0,canvas.width,canvas.height);
+ const z=clamp(Math.floor(Math.log2(1/(scale*ratio))+.36),0,maxLevel),unit=2**z,dx=tw*unit,dy=th*unit;
+ const pwView=paneWidth(),[spanX,spanY]=rotatedBounds(pwView,H);
+ const X=x=>Math.round(sx(x)*ratio),Y=y=>Math.round(sy(y)*ratio);
+ // Composite visible tiles before rotating once to avoid seams along tile edges.
+ let dest=ctx,left=0,top=0;
+ if(transformed()){
+  left=Math.max(X(0),Math.floor((pwView-spanX)*ratio/2)-1);
+  top=Math.max(Y(0),Math.floor((H-spanY)*ratio/2)-1);
+  const pw=Math.max(1,Math.min(X(width),Math.ceil((pwView+spanX)*ratio/2)+1)-left);
+  const ph=Math.max(1,Math.min(Y(height),Math.ceil((H+spanY)*ratio/2)+1)-top);
+  if(plane.width!==pw)plane.width=pw;
+  if(plane.height!==ph)plane.height=ph;
+  dest=plane.getContext('2d',{alpha:false});
+  dest.setTransform(1,0,0,1,-left,-top);
+ }else if(plane.width>1)plane.width=1;
+ function composite(dest,mix,centerX,centerY,spanX,spanY){
+  const x0=Math.max(0,Math.floor((centerX-spanX/2/scale)/dx)),x1=Math.ceil(Math.min(width,centerX+spanX/2/scale)/dx);
+  const y0=Math.max(0,Math.floor((centerY-spanY/2/scale)/dy)),y1=Math.ceil(Math.min(height,centerY+spanY/2/scale)/dy);
+  dest.fillStyle='#000';dest.fillRect(X(0),Y(0),X(width)-X(0),Y(height)-Y(0));
+  dest.globalCompositeOperation='lighter';
+  mix.forEach((l,i)=>{
+   if(!l.on||!l.gain)return;
+   const c=channels[i];
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const key=path(c.p,z+'_'+x+'_'+y),r=tile(key);
+    if(!r.state){waiting++;continue}
+    if(r.state<0){
+     if(remote&&!missing)remote.error=r.error||'Could not decode the image tile '+key+'. Check the source format.';
+     missing++;continue
+    }
+    const a=X(x*dx),b=Y(y*dy),w=X(Math.min((x+1)*dx,width))-a,h=Y(Math.min((y+1)*dy,height))-b;
+    if(!w||!h)continue;
+    const im=r.img,pw=Math.min(im.naturalWidth,Math.ceil(width/unit)-x*tw),ph=Math.min(im.naturalHeight,Math.ceil(height/unit)-y*th);
+    let source=im;
+    if(!c.rgb){
+     if(scratch.width!==pw)scratch.width=pw;if(scratch.height!==ph)scratch.height=ph;
+     buf.globalCompositeOperation='copy';buf.drawImage(im,0,0);
+     buf.globalCompositeOperation='multiply';buf.fillStyle=l.color;buf.fillRect(0,0,pw,ph);source=scratch;
+    }
+    for(let alpha=l.gain/100;alpha>0;alpha-=1){dest.globalAlpha=Math.min(1,alpha);dest.drawImage(source,0,0,pw,ph,a,b,w,h)}
+   }
+  });
+  dest.globalCompositeOperation='source-over';dest.globalAlpha=1;
+ }
+ // Both panes use identical tile boundaries, pixel rounding and rotation.
+ // Reuse the same offscreen rotation buffer and tile cache sequentially.
+ function renderPane(mix,offset){
+  if(comparison){
+   ctx.save();ctx.translate(offset,0);
+   ctx.beginPath();ctx.rect(0,0,pwView*ratio,canvas.height);ctx.clip();
+  }
+  composite(dest,mix,cx,cy,spanX,spanY);
+  if(transformed()){rotateView(ratio);ctx.drawImage(plane,left,top)}
+  if(lens)paintLens(ratio,composite);
+  ctx.setTransform(ratio,0,0,ratio,offset,0);
+  if(transformed())rotateView(1);
+  if(showMarks){
+   const alternate=offset&&profilePair, palette=categories;
+   if(alternate)categories=alternate.categories;
+   try{for(const m of alternate?alternate.marks:marks)if(visibleMark(m)&&m!==drag?.pick?.original)drawMark(m);if(draft)drawMark(draft)}
+   finally{categories=palette}
+  }
+  if(comparison)ctx.restore();
+ }
+ renderPane(layers,0);
+ if(comparison){
+  renderPane(comparison.MosaicLayers,canvas.width/2);
+  ctx.fillStyle='#858496';ctx.fillRect(canvas.width/2-1,0,2,canvas.height);
+ }
+ paintMap();
+ let size=0;
+ for(const [k,r] of [...cache].reverse()){
+  size+=r.img.naturalWidth*r.img.naturalHeight*4;
+  if((size>155e6||cache.size>450)&&r.frame!==drawID)cache.delete(k)
+ }
+ scheduleAdvance();
+ put('percent',+(scale*100).toFixed(scale<.1?2:0)+'%');
+ $('retry').hidden=!missing;
+ $('tileError').hidden=!missing||!remote;
+ const reduced=remote?.rebuilt.size||Number(ex.MosaicReducedTiles)||0;
+ $('loading').title=missing&&remote?remote.error:reduced?'Unavailable preview tiles were rebuilt from the next finer level of the same layer.':'';
+ const off=mix=>!mix.some(l=>l.on&&l.gain);
+ const disabled=comparison?[off(layers)?'A off':'',off(comparison.MosaicLayers)?'B off':''].filter(Boolean).join(' · '):off(layers)?'Channels off':'';
+ put('loading',missing?missing+(remote?' unavailable':' missing tiles'):waiting?'Loading…':disabled||(reduced?'Rebuilt previews · '+reduced:''));
+ const ppm=Number(ex.PixelsPerMicron)>0?Number(ex.PixelsPerMicron):0;
+ const target=95/(scale*(ppm||1)),power=10**Math.floor(Math.log10(target)),d=power*(target/power>=5?5:target/power>=2?2:1);
+ $('scale').innerHTML=Number(d.toPrecision(3))+(ppm?' µm':' px')+'<div style="width:'+d*scale*(ppm||1)+'px"></div>';
+}
+function drawMark(m){
+ if(isPath(m))return drawPath(m);
+ if(isArea(m))return drawArea(m);
+ if(m.omero)return drawOmeroVector(m);
+ const x=sx(m.x*height),y=sy(m.y*height),u=sx(m.u*height),v=sy(m.v*height);
+ ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=4;ctx.strokeStyle='white';ctx.lineWidth=2;ctx.fillStyle='white';
+ const a=Math.atan2(v-y,u-x);
+ if(!m.hide){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();ctx.beginPath();ctx.moveTo(u,v);
+ ctx.lineTo(u-16*Math.cos(a-.36),v-16*Math.sin(a-.36));ctx.lineTo(u-16*Math.cos(a+.36),v-16*Math.sin(a+.36));ctx.fill()}
+ if(m.text){ctx.translate(x,y);upright();ctx.font='600 14px Arial';ctx.fillText(m.text,0,-5)}
+ ctx.restore()
+}
+function home(){const [w,h]=rotatedBounds(width,height);return Math.min(paneWidth()/w,H/h)}
+function constrain(){scale=clamp(scale,home()*.55,Math.max(24,home()*6));cx=clamp(cx,0,width);cy=clamp(cy,0,height);redraw()}
+function fit(){fitMode=true;cx=width/2;cy=height/2;scale=home();redraw()}
+function zoom(k,x=paneWidth()/2,y=H/2){
+ const [dx,dy]=unrotate(x-paneWidth()/2,y-H/2),old=scale;
+ fitMode=false;scale*=k;constrain();cx+=dx*(1/old-1/scale);cy+=dy*(1/old-1/scale);constrain()
+}
+function resize(keepScale=false){
+ const old=W;W=Math.max(1,canvas.clientWidth);H=Math.max(1,canvas.clientHeight);
+ const dpr=Math.min(2,devicePixelRatio||1);canvas.width=comparison?2*Math.round(W*dpr/2):Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+ if(im){if(fitMode)fit();else{if(!keepScale)scale*=W/old;constrain()}}
+}
+function defaultLayers(g){
+ return channels.map((c,i)=>{
+  const j=g.ids.indexOf(i);return {on:j!==-1&&g.active?.[j]!==false,gain:clamp(Number(g.gains?.[j]??100)||0,0,200),color:g.colors[j]||hex(ex.Groups.flatMap(s=>(s.Channels||[]).map((n,k)=>[n,s.Colors?.[k]])).find(pair=>pair[0]===c.name)?.[1],i)}
+ })
+}
+function assignGroup(n,custom){
+ group=n;$('groups').value=n;layers=mixFor(groups[n],custom);
+}
+function useGroup(n,custom){
+ assignGroup(n,custom);
+ if(lens?.Group===groups[n].name)lens=null;
+ lensUI();comparisonUI();channelUI();redraw()
+}
+$('newGroup').onclick=()=>{
+ const mix=editingB?comparison.MosaicLayers:layers;
+ const ids=mix.map((l,i)=>l.on?i:-1).filter(i=>i>=0);
+ if(!ids.length)return say('Show at least one channel to create a group.');
+ if(!ex.Channels?.length||ids.some(i=>!ex.Channels.some(c=>c.Name===channels[i].name)))return say('Rendered legacy groups can be saved as waypoints.');
+ modal('Save channel group','<label>Group name<input type="text" id="groupName"></label><p id="selected"></p><button class="primary" id="saveGroup">Save group</button>');
+ put('selected',ids.map(i=>channels[i].name).join(' · '));$('groupName').focus();
+ $('saveGroup').onclick=()=>{
+  const name=$('groupName').value.trim();
+  if(!name||groups.some(g=>g.name===name))return put('error','Enter a unique group name.');
+  const colors=ids.map(i=>mix[i].color),gains=ids.map(i=>mix[i].gain);
+  ex.Groups.push({Name:name,Channels:ids.map(i=>channels[i].name),Colors:colors.map(c=>c.slice(1)),MosaicGains:gains});
+  groups.push({name,ids,colors,gains});$('groups').add(new Option(name,groups.length-1));
+  selectGroup(groups.length-1,editingB);changed=true;$('dlg').close();say('Group added. Export the story to keep it.')
+ }
+};
+function channelUI(){
+ const mix=editingB?comparison.MosaicLayers:layers;
+ const ids=(editingB?groups.find(g=>g.name===comparison.Group):groups[group]).ids;
+ $('others').open=mix.some((l,i)=>l.on&&!ids.includes(i));
+ const show=$('showSavedGroup');
+ const refreshVisibility=()=>{show.hidden=ids.some(i=>mix[i].on)};
+ show.onclick=()=>{pausePlayback();for(const i of ids)mix[i].on=true;channelUI();redraw()};
+ const main=$('layers'),extra=$('extra');main.replaceChildren();extra.replaceChildren();
+ $('dockChips').replaceChildren();
+ const rest=channels.map((_,i)=>i).filter(i=>!ids.includes(i));
+ $('others').hidden=!rest.length;$('others').querySelector('summary').textContent='More channels ('+rest.length+')';
+ for(let i of [...ids,...rest]){
+  const c=channels[i],l=mix[i],row=document.createElement('div');
+  row.innerHTML=(c.rgb?'<span class="rgb" title="Rendered RGB"></span>':'<input type="color">')+'<span class="clip"></span><input type="range" min="0" max="200" step="1"><output></output><button class="icon"></button>';
+  const [color,name,gain,out,eye]=row.children;name.textContent=c.name;name.title=c.name;gain.value=l.gain;gain.setAttribute('aria-label',c.name+' brightness');
+  const chip=document.createElement('button'),dot=document.createElement('i'),caption=name.cloneNode(true);
+  if(c.rgb)dot.className='rgb';
+  chip.append(dot,caption);chip.setAttribute('aria-label',c.name);
+  chip.onclick=()=>{pausePlayback();eye.click()};
+  $('dockChips').append(chip);
+  if(!c.rgb){color.value=l.color;color.title=c.name+' color';color.oninput=()=>{l.color=color.value;l.on=true;sync()}}
+  function sync(){
+   refreshVisibility();chip.hidden=!ids.includes(i)&&!l.on;
+   chip.style.setProperty('--color',l.color);chip.setAttribute('aria-pressed',l.on);
+   chip.title=(l.on?'Hide ':'Show ')+c.name;
+   row.className='channel'+(l.on?'':' off');row.style.setProperty('--color',l.color);
+   gain.style.background='linear-gradient(to right,'+l.color+' '+l.gain/2+'%, #3c3d48 '+l.gain/2+'%)';
+   out.textContent=l.gain+'%';eye.innerHTML=icon(l.on?'eye':'hide');eye.title=(l.on?'Hide ':'Show ')+c.name;
+   eye.setAttribute('aria-label',eye.title);redraw()
+  }
+  gain.oninput=()=>{l.gain=+gain.value;l.on=true;sync()};eye.onclick=()=>{l.on=!l.on;sync()};sync();
+  (ids.includes(i)?main:extra).append(row)
+ }
+}
+// A single timer runs only while a fully rendered waypoint is visible.
+let playing=false,advanceTimer=null;
+const playButton=$('autoplay'),interval=$('interval'),loop=$('loop');
+function cancelAdvance(){
+ clearTimeout(advanceTimer);advanceTimer=null;
+ playButton.classList.remove('counting');
+}
+function setPlaying(active){
+ cancelAdvance();
+ playing=active;
+ playButton.innerHTML=icon(active?'pause':'play')+(active?'Pause':'Autoplay');
+ playButton.setAttribute('aria-pressed',String(active));
+ playButton.title=active?'Pause waypoint playback':'Play waypoints automatically';
+ if(active)scheduleAdvance();
+}
+function pausePlayback(){
+ if(!playing)return;
+ setPlaying(false);
+ if(movie?.tour&&!movie.stopping){
+  movie.tour=false;say('Autoplay paused. Recording continues until you select Stop.');
+ }
+}
+function playbackSettings(){
+ const seconds=interval.valueAsNumber;
+ return {seconds:Number.isFinite(seconds)?clamp(Math.round(seconds),1,600):5,loop:loop.checked};
+}
+function scheduleAdvance(){
+ if(!playing)return;
+ if(document.hidden||$('dlg').open){pausePlayback();return}
+ if(dirty||waiting){cancelAdvance();return}
+ if(missing){pausePlayback();say('Autoplay paused. Retry the missing tiles.');return}
+ if(index===steps.length-1&&!loop.checked&&!movie?.tour){pausePlayback();return}
+ if(advanceTimer!==null)return;
+ const delay=playbackSettings().seconds*1000;
+ playButton.style.setProperty('--duration',delay+'ms');
+ playButton.classList.add('counting');
+ advanceTimer=setTimeout(()=>{
+  cancelAdvance();
+  if(!playing||document.hidden)return pausePlayback();
+  if(dirty||waiting||missing)return scheduleAdvance();
+  if(movie?.tour&&index===steps.length-1)return finishVideo('All waypoints recorded.');
+  visit((index+1)%steps.length,undefined,true);
+ },delay);
+}
+playButton.onclick=()=>{
+ if(playing)return pausePlayback();
+ if(steps.length<2)return;
+ if(index===steps.length-1)visit(0);
+ setPlaying(true);
+};
+interval.onchange=loop.onchange=()=>{
+ const settings=playbackSettings();
+ interval.value=settings.seconds;
+ ex.MosaicPlayback=settings;changed=true;
+ cancelAdvance();scheduleAdvance();
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pausePlayback()});
+window.addEventListener('pagehide',pausePlayback);
+function storyUI(){
+ layerIndicator();
+ playButton.disabled=steps.length<2;
+ $('desc').scrollTop=0;
+ const step=steps[index];put('counter',pad(index+1)+' / '+pad(steps.length));put('storyTitle',step.Name||'Waypoint '+(index+1));put('desc',plain(step.Description));
+ $('rail').replaceChildren();steps.forEach((s,i)=>{
+  const b=document.createElement('button');b.title=s.Name||'Waypoint '+(i+1);b.className=i===index?'here':i<index?'past':'';
+  b.onclick=()=>visit(i);$('rail').append(b)
+ });
+ $('prev').disabled=index===0;$('next').innerHTML=index===steps.length-1?'Restart '+icon('reset'):'Next '+icon('right');
+ $('undo').disabled=!marks.length;put('roiTotal',marks.filter(managedMark).length);
+}
+let openAtCurrent=false;
+function visit(i,overrides,automatic=false){
+ personal?.beforeVisit(i);
+ if(!automatic)pausePlayback();
+ index=i;const w=overrides?{...steps[i],...overrides}:steps[i];
+ assignGroup(groups.findIndex(g=>g.name===w.Group),w.MosaicLayers);
+ loadComparison(w.MosaicComparison);
+ loadLens(comparison?null:w.Lensing);toggleRotation(false);
+ flipH=w.MosaicFlipH??ex.MosaicFlipH??false;flipV=w.MosaicFlipV??ex.MosaicFlipV??false;
+ setRotation(savedDegrees(w));
+ if(w.MosaicFit||!w.Pan||!(+w.Zoom>0))fit();
+ else{fitMode=false;cx=w.Pan[0]*height;cy=w.Pan[1]*height;scale=paneWidth()*w.Zoom/height;constrain()}
+ marks=areaMarks(w);
+ for(let a of w.Arrows||[]){
+  const [u,v]=a.Point,b=(+a.Angle||0)*Math.PI/180-angle,len=66/scale/height;
+  marks.push({type:'arrow',u,v,...importedVector(a),...annotationTags(a.MosaicLayer,a.MosaicAuthor),x:a.MosaicTail?.[0]??u-len*Math.cos(b),y:a.MosaicTail?.[1]??v-len*Math.sin(b),text:a.Text,hide:a.HideArrow})
+ }
+ // Restore drawing order for Undo, falling back to grouped legacy annotations.
+ if(Array.isArray(w.MosaicMarkOrder)&&w.MosaicMarkOrder.length===marks.length){
+  const byType=new Map([...roiTypes,...pathTypes,'arrow'].map(t=>[t,marks.filter(m=>m.type===t).reverse()]));
+  const ordered=w.MosaicMarkOrder.map(t=>byType.get(t)?.pop());
+  if(ordered.every(Boolean))marks=ordered
+ }
+ setTool('pan');toggleMarks(true);storyUI();redraw();personal?.afterVisit()
+}
+function capture(){
+ return {...orientationFields(),MosaicComparison:comparison?clone(comparison):undefined,Lensing:lens?clone(lens):undefined,MosaicRotation:viewDegrees===signedDegrees(ex.Rotation)?undefined:viewDegrees,
+ Group:groups[group].name,Zoom:scale*height/paneWidth(),Pan:[cx/height,cy/height],MosaicFit:fitMode,MosaicLayers:clone(layers),
+ ...areaFields(),
+ MosaicMarkOrder:marks.map(m=>m.type),
+ Arrows:marks.filter(m=>m.type==='arrow').map(m=>({MosaicLayer:layerLabel(m),MosaicAuthor:m.author||'',
+ ...(m.omero?{MosaicVector:clone(m.omero),MosaicName:m.name,MosaicCategory:m.category}:{}),Point:[m.u,m.v],Angle:(Math.atan2(m.v-m.y,m.u-m.x)+angle)*180/Math.PI,Text:m.text||'',HideArrow:!!m.hide,MosaicTail:[m.x,m.y]}))}
+}
+let draft=null,drag=null;
+const drawingTools=['moveMark','point','line','polyline','pan','box','ellipse','circle','polygon','arrow'];
+function setTool(t){
+ tool=t;draft=drag=null;updateCounter();$('undo').disabled=!marks.length;
+ $('pathDone').hidden=t!=='polyline';
+ if(t==='point')say(countContinuously?'Click to count. Esc returns to Pan.':'Click to place a point.');
+ if(t==='line')say('Drag to measure. Esc cancels.');
+ if(t==='polyline')say('Click each bend. Double-click or press Enter to finish.');
+ if(t==='moveMark')say('Drag a mark or a line vertex. Esc cancels.');
+ for(const id of drawingTools){$(id).classList.toggle('on',id===t);$(id).setAttribute('aria-pressed',id===t)}
+ canvas.style.cursor=t==='pan'?'grab':t==='moveMark'?'move':'crosshair';
+ if(t!=='pan')toggleMarks(true);
+ if(t==='circle')say('Drag from the center to the edge. Esc cancels.');
+ if(t==='ellipse')say('Drag between opposite corners of the oval. Esc cancels.');
+ if(t==='polygon')say('Trace a region and release to close it. Esc cancels.');
+ redraw()
+}
+function toggleMarks(v){showMarks=v;layerIndicator();$('marks').innerHTML=icon(showMarks?'eye':'hide');redraw()}
+for(const id of drawingTools)$(id).onclick=()=>{pausePlayback();setTool(id)};
+for(const id of ['zoom','layers','extra','groups','reset','undo','marks']){
+ $(id).addEventListener('pointerdown',pausePlayback);
+ $(id).addEventListener('input',pausePlayback);
+}
+$('pathDone').onclick=finishPath;
+$('undo').onclick=()=>{if(!showMarks)return;
+ if(tool==='polyline'&&draft){draft.points.pop();if(!draft.points.length)draft=null;$('undo').disabled=!draft&&!marks.length;redraw();return}
+ for(let i=marks.length-1;i>=0;i--)if(visibleMark(marks[i])){marks.splice(i,1);changed=true;storyUI();redraw();break}};
+$('marks').onclick=()=>toggleMarks(!showMarks);
+$('fit').onclick=fit;$('in').onclick=()=>zoom(1.4);$('out').onclick=()=>zoom(1/1.4);$('percent').onclick=()=>zoom(1/scale);
+/*__FOCUS__*/
+$('restore').onclick=()=>visit(index);$('prev').onclick=()=>visit(Math.max(0,index-1));$('next').onclick=()=>visit((index+1)%steps.length);
+$('groups').onchange=e=>{pausePlayback();selectGroup(+e.target.value,false);e.target.blur()};
+$('reset').onclick=()=>selectGroup(editingB?groups.findIndex(g=>g.name===comparison.Group):group,editingB);
+function point(e){
+ const [x,y]=unrotate(localX(e.offsetX)-paneWidth()/2,e.offsetY-H/2);
+ return [cx+x/scale,cy+y/scale];
+}
+// Store coordinates in the same unrotated, image-height units as waypoint overlays.
+function traceROI(x,y,last=false){
+ const points=draft.points,[u,v]=points[points.length-1];
+ x=clamp(x,0,width)/height;y=clamp(y,0,height)/height;
+ if(Math.hypot(x-u,y-v)*scale*height>=(last ? .01 : 1.5))points.push([x,y])
+}
+function finishROI(e){
+ traceROI(...point(e),true);
+ const points=draft.points,[[x,y]]=points,px=scale*height;
+ const [u,v]=points[points.length-1];
+ if(Math.hypot(u-x,v-y)*px<1.5)points.pop();
+ // Test the enclosed area, not the endpoint distance. A loop can end where it began.
+ let twiceArea=0;
+ for(let i=1;i<points.length;i++){
+  const [a,b]=points[i-1],[c,d]=points[i];
+  twiceArea+=(a-x)*(d-y)-(b-y)*(c-x)
+ }
+ return points.length>=3&&Math.abs(twiceArea)*px*px>=24
+}
+canvas.onwheel=e=>{pausePlayback();e.preventDefault();if(!drag)zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-220,220)*.002),localX(e.offsetX),e.offsetY)};
+canvas.ondblclick=e=>{if(tool==='polyline')finishPath();else if(tool==='pan'&&!lensHit(e))zoom(2,localX(e.offsetX),e.offsetY)};
+canvas.onpointerdown=e=>{
+ if(e.button||drag)return;
+ const [x,y]=point(e);
+ if(!['pan','arrow'].includes(tool)&&(x<0||x>width||y<0||y>height)){say('Start the ROI inside the image.');return}
+ pausePlayback();canvas.setPointerCapture(e.pointerId);
+ if(beginLensDrag(e))return;
+ drag={id:e.pointerId,pane:paneOffset(e.offsetX),x:e.offsetX,y:e.offsetY,cx,cy,a:x/height,b:y/height};
+ if(tool==='moveMark'){
+  drag.pick=pickMark(drag.a,drag.b);
+  if(!drag.pick){drag=null;say('Drag a visible annotation or a line vertex.')}
+ }
+ else if(pathTypes.includes(tool)){startPath(x,y);$('undo').disabled=false}
+ else if(tool==='pan')canvas.style.cursor='grabbing';
+ else if(tool==='polygon'){toggleMarks(true);draft={type:tool,category:activeCategory,points:[[x/height,y/height]]}}
+ else draft={type:tool==='circle'?'ellipse':tool,category:activeCategory,x:x/height,y:y/height,u:x/height,v:y/height}
+};
+canvas.onpointermove=e=>{
+ let [x,y]=point(e);
+ put('coords',x>=0&&x<width&&y>=0&&y<height?'X '+Math.floor(x)+'   Y '+Math.floor(y):'');
+ if(drag?.id!==e.pointerId){
+  if(!drag&&tool==='pan'){
+   const hit=lensHit(e);
+   canvas.style.cursor=hit==='move'?'move':hit==='resize'?'nwse-resize':'grab';
+  }
+  return;
+ }
+ if(drag.lens){moveLens(e);return}
+ if(drag.pick){movePicked(x,y);return}
+ if(pathTypes.includes(tool)){
+  if(tool==='line'){draft.points[1]=vertex(x,y);redraw()}
+  return
+ }
+ if(tool==='pan'){
+  const [dx,dy]=unrotate(e.offsetX-drag.x,e.offsetY-drag.y);
+  fitMode=false;cx=drag.cx-dx/scale;cy=drag.cy-dy/scale;constrain()
+ }
+ else if(tool==='polygon'){traceROI(x,y);redraw()}
+ else if(draft&&isArea(draft)){moveArea(x,y);redraw()}
+ else if(draft){draft.u=x/height;draft.v=y/height;redraw()}
+};
+canvas.onpointerup=e=>{
+ if(drag?.id!==e.pointerId)return;
+ if(drag.pick){
+  if(draft&&(!isPath(draft)||validPath(draft.type,draft.points))){
+   marks[drag.pick.i]=draft;changed=true;storyUI()
+  }
+  setTool('pan');return
+ }
+ if(pathTypes.includes(tool)){endPath(e);return}
+ if(draft&&(tool==='polygon'?finishROI(e):isArea(draft)?finishArea(e):Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)>4)){
+  tagNewMark(draft);marks.push(draft);say('Use Edit or + to save this annotation in a waypoint.');storyUI()
+ }else if(tool==='polygon')say('Trace a larger region to create an ROI.');
+ setTool('pan')
+};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)setTool('pan')};
+document.onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+  e.preventDefault();
+  if(!e.repeat&&!$('dlg').open&&!drag)(e.shiftKey?$(personal?'publishProfile':'export'):$('saveStory')).click();
+  return
+ }
+ if(!$('dlg').open&&e.key==='Escape'&&!$('dockMixer').hidden){$('dockDone').click();return}
+ if(e.key==='Escape'&&!$('rotationPanel').hidden){$('closeRotation').click();return}
+ if($('dlg').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(profilePair&&!['+','-','=','0','f','m','Escape'].includes(e.key))return;
+ if(document.body.classList.contains('profilePreview')&&['r','c','e','a','p','d','i','t','g'].includes(e.key))return;
+ if(drag&&e.key!=='Escape'){e.preventDefault();return}
+ if(e.key===' '&&e.target.tagName!=='BUTTON'){
+  e.preventDefault();if(!e.repeat)playButton.click();return
+ }
+ if(e.key==='Escape')pausePlayback();
+ if(e.key==='1'||e.key==='2'){setLayout(e.key==='1'?'standard':'focus');return}
+ if(tool==='polyline'&&e.key==='Enter'){e.preventDefault();finishPath();return}
+ if(e.shiftKey&&['KeyH','KeyV','Digit0'].includes(e.code)){
+  e.preventDefault();if(!e.repeat)$({KeyH:'flipH',KeyV:'flipV',Digit0:'zeroAngle'}[e.code]).click();return
+ }
+ const key={d:'point',i:'line',t:'polyline',g:'moveMark',m:'mapToggle','[':'turnLeft',']':'turnRight',ArrowRight:'next',ArrowLeft:'prev','+':'in','=':'in','-':'out','0':'fit',f:'full',l:'lens',b:'compare',v:'pan',r:'box',c:'circle',e:'ellipse',a:'arrow',p:'polygon',Escape:'pan'}[e.key];
+ if(key){e.preventDefault();$(key).click()}
+};
+function edit(add){
+ modal(add?'Add waypoint':'Edit waypoint','<label>Title<input type="text" id="name"></label><label>Narrative<textarea id="note" rows="4"></textarea></label>'+(add?'<p>Capture this field, orientation, channel mix, comparison and annotations after the current waypoint.</p>':'<label><input type="checkbox" id="update" checked> Replace saved view, orientation, channels, comparison and annotations</label>')+'<div class="row"><button id="del" class="danger" hidden>Delete</button><div class="grow"></div><button id="save" class="primary">Save waypoint</button></div>');
+ const old=steps[index];$('name').value=add?'':old.Name||'';$('note').value=add?'':old.Description||'';$('name').focus();
+ $('del').hidden=add||steps.length<2;
+ $('del').onclick=()=>{if(!confirm('Delete this waypoint?'))return;steps.splice(index,1);changed=true;$('dlg').close();visit(Math.min(index,steps.length-1))};
+ $('save').onclick=()=>{
+  if(!$('name').value.trim())return put('error','Enter a waypoint title.');
+  const w={...(add?{MosaicViewId:revisionID()}:old),...(add||$('update').checked?capture():{}),Name:$('name').value.trim(),Description:$('note').value};
+  if(add)steps.splice(++index,0,w);else steps[index]=w;
+  changed=true;$('dlg').close();visit(index);say('Waypoint saved in memory. Export to keep a copy.')
+ }
+}
+$('add').onclick=()=>edit(true);$('edit').onclick=()=>edit(false);
+$('help').onclick=()=>{
+ modal('About this image','<div id="helptext"><p id="about"></p><p class="muted" id="credit"></p><h3>Explore</h3><p>Drag to pan, scroll to zoom, or press 0 to fit. Use ← and → for waypoints. Autoplay shows each loaded view for 1–600 seconds. Select Loop to repeat. Press Escape to pause. Ctrl+S saves the current view and settings. Ctrl+Shift+S opens Save as. Press 2 for floating channels, 1 to restore the sidebar, or F for the full image. Drag the handle to reposition the toolbar. Choose Record video to save the tour as MP4 or WebM. Clear Play all saved waypoints once to record a manual walkthrough. Change a channel color by clicking its swatch. The slider changes brightness.</p><h3>Author</h3><p>Press B or choose Side by side to compare two groups. Pan or zoom in either pane. Adjust A or B independently and use the central arrows to swap views. Press L or choose Lens beside Channels to compare a second group in the same field. In Pan mode drag inside the lens to move it or drag its rim to resize. Save the lens with the waypoint. Use Orientation beside Fit to rotate or flip horizontally (Shift+H) or vertically (Shift+V). Shift+0 resets both. Press [ or ] for quarter turns. Save to waypoint updates orientation. Apply to all replaces all waypoint orientations. Choose a category. Click to count points (D), drag a line (I), or click vertices (T) and double-click to finish a polyline. Use Move (G) to reposition a mark or a line vertex. Open ROIs to edit styles or see counts. Drag a circle from its center (C), an oval from opposite corners (E), a box (R) or an arrow (A). Open ROIs to manage categories and import or export CSV, GeoJSON or QuPath GeoJSON. For a freehand region of interest, press P and drag around the boundary. Release to close the polygon or press Esc to cancel. Undo removes the last mark. Save before changing waypoints. Use Studio to organize waypoints, rename groups and edit project settings. Choose From URL for a public Minerva story. Use the pencil to update a waypoint or + to add one. The + beside Channels saves a new group from visible channels. In Local mode, Ctrl+S saves privately. Ctrl+Shift+S opens Update master. Use Save as for a separate copy. Choose Open → Upgrade Mosaic HTML to convert an older embedded file.</p><p class="muted">Mosaic 2.6.0 • Independent viewer for display images. Single-image stories only. Masks, linked plots, audio and rich formatting are omitted. Brightness is for visualization only.</p></div>');
+ put('about',plain(ex.Header)||im.Description||ex.Title);put('credit',ex.Credit||'')
+};
+function option(id,k,title,sub){return '<button class="option" id="'+id+'">'+icon(k)+'<span>'+title+'<small>'+sub+'</small></span></button>'}
+/*__IMPORTS__*/
+/*__CONTRAST__*/
+$('images').onchange=async e=>{
+ try{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+  let w,h;const map=new Map(),cs=[];
+  for(let [i,f] of fs.entries()){
+   requireThat(/^image\/(png|jpeg|webp)$/.test(f.type),'Choose PNG, JPEG or WebP files.');
+   const a=await createImageBitmap(f);
+   if(!i){w=a.width;h=a.height}
+   const same=w===a.width&&h===a.height;a.close();requireThat(same,'All channels must be registered and have identical dimensions.');
+   requireThat(w*h*fs.length<=100e6&&Math.max(w,h)<=16000,'Use the tiled converter for larger images.');
+   const name=f.name.replace(/\.[^.]+$/,'');requireThat(!cs.some(c=>c.Name===name),'Give each channel a unique filename.');
+   cs.push({Name:name,Path:'c'+i,Rendered:fs.length===1});map.set('images/c'+i+'/0_0_0.'+f.type.split('/')[1],f)
+  }
+  modal('New story',initialRotationField+'<label>Story title<input type="text" id="newtitle"></label><label>Pixel size in µm (optional)<input type="number" id="mpp" min="0" step="any"></label><p id="summary"></p><button id="create" class="primary">Create story</button>');
+  $('newtitle').value=fs.length===1?cs[0].Name:'Multiplex image';put('summary',w+' × '+h+' px • '+cs.map(c=>c.Name).join(', '));
+  $('create').onclick=()=>{if(!$('initialRotation').reportValidity())return;
+   const a=+$('mpp').value;
+   start({...initialFlips(),Rotation:$('initialRotation').valueAsNumber,Title:$('newtitle').value||'Image',PixelsPerMicron:a>0?1/a:0,Images:[{Name:'Image',Path:'images',Width:w,Height:h,MaxLevel:0,TileSize:[w,h]}],Channels:cs,Groups:[{Name:'Composite',Channels:cs.map(c=>c.Name),Colors:cs.map((_,i)=>palette[i%palette.length])}]},map)}
+ }catch(e){problem(e)}
+};
+const stem=()=>ex.Title.replace(/[^a-z0-9_-]+/gi,'-').slice(0,75)||'Mosaic';
+function saveFile(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('snap').onclick=()=>{
+ try{
+  if(waiting||missing||dirty)return say('Wait for all visible tiles before saving.');
+  pairedImage().toBlob(b=>b?saveFile(b,stem()+'.png'):say('Could not capture image.'),'image/png')
+ }catch(e){say('Reopen the extracted folder via Open to enable PNG capture.')}
+};
+const dataURL=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
+function build(data){return shell.replace('__'+'PAYLOAD__',()=>JSON.stringify(data).replaceAll('<','\\u003c'))}
+function savedStory(current,title,openHere){
+ const all=clone(steps);if(current)Object.assign(all[index],capture());
+ return {...ex,MosaicPlayback:playbackSettings(),MosaicStart:openHere?index:undefined,Title:title,Stories:[{Name:title,Waypoints:all}]}
+}
+function manifest(current){
+ return savedStory(current,$('exportName').value.trim()||ex.Title,$('openHere').checked)
+}
+function relevant(){
+ const paths=new Set(channels.map(c=>c.p));
+ return [...files].filter(([key])=>paths.has(key.slice(0,key.lastIndexOf('/')))&&/(^|\/)\d+_\d+_\d+$/.test(key))
+}
+// Keep individual image blocks bounded, even when Base64 expands the file
+// beyond the browser's single-string limit. See package() in mosaic.py.
+const HTML_LIMIT=500_000_000, BLOCK_SIZE=3*1024*1024;
+function tileBytes(value){
+ if(typeof value!=='string')return value.size;
+ const n=value.length-value.indexOf(',')-1;
+ return n/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0);
+}
+function asBlob(value){
+ if(value instanceof Blob)return value;
+ const blocks=typeof value==='string'?[value]:value.blocks;
+ let type;
+ const parts=blocks.map(block=>{
+  const url=typeof block==='string'?block:block.textContent;
+  const header=/^data:(image\/(?:jpeg|png|webp));base64,/i.exec(url);
+  requireThat(header,'Invalid embedded tile.');
+  type=header[1];
+  const raw=atob(url.slice(header[0].length)),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+ });
+ const blob=new Blob(parts,{type});
+ requireThat(blob.size===tileBytes(value),'Incomplete embedded tile.');
+ return blob;
+}
+async function embeddedHTML(exhibit,rows,total){
+ const [before,after]=shell.split('__'+'PAYLOAD__');
+ const tiles=rows.map(([,f])=>[f.key,tileBytes(f.value)]);
+ const parts=[before,portablePayload(exhibit,tiles,BLOCK_SIZE)];
+ const separator='</scr'+'ipt><script type="application/octet-stream" class="mosaic-block">';
+ let done=0;
+ for(const [,f] of rows){
+  const file=asBlob(f.value);
+  const type='image/'+f.key.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg');
+  for(let pos=0;pos<file.size;pos+=BLOCK_SIZE){
+   const block=file.slice(pos,pos+BLOCK_SIZE,type);
+   parts.push(new Blob([separator,await dataURL(block)]));
+   done+=block.size;
+   put('error','Preparing HTML… '+(done/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB');
+  }
+ }
+ return new Blob([...parts,after],{type:'text/html'});
+}
+// Stored ZIP entries keep already-compressed images intact. Large ZIP64 packages use the CLI.
+const crcTable=Array.from({length:256},(_,a)=>{for(let i=0;i<8;i++)a=a&1?0xedb88320^(a>>>1):a>>>1;return a});
+function fields(...parts){
+ const buf=new Uint8Array(parts.reduce((s,[w])=>s+w,0)),v=new DataView(buf.buffer);let n=0;
+ for(const [w,x] of parts){if(w===2)v.setUint16(n,x,true);else v.setUint32(n,x,true);n+=w}return buf
+}
+async function zip(entries){
+ const body=[],central=[];let offset=0,cs=0;
+ for(const [key,value] of entries){
+  const blob=asBlob(value);
+  const name=new TextEncoder().encode(key);let crc=-1;
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  for(let i=0;i<bytes.length;i++)crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);
+  requireThat(name.length<=65535,'ZIP path is too long.');
+  put('error','Preparing ZIP… '+(central.length/2+1)+' of '+entries.length+' files');
+  const common=[[2,20],[2,2048],[2,0],[2,0],[2,33],[4,~crc],[4,blob.size],[4,blob.size],[2,name.length],[2,0]];
+  const a=fields([4,0x04034b50],...common),c=fields([4,0x02014b50],[2,20],...common,[2,0],[2,0],[2,0],[4,0],[4,offset]);
+  body.push(a,name,blob);central.push(c,name);offset+=a.length+name.length+blob.size;cs+=c.length+name.length
+ }
+ const end=fields([4,0x06054b50],[2,0],[2,0],[2,entries.length],[2,entries.length],[4,cs],[4,offset],[2,0]);
+ const result=new Blob([...body,...central,end],{type:'application/zip'});
+ requireThat(result.size<=ZIP_CONTAINER_LIMIT,'Archive metadata is too large. Package the folder with mosaic.py.');
+ return result
+}
+async function deliver(kind){
+ const d=manifest($('include').checked),name=d.Title.replace(/[^a-z0-9_-]+/gi,'-').slice(0,75)||'Mosaic';
+ try{
+  if(linked){
+   saveFile(new Blob([build({exhibit:d,linked:true})],{type:'text/html'}),name+'.html');changed=false;$('dlg').close();return
+  }
+  const rows=relevant(),bytes=rows.reduce((s,[,f])=>s+tileBytes(f.value),0);
+  if(kind==='html')requireThat(bytes<=HTML_LIMIT,'HTML supports up to 500 MB of source tiles. Choose ZIP or a smaller resolution.');
+  else requireThat(bytes<=ZIP_LIMIT&&rows.length<65000,'ZIP supports up to 1 GB of images and fewer than 65,000 tiles. Save exhibit.json and package the folder with mosaic.py.');
+  $('html').disabled=$('zip').disabled=true;put('error','Preparing files…');
+  if(kind==='html'){
+   saveFile(await embeddedHTML(d,rows,bytes),name+'.html')
+  }else{
+   const entries=[];d.MosaicExtensions={};
+   for(const [k,f] of rows){const ext=f.key.split('.').pop();if(ext!=='jpg')d.MosaicExtensions[k]=ext;entries.push([f.key,f.value])}
+   entries.push(['exhibit.json',new Blob([JSON.stringify(d,null,2)])],['index.html',new Blob([build({exhibit:d,linked:true})])]);
+   saveFile(await zip(entries),name+'.zip')
+  }
+  changed=false;$('dlg').close()
+ }catch(e){problem(e);for(const id of ['html','zip'])if($(id))$(id).disabled=false}
+}
+/*__SAVE__*/
+/*__PROFILES__*/
+/*__REMOTE__*/
+/*__STUDIO__*/
+/*__LENS__*/
+/*__COMPARE__*/
+/*__MEASURE__*/
+/*__ROI__*/
+/*__MAP__*/
+/*__ANNOTATION__*/
+/*__VIDEO__*/
+resize();new ResizeObserver(()=>resize()).observe(canvas);
+try{
+ const opening=minervaOpening(boot.exhibit,location.hash);
+ start(boot.exhibit,boot.assets,boot.linked,null,false,opening);
+ if(!opening&&writableStory&&location.protocol==='file:')profileStandalone(boot.exhibit).catch(e=>say('Personal storage unavailable. '+e.message));
+ delete boot.assets;delete boot.exhibit}catch(e){problem(e)}
+</script></body></html>

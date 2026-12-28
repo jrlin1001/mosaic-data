@@ -1,0 +1,68 @@
+"""Package local sources and optionally a prebuilt Windows x64 runtime."""
+import argparse
+from hashlib import sha256
+from pathlib import Path
+import sys
+from zipfile import ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from bridge import VERSION
+
+NAME = 'Mosaic-Data-' + VERSION
+FOLDERS = ('src', 'vendor/mosaic', 'matlab', 'python', 'R', 'launcher', 'demo', 'tests', 'tools')
+FILES = ('README.md', 'API.md', 'TESTING.md', 'bridge.py', '.gitignore')
+
+
+def tree(root, folder):
+    paths = {}
+    for path in (root / folder).rglob('*'):
+        relative = path.relative_to(root)
+        if (relative.parts[:2] != ('demo', 'parts') and
+                path.is_file() and not path.is_symlink() and path.suffix != '.pyc' and
+                all(not s.startswith('.') and s != '__pycache__' for s in relative.parts)):
+            paths[relative.as_posix()] = path
+    return paths
+
+
+def package(target, files):
+    manifest = []
+    with ZipFile(target, 'w', ZIP_DEFLATED, compresslevel=6) as zipfile:
+        for name, source in sorted(files.items()):
+            data = source.read_bytes()
+            zipfile.writestr(f'{NAME}/{name}', data)
+            manifest.append(sha256(data).hexdigest() + '  ' + name)
+        zipfile.writestr(f'{NAME}/SHA256SUMS', '\n'.join(manifest) + '\n')
+    with ZipFile(target) as zipfile:
+        if zipfile.testzip():
+            raise RuntimeError('ZIP verification failed')
+    print(target.name, len(manifest), 'files', target.stat().st_size,
+          'bytes', sha256(target.read_bytes()).hexdigest(), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('destination', type=Path)
+    parser.add_argument('--windows', type=Path, help='Launcher build folder containing MosaicData.exe and runtime')
+    args = parser.parse_args()
+    dest = args.destination
+    dest.mkdir(parents=True, exist_ok=True)
+    files = {f: ROOT / f for f in FILES}
+    for folder in FOLDERS:
+        files.update(tree(ROOT, folder))
+    for name in ('demo/Exemplar-001.html', 'demo/Exemplar-001-4x.html', 'demo/cell.ome.tif',
+                 'demo/nuclei.ome.tif', 'demo/quantification.csv', 'src/index.html', 'vendor/mosaic/codecs.js'):
+        if name not in files:
+            raise FileNotFoundError(name)
+    package(dest / (NAME+'-Source.zip'), files)
+    if args.windows:
+        files['MosaicData.exe'] = args.windows / 'MosaicData.exe'
+        files.update(tree(args.windows, 'runtime'))
+        for name in ('python.exe', 'python314.dll', 'python314._pth', 'python314.zip', 'LICENSE.txt'):
+            if 'runtime/' + name not in files:
+                raise FileNotFoundError(name)
+        package(dest / (NAME+'-Win64.zip'), files)
+
+
+if __name__ == '__main__':
+    main()
