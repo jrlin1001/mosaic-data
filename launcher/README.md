@@ -12,6 +12,8 @@ The launcher finds `runtime\python.exe` and `bridge.py` relative to its own exec
 .\MosaicData.exe ".\demo\Exemplar-001.html" --mask ".\demo\cell.ome.tif" --nuclei ".\demo\nuclei.ome.tif" --table ".\demo\quantification.csv" --color-by CD45
 ```
 
+The packaged examples are read-only in the viewer. To test **Save CSV** with the local bridge, pass a working copy to `--table` as in the [write-back example](../README.md#save-calls-to-your-csv). Keep enough free space for both the new table and a backup.
+
 ## Windows check
 
 Run the following from the extracted folder to start the executable with the small demo, test range reads, cell selection and color settings, and close the session. This runs without opening a browser.

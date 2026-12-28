@@ -1,0 +1,586 @@
+/* Gate workbench. Only Apply mutates the session table. Display coordinates,
+   numerical cutoffs and the calls used for writing are intentionally separate. */
+'use strict';
+function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWrite,onError,
+                     isLocked=()=>false,canReplace=()=>false}){
+  const root=el('gates'), qColors=['#617494','#ff6985','#39d9a0','#ffdc69'];
+  const fmt=n=>n.toLocaleString('en-US'), short=n=>Number.isFinite(n)?String(+n.toPrecision(5)):'—';
+  const pct=(n,total)=>total?(100*n/total).toFixed(1)+'%':'—';
+  const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+  function axisFields(tag,id){
+    return '<div class="ge-axis" id="axis'+tag+'">'+
+      '<label for="marker'+id+'">'+tag+'</label><select aria-label="'+tag+' marker" id="marker'+id+'"></select>'+
+      '<select id="gateOp'+id+'" aria-label="'+tag+' comparison"><option value=">=">≥</option><option value=">">&gt;</option></select>'+
+      '<input type="number" step="any" id="cut'+id+'" aria-label="'+tag+' positive threshold"></div>'
+  }
+  function scaleControl(tag,id){
+    return '<label>'+tag+' scale<select id="gateScale'+id+'" aria-label="'+tag+' scale">'+
+      '<option value="raw">Raw</option><option value="ln">ln</option><option value="log10">log₁₀</option>'+
+      '<option value="asinh">asinh</option><option value="cycif">CyCIF</option></select></label>'
+  }
+  root.innerHTML=`
+    <div class="ge-left">
+      <div class="ge-top">
+        <div class="ge-switch"><button id="gate1D" aria-pressed="true" title="Gate a marker on a histogram">1D</button>
+        <button id="gate2D" aria-pressed="false" title="Gate two markers on a density plot">2D</button></div>
+        <button id="gatePrev" aria-label="Previous marker" title="Previous marker (←)">${icon('M15 5l-7 7 7 7')}</button>
+        <button id="gateNext" aria-label="Next marker" title="Next marker (→)">${icon('M9 5l7 7-7 7')}</button>
+        <span class="ge-gap"></span>
+        <button id="gateAuto" title="Suggest a cutoff from the dominant density peak">Auto</button>
+        <button id="gateOptions" title="Auto gate settings" aria-label="Auto gate settings">${icon('M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z')}</button>
+      </div>
+      ${axisFields('X','')}
+      ${axisFields('Y','Y')}
+      <div class="ge-scales">${scaleControl('X','')}${scaleControl('Y','Y')}</div>
+      <div class="ge-pair-options">
+        <label title="Fix the X marker and cutoff while stepping through Y"><input id="gateLock" type="checkbox">Lock X</label>
+        <label title="Create a double-positive column from X and Y"><input id="gatePair" type="checkbox" checked><span id="pairName">Double positive</span></label>
+      </div>
+      <div class="ge-actions">
+        <button class="primary" id="saveGate"></button>
+        <button id="gateRevert" title="Discard preview edits (Esc)" aria-label="Discard preview edits" hidden>${icon('M9 5l-5 5 5 5M4 10h10a5 5 0 0 1 0 10h-2')}</button>
+        <button id="removeGate" title="Remove gate" aria-label="Remove gate" hidden>${icon('M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7')}</button>
+      </div>
+    </div>
+    <div class="ge-center">
+      <div class="ge-heading"><strong id="formula"></strong><span id="frequency"></span></div>
+      <div class="ge-chart">
+        <canvas id="hist" aria-label="Distribution of marker values. Drag the threshold line or edit the cutoff."></canvas>
+        <canvas id="gateScatter" aria-label="Two-marker density. Drag a line to move one cutoff, or the intersection to move both."></canvas>
+      </div>
+      <div class="ge-hints"><span id="histMin"></span><span id="gateHint"></span><span id="histMax"></span></div>
+    </div>
+    <div class="ge-right">
+      <div class="ge-singles">
+        <button id="positive"><i></i>Positive <b></b></button>
+        <button id="negative"><i></i>Negative <b></b></button>
+      </div>
+      <div class="ge-quads">
+        ${[1,3,0,2].map(i=>'<button id="q'+['NN','NP','PN','PP'][i]+'"><span><i></i>'+['− −','− +','+ −','+ +'][i]+'</span><b></b><small></small></button>').join('')}
+      </div>
+      <button id="gateManage">${icon('M3 4h18v16H3zM3 9h18M3 14h18M9 9v11')}Gate manager</button>
+      <div class="ge-files">
+        <button id="gateWrite" title="Review changes and save gates to the measurement CSV">Save CSV</button>
+        <button id="exportAll" title="Download all cells and applied gates as a separate CSV" aria-label="All cells CSV">${icon('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4')}All cells</button>
+      </div>
+    </div>
+    <dialog id="gateEditorOptions" aria-labelledby="gateSettingsTitle">
+      <div class="line"><h2 id="gateSettingsTitle">Automatic gate suggestion</h2><button id="gateOptionsClose" aria-label="Close gate settings">Done</button></div>
+      <p>Auto estimates a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Counts and saved calls use the entire table.</p>
+      <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
+      <label class="ge-check"><input type="checkbox" id="gateZero">Estimate from rows with positive marker values only</label>
+      <p><strong>Plot scales</strong></p>
+      <p>Raw, ln, log₁₀ and asinh use cutoffs in the original measurement units. Log plots omit nonpositive coordinates. All finite measurements still count.</p>
+      <p>CyCIF uses a natural log cutoff. Auto and the plot use ln(x + 3) in 1D and ln(x + 5) in 2D. Calls use x &gt; exp(cutoff). The plot line shows the actual decision boundary.</p>
+      <small>Use the arrows to review markers. Enter applies and advances. Esc discards preview edits. Lock X keeps the reference fixed during 2D review.</small>
+    </dialog>`;
+  const axis=(tag,id)=>({tag,marker:el('marker'+id),cut:el('cut'+id),scale:el('gateScale'+id),op:el('gateOp'+id)});
+  const X=axis('X',''),Y=axis('Y','Y');
+  const save=el('saveGate'),remove=el('removeGate'),hist=el('hist'),scatter=el('gateScatter'),
+        lock=el('gateLock'),pairBox=el('gatePair'),hint=el('gateHint'),settings=el('gateEditorOptions');
+  const positive=el('positive'),negative=el('negative');
+  const quadrants=['NN','NP','PN','PP'].map((suffix,i)=>{
+    const button=el('q'+suffix);
+    button.style.setProperty('--quad',qColors[i]);
+    button.onclick=()=>select(i);
+    return button
+  });
+  let table,base,links=[],names=[],two=false,active=false,pairTouched=false,state=null;
+  let dim=1,density=null,drag=null,autoText='',accent='#54e4b7',pairRule=null,existingPair=false;
+  const axes=()=>two?[X,Y]:[X];
+  const locked=a=>isLocked(a.marker.value)||(two&&a===X&&lock.checked)||
+    table.defs.some(d=>d.pair?.includes(a.marker.value)&&isLocked(GateMath.name(d)));
+  const label=k=>[...base.binary].find(([,d])=>d.marker===k)?.[0]||k+'p';
+  const key=a=>a.marker.value;
+  const pair=()=>[key(X),key(Y)];
+  const pairKey=()=>key(X)+'p'+key(Y)+'p';
+  function fillMarkers(a,k){
+    const options=names.map(name=>{
+      const item=new Option(name+(table.binary.has(label(name))?'  ✓':''),name);
+      if(a===Y)item.disabled=name===key(X);
+      return item
+    });
+    a.marker.replaceChildren(...options);
+    if(names.includes(k)&&!(a===Y&&k===key(X)))a.marker.value=k
+  }
+  function setup(a){
+    const marker=key(a);
+    a.saved=table.defs.find(g=>g.marker===marker);
+    a.output=a.saved?marker+'p':label(marker);
+    a.replace=!!(a.saved?.replace||canReplace(marker));
+    a.imported=!a.saved&&!a.replace&&base.binary.has(a.output);
+    a.conflict=!a.imported&&!GateData.allowed(base,marker,a.replace);
+    a.scale.value=a.saved?.scale||'raw';
+    a.op.value=a.saved?.op||(a.scale.value==='cycif'?'>':'>=');
+    const [lo,hi]=base.ranges.get(marker)||[0,1];
+    a.cut.placeholder=a.imported?'Imported':a.conflict?'Unavailable':'Cutoff';
+    a.cut.value=a.imported||a.conflict?'':String(a.saved?.threshold??+(lo/2+hi/2).toPrecision(7));
+    a.suggestion=null;a.modified=false
+  }
+  function restrict(a){
+    const fixed=locked(a);
+    a.marker.disabled=two&&a===X&&lock.checked;
+    a.cut.disabled=a.imported||a.conflict||fixed;
+    a.scale.disabled=a.conflict||fixed;
+    a.op.disabled=a.cut.disabled||a.scale.value==='cycif';
+    a.cut.title=a.imported?'Supplied gate. Use Gate manager to enable replacement.':
+      fixed?'Locked threshold':a.scale.value==='cycif'?'Natural log cutoff. Positive if the raw value exceeds exp(cutoff).':'Cutoff in raw measurement units';
+    a.scale.title=a.scale.value==='cycif'?'CyCIF display with a natural log cutoff':'Display scale. The cutoff is in raw units.'
+  }
+  // Keep a supplied binary column distinct from a threshold inferred on new data.
+  function rule(a){
+    if(a.imported)return {marker:key(a),imported:true};
+    const t=a.cut.valueAsNumber;
+    if(!Number.isFinite(t)||a.conflict||!key(a))return null;
+    const r={marker:key(a),threshold:t};
+    if(a.scale.value!=='raw')r.scale=a.scale.value;
+    if(a.op.value==='>'||r.scale==='cycif')r.op='>';
+    if(a.replace)r.replace=true;
+    if(!Number.isFinite(GateMath.rawCut(r))||(r.scale==='cycif'&&GateMath.rawCut(r)<=0))return null;
+    const old=a.saved;
+    return old&&old.threshold===t&&(old.scale||'raw')===a.scale.value&&
+      (old.op||(old.scale==='cycif'?'>':'>='))===a.op.value?old:r
+  }
+  const call=(r,a)=>a.imported?GateData.status(table,a.output,r):GateMath.call(r[a.rule.marker],a.rule);
+  function initPlot(){
+    for(const a of axes()){
+      let lo=Infinity,hi=-Infinity;
+      const marker=key(a),scale=a.scale.value;
+      const v=new Float64Array(table.rows.length);
+      for(let i=0;i<v.length;i++){
+        const raw=table.rows[i][marker];
+        const x=Number.isFinite(raw)?GateMath.transform(raw,scale,dim):NaN;
+        v[i]=x;
+        if(Number.isFinite(x)){lo=Math.min(x,lo);hi=Math.max(x,hi)}
+      }
+      a.numbers=v;
+      if(lo===Infinity){lo=0;hi=1}
+      if(lo===hi){const pad=Math.abs(lo)*.05||.5;lo-=pad;hi+=pad}
+      a.lo=lo;a.hi=hi
+    }
+    const bins=X.bins=new Uint32Array(80);
+    let plotted=0;
+    for(let i=0;i<X.numbers.length;i++){
+      const x=X.numbers[i];
+      if(!Number.isFinite(x)||(two&&!Number.isFinite(Y.numbers[i])))continue;
+      plotted++;
+      bins[clamp(Math.floor((x-X.lo)/(X.hi-X.lo)*bins.length),0,bins.length-1)]++
+    }
+    X.plotted=plotted;density=null;
+    el('histMin').textContent=two?'':short(X.lo);
+    el('histMax').textContent=two?'':short(X.hi)
+  }
+  function resetPlot(){
+    autoText='';pairTouched=false;drag=null;
+    dim=two?2:1;
+    root.dataset.dim=dim;
+    el('gate1D').setAttribute('aria-pressed',String(!two));
+    el('gate2D').setAttribute('aria-pressed',String(two));
+    el('gate2D').disabled=names.length<2;
+    for(const id of ['gatePrev','gateNext'])el(id).disabled=names.length<=dim;
+    if(!names.length){state=null;if(active)onPreview(null);return}
+    if(two){
+      pairRule=table.defs.find(r=>r.pair&&GateMath.name(r)===pairKey());
+      const allow=canReplace(pairKey())||pairRule?.replace;
+      existingPair=base.binary.has(pairKey())&&!pairRule&&!allow;
+      const canCreate=GateData.canPair(base,pair(),!!allow);
+      pairBox.checked=!!pairRule||canCreate;
+      pairBox.disabled=!!pairRule||!canCreate||isLocked(pairKey());
+      el('pairName').textContent=pairKey();
+      el('pairName').title=existingPair?'Supplied column protected':pairRule?'Remove the applied pair with the trash button':pairKey()
+    }
+    for(const a of axes())restrict(a);
+    accent=links.find(l=>l.value===key(X))?.ch.color||GateData.binaryColors.positive;
+    root.style.setProperty('--pos',accent);
+    initPlot();update()
+  }
+  function configure(t,src,matched,editable,pick){
+    const fresh=base!==src,priorY=key(Y);
+    base=src;table=t;links=matched;names=editable;
+    if(fresh||names.length<2)two=false;
+    if(!two||!names.includes(key(X)))lock.checked=false;
+    fillMarkers(X,pick||names[0]);
+    fillMarkers(Y,priorY);
+    if(names.length)setup(X);
+    if(two)setup(Y);
+    resetPlot()
+  }
+  function focus(k){
+    if(!names.includes(k))return false;
+    two=false;lock.checked=false;
+    X.marker.value=k;setup(X);resetPlot();return true
+  }
+  function showPair(x,y){
+    if(!names.includes(x)||!names.includes(y)||x===y)return false;
+    two=true;lock.checked=false;X.marker.value=x;fillMarkers(Y,y);
+    setup(X);setup(Y);resetPlot();return true
+  }
+  function changeMode(pairMode){
+    if(pairMode===two||!names.length||pairMode&&names.length<2)return;
+    two=pairMode;lock.checked=false;
+    if(two){fillMarkers(Y,key(Y));setup(Y)}
+    resetPlot()
+  }
+  function changeMarker(a){
+    setup(a);
+    if(two&&a===X){
+      const old=key(Y);
+      fillMarkers(Y,old);
+      if(key(Y)!==old)setup(Y)
+    }
+    resetPlot()
+  }
+  function step(direction){
+    if(names.length<=dim)return;
+    const a=two?Y:X;
+    let i=names.indexOf(key(a));
+    do{i=(i+direction+names.length)%names.length}while(two&&names[i]===key(X));
+    a.marker.value=names[i];changeMarker(a)
+  }
+  function preview(){
+    if(!state?.valid)return null;
+    return two?{x:X.rule,y:Y.rule}:{x:X.rule}
+  }
+  function dirty(){
+    return !!(state&&!state.applied&&(pairTouched||axes().some(a=>a.modified&&a.rule!==a.saved)))
+  }
+  function publish(){
+    if(active)onPreview(two||dirty()?preview():null)
+  }
+  function setActive(enabled){
+    if(active===enabled)return;
+    active=enabled;
+    if(active){draw();publish()}else onPreview(null)
+  }
+  function equation(a){
+    const val=a.rule?.threshold;
+    const cut=Number.isFinite(val)?String(val):'…';
+    const rhs=a.scale.value==='cycif'?'exp('+cut+')':cut;
+    return a.output+(a.imported?' · Imported':' = '+key(a)+(a.op.value==='>'?' > ':' ≥ ')+rhs)
+  }
+  function classify(row){
+    const x=call(row,X);
+    if(!two||x==null)return x;
+    const y=call(row,Y);
+    return y==null?null:2*x+y
+  }
+  function update(){
+    for(const a of axes())a.rule=rule(a);
+    const valid=axes().every(a=>a.rule);
+    const createPair=two&&pairBox.checked&&!pairRule;
+    const applied=valid&&!createPair&&axes().every(a=>a.imported||a.rule===a.saved);
+    const counts=[0,0,0,0],count=table.rows.length;
+    let total=0;
+    if(valid){
+      for(const r of table.rows){
+        const i=classify(r);
+        if(i!=null){counts[i]++;total++}
+      }
+    }
+    state={valid,applied,counts,total,createPair};
+    el('gateRevert').hidden=!dirty();
+    for(const a of axes())if(!a.cut.disabled){
+      const units=a.scale.value==='cycif'?'Natural log cutoff':'Cutoff in raw measurement units';
+      a.cut.title=units+' · '+equation(a)
+    }
+    const form=el('formula');
+    form.textContent=two?key(X)+' × '+key(Y):equation(X);
+    form.title=axes().map(equation).join('  ·  ');
+    el('frequency').textContent=valid?pct(counts[two?3:1],total)+(two?' double positive':' positive'):'';
+    const details=[];
+    if(!valid)details.push(axes().some(a=>a.conflict)?'Output name already in use':'Enter a valid cutoff');
+    else {
+      if(!applied)details.push(autoText||'Preview');
+      if(total!==count)details.push(fmt(count-total)+' missing');
+      if(X.plotted<total)details.push(fmt(X.plotted)+' plotted');
+      for(const a of axes()){
+        if(a.imported)continue;
+        const f=pos(a);
+        if(!(f>=0&&f<=1))details.push(a.tag+' cutoff off plot')
+      }
+      if(!details.length)details.push(fmt(total)+' measured');
+      if(axes().some(a=>!a.cut.disabled))details.push(two?'Drag lines or intersection':'Drag to adjust')
+    }
+    hint.textContent=details.join(' · ');
+    hint.title=hint.textContent;
+    if(!two){
+      for(const [i,b] of [negative,positive].entries()){
+        b.disabled=!applied||!counts[i];
+        b.querySelector('b').textContent=valid?fmt(counts[i]):'—';
+        b.title=applied?'Select '+fmt(counts[i])+' cells':'Apply the gate before selecting cells'
+      }
+    }else {
+      quadrants.forEach((b,i)=>{
+        b.disabled=!valid||!counts[i];
+        b.querySelector('b').textContent=valid?fmt(counts[i]):'—';
+        b.querySelector('small').textContent=valid?pct(counts[i],total):'';
+        b.title='Select '+key(X)+(i&2?'+':'−')+' / '+key(Y)+(i&1?'+':'−')+' cells'
+      })
+    }
+    save.disabled=!valid;
+    save.textContent=two?(applied?(pairRule?'Show double positives':'Show X gate'):'Apply gates'):
+      (applied?'Show ':X.saved?'Update ':'Create ')+X.output;
+    save.title=applied?'Color by the applied gate':'Apply to this session. Save CSV writes the applied gates to disk.';
+    el('gateAuto').disabled=axes().every(a=>a.cut.disabled);
+    remove.hidden=two?!pairRule:!X.saved;
+    remove.disabled=two?isLocked(pairKey()):locked(X);
+    remove.title=two?'Remove '+pairKey():'Remove '+X.output+' and its dependent double gates';
+    draw();publish()
+  }
+  function apply(){
+    if(!state?.valid)return false;
+    const colorBy=two&&pairBox.checked?pairKey():X.output;
+    if(state.applied){onView(colorBy);return true}
+    const defs=table.defs.slice();
+    for(const a of axes()){
+      if(a.imported||a.rule===a.saved)continue;
+      const i=defs.findIndex(d=>d.marker===key(a));
+      if(i<0)defs.push(a.rule);else defs[i]=a.rule
+    }
+    if(state.createPair){
+      const d={pair:pair()};
+      if(canReplace(pairKey()))d.replace=true;
+      defs.push(d)
+    }
+    return onApply({defs,colorBy})
+  }
+  function removeCurrent(){
+    const marker=key(X);
+    const defs=table.defs.filter(d=>two?d!==pairRule:d.marker!==marker&&!d.pair?.includes(marker));
+    onApply({defs,colorBy:marker})
+  }
+  function revert(){
+    for(const a of axes())setup(a);
+    resetPlot()
+  }
+  function select(index){
+    if(!state?.valid)return;
+    const ids=[];
+    for(const r of table.rows)if(classify(r)===index)ids.push(r[table.key]);
+    onSelect(ids)
+  }
+  function autoGate(){
+    const bound=el('gateBound');
+    if(!bound.value||!bound.checkValidity()){settings.showModal();bound.focus();bound.reportValidity();return}
+    const failed=[];
+    let changed=false;
+    for(const a of axes()){
+      if(a.cut.disabled)continue;
+      const data=GateMath.sample(base,key(a),el('gateZero').checked);
+      const suggestion=GateMath.suggest(data,a.scale.value,dim,bound.valueAsNumber/100);
+      if(!suggestion){failed.push(key(a));continue}
+      a.suggestion=suggestion;a.modified=true;
+      a.cut.value=String(suggestion.threshold);
+      changed=true
+    }
+    if(failed.length)onError('No suggestion for '+failed.join(', ')+'. Check the plot scale and range of measured values.');
+    if(changed){autoText='Auto preview';update()}
+  }
+
+  // Canvas geometry is expressed in CSS pixels so hit testing works at any
+  // Windows display scale. Only the cached density map depends on the data.
+  const fit=(n,a)=>(n-a.lo)/(a.hi-a.lo);
+  const pos=a=>a.rule&&!a.imported?fit(GateMath.displayCut(a.rule,dim),a):NaN;
+  function region(canvas){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(canvas===hist)return {w,h,l:0,t:0,pw:w,ph:h};
+    const l=w<280?34:48,t=9;
+    return {w,h,l,t,pw:w-l-9,ph:h-t-21}
+  }
+  function renderDensity(w,h){
+    const cols=Math.ceil(w/2),rows=Math.ceil(h/2);
+    if(density?.width===cols&&density.height===rows)return density;
+    const bins=new Uint32Array(cols*rows);
+    let peak=1;
+    for(let i=0;i<X.numbers.length;i++){
+      const x=X.numbers[i],y=Y.numbers[i];
+      if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+      const ix=clamp(Math.floor(fit(x,X)*cols),0,cols-1);
+      const iy=clamp(Math.floor((1-fit(y,Y))*rows),0,rows-1);
+      peak=Math.max(peak,++bins[ix+iy*cols])
+    }
+    density=document.createElement('canvas');
+    density.width=cols;density.height=rows;
+    const ctx=density.getContext('2d'),pixels=ctx.createImageData(cols,rows);
+    const ramp=[[87,120,209],[63,194,237],[121,236,194],[255,220,100],[255,251,221]];
+    for(let i=0;i<bins.length;i++){
+      if(!bins[i])continue;
+      const z=Math.log(bins[i])/Math.log(Math.max(2,peak))*(ramp.length-1);
+      const j=Math.min(ramp.length-2,Math.floor(z)),f=z-j;
+      for(let k=0;k<3;k++)pixels.data[4*i+k]=ramp[j][k]*(1-f)+ramp[j+1][k]*f;
+      pixels.data[4*i+3]=255
+    }
+    ctx.putImageData(pixels,0,0);
+    return density
+  }
+  function draw(){
+    if(!state)return;
+    const canvas=two?scatter:hist;
+    const {w,h,l,t,pw,ph}=region(canvas);
+    if(pw<1||ph<1)return;
+    const dpr=window.devicePixelRatio||1;
+    const rw=Math.round(w*dpr),rh=Math.round(h*dpr);
+    if(canvas.width!==rw||canvas.height!==rh){canvas.width=rw;canvas.height=rh}
+    const ctx=canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#0e1118';ctx.fillRect(l,t,pw,ph);
+    const x=l+pw*pos(X),y=two?t+ph*(1-pos(Y)):NaN;
+    const right=l+pw,bottom=t+ph;
+    const inX=x>=l&&x<=right,inY=y>=t&&y<=bottom;
+    function line(ax,ay,bx,by,color,width=1){
+      ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;
+      ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke()
+    }
+    for(let i=1;i<4;i++){
+      const vx=l+pw*i/4,vy=t+ph*i/4;
+      line(l,vy,right,vy,'#ffffff10');
+      if(two)line(vx,t,vx,bottom,'#ffffff10')
+    }
+    if(two){
+      if(Number.isFinite(x)&&Number.isFinite(y)){
+        const xx=clamp(x,l,right),yy=clamp(y,t,bottom);
+        for(let i=0;i<4;i++){
+          ctx.fillStyle=qColors[i]+'12';
+          ctx.fillRect(i&2?xx:l,i&1?t:yy,i&2?right-xx:xx-l,i&1?yy-t:bottom-yy)
+        }
+      }
+      ctx.drawImage(renderDensity(pw,ph),l,t,pw,ph);
+      ctx.font='10px system-ui';ctx.fillStyle='#a2a8ba';
+      ctx.textAlign='right';ctx.textBaseline='middle';
+      for(let i=0;i<=2;i++){
+        ctx.fillText(short(Y.lo+(Y.hi-Y.lo)*i/2),l-6,bottom-ph*i/2,l-7)
+      }
+      ctx.textBaseline='top';
+      for(let i=0;i<=2;i++){
+        ctx.textAlign=['left','center','right'][i];
+        ctx.fillText(short(X.lo+(X.hi-X.lo)*i/2),l+pw*i/2,bottom+5,pw/3)
+      }
+    }else {
+      const peak=Math.max(1,...X.bins),width=pw/X.bins.length;
+      for(let i=0;i<X.bins.length;i++){
+        if(!X.bins[i])continue;
+        const height=Math.max(1,(ph-10)*X.bins[i]/peak);
+        ctx.fillStyle=(i+.5)*width>=x?accent:'#627390';
+        ctx.fillRect(i*width,bottom-height,Math.max(1,width-1),height)
+      }
+    }
+    if(!X.plotted){
+      ctx.textAlign='center';ctx.font='12px system-ui';ctx.fillStyle='#b1b6c5';
+      ctx.fillText('No values on this scale',l+pw/2,t+ph/2,pw)
+    }
+    for(const a of axes()){
+      if(!a.suggestion)continue;
+      const u=fit(a.suggestion.peak,a);
+      if(u<0||u>1)continue;
+      ctx.setLineDash([3,3]);
+      if(a===X)line(l+u*pw,t,l+u*pw,bottom,'#fff9');
+      else line(l,bottom-u*ph,right,bottom-u*ph,'#fff9');
+      ctx.setLineDash([])
+    }
+    if(inX){
+      const color=two?qColors[2]:qColors[3];
+      line(x,t,x,bottom,color,2);
+      ctx.fillStyle=color;ctx.beginPath();
+      ctx.moveTo(x-6,t);ctx.lineTo(x+6,t);ctx.lineTo(x,t+8);ctx.fill()
+    }
+    if(inY){
+      line(l,y,right,y,qColors[1],2);
+      ctx.fillStyle=qColors[1];ctx.beginPath();
+      ctx.moveTo(l,y-6);ctx.lineTo(l,y+6);ctx.lineTo(l+8,y);ctx.fill()
+    }
+    if(inX&&inY){
+      ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);
+      ctx.strokeStyle='#11151d';ctx.lineWidth=1.5;ctx.fillStyle='#fff';ctx.fill();ctx.stroke()
+    }
+  }
+  function coordinates(e){
+    const canvas=e.currentTarget,box=canvas.getBoundingClientRect();
+    const {l,t,pw,ph}=region(canvas);
+    const x=(e.clientX-box.left-l)/pw,y=1-(e.clientY-box.top-t)/ph;
+    const dx=Math.abs(pw*(x-clamp(pos(X),0,1))),dy=two?Math.abs(ph*(y-clamp(pos(Y),0,1))):Infinity;
+    let targets=axes().filter(a=>!a.cut.disabled);
+    if(targets.length===2&&(dx>10||dy>10||!Number.isFinite(dx+dy))){
+      if(!Number.isFinite(dx))targets=[X];
+      else if(!Number.isFinite(dy))targets=[Y];
+      else targets=[dx<=dy?X:Y]
+    }
+    return {targets,x,y}
+  }
+  function move(e){
+    const {targets,x,y}=coordinates(e);
+    if(!drag){
+      e.currentTarget.style.cursor=!targets.length?'default':targets.length>1?'move':targets[0]===X?'ew-resize':'ns-resize';
+      return
+    }
+    if(e.pointerId!==drag.id)return;
+    for(const a of drag.axes){
+      const v=clamp(a===X?x:y,0,1);
+      const value=GateMath.fromDisplay(a.lo+v*(a.hi-a.lo),a.scale.value,dim);
+      if(Number.isFinite(value))a.cut.value=String(+value.toPrecision(7));
+      a.suggestion=null;a.modified=true
+    }
+    autoText='';update()
+  }
+  for(const canvas of [hist,scatter]){
+    canvas.onpointerdown=e=>{
+      if(e.button!==0||drag)return;
+      const {targets}=coordinates(e);
+      if(!targets.length)return;
+      drag={axes:targets,id:e.pointerId};
+      canvas.setPointerCapture(e.pointerId);
+      move(e)
+    };
+    canvas.onpointermove=move;
+    canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{drag=null}
+  }
+  for(const a of [X,Y]){
+    a.marker.onchange=()=>changeMarker(a);
+    a.cut.oninput=a.op.onchange=()=>{
+      a.suggestion=null;autoText='';a.modified=true;update()
+    };
+    a.scale.onchange=()=>{
+      if(!a.imported){
+        const raw=a.rule?GateMath.rawCut(a.rule):NaN;
+        if(a.scale.value==='cycif'){
+          a.op.value='>';
+          a.cut.value=raw>0?String(Math.log(raw)):''
+        }else if(Number.isFinite(raw))a.cut.value=String(raw);
+        a.modified=true
+      }
+      a.suggestion=null;autoText='';restrict(a);initPlot();update()
+    }
+  }
+  lock.onchange=()=>{restrict(X);update()};
+  pairBox.onchange=()=>{pairTouched=true;update()};
+  positive.onclick=()=>select(1);negative.onclick=()=>select(0);
+  save.onclick=apply;remove.onclick=removeCurrent;
+  el('gateRevert').onclick=revert;
+  el('gate1D').onclick=()=>changeMode(false);
+  el('gate2D').onclick=()=>changeMode(true);
+  el('gatePrev').onclick=()=>step(-1);
+  el('gateNext').onclick=()=>step(1);
+  el('gateAuto').onclick=autoGate;
+  el('gateOptions').onclick=()=>settings.showModal();
+  el('gateOptionsClose').onclick=()=>{
+    const bound=el('gateBound');
+    if(bound.reportValidity())settings.close()
+  };
+  el('gateManage').onclick=onManage;el('gateWrite').onclick=onWrite;
+  el('exportAll').onclick=onExport;
+  document.addEventListener('keydown',e=>{
+    if(!active||!state||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||!root.getClientRects().length)return;
+    if(e.key==='Escape'&&dirty()&&(root.contains(e.target)||e.target===document.body)){
+      e.preventDefault();e.stopImmediatePropagation();revert();return
+    }
+    const typing=e.target.matches('input,select,textarea,[contenteditable]');
+    if(e.key==='Enter'&&!e.repeat&&(e.target===X.cut||e.target===Y.cut||!typing&&!e.target.closest('button'))){
+      e.preventDefault();
+      if(apply())step(1)
+    }else if(!typing&&['ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault();step(e.key==='ArrowLeft'?-1:1)
+    }
+  });
+  new ResizeObserver(draw).observe(root.querySelector('.ge-chart'));
+  return {configure,draw,focus,pair:showPair,setActive,preview,dirty,applied:()=>!!state?.applied}
+}

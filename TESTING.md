@@ -1,8 +1,30 @@
-# Mosaic Data 0.2.0 validation
+# Mosaic Data 0.3.0 validation
 
-The browser tests below ran on Linux in Chromium. The packaged launcher and the MATLAB client include local smoke tests. A Windows launcher check starts the executable without opening a browser.
+## Release checks
 
-| Area | Result for this build |
+The following checks ran against the packaged Exemplar-001 measurements and isolated working copies. These counts validate software behavior. They do not establish biological thresholds.
+
+| Check | Observed result |
+| --- | --- |
+| `node tests/gate_math.js` | Passed strict and inclusive boundaries, zeros, missing values, scale inversions, CyCIF `x > exp(gate)`, supplied booleans, conflicting output names, pair dependencies, reload and deterministic sampling. |
+| Exemplar-001 | At CD45 ≥ 1,500 and ECAD ≥ 1,500, 2,198 of 10,991 cells were CD45 positive and 5,907 were ECAD positive. Counts in X/Y order were 3,396 −/−, 5,397 −/+, 1,688 +/− and 510 +/+. |
+| Automatic estimates | With the zero filter and a 5% peak bound, 10,967 cells contributed to CD45 estimation. CyCIF suggestions were about 6.56634 in 1D and 6.57169 in 2D. Each uses the corresponding shifted log scale. This checks the JavaScript approximation, without asserting exact MATLAB kernel-density parity. |
+| `tests/test_writeback.py` | Passed direct writes, replacements, quoted CSV, TSV, stale-file rejection and rollback checks. Reopened all 10,991 Exemplar rows, checked all three output columns and all pre-existing fields, and compared the backup with the original bytes. |
+| Browser controls | Passed in Chromium on Linux for both stories with the full-resolution masks. Verified exact membership of all four quadrants, live edits, Lock X, gate approval, locking, removal, undo and redo, JSON round-trip and selection of a slide from a wide gate CSV. |
+| Overlay pixels | Compared all labeled pixels in 2D at X/Y cutoffs of 1,500/1,500 and 2,000/1,000. Both masks and both resolutions produced zero differences in 19,130,960 comparisons. Single and group gate colors passed 38,261,920 additional pixel checks. |
+| Saving in the viewer | Saved three times to an isolated working CSV, verified backups and replacement of imported calls, and refused a conflicting change. Tested browser-file writes with Chromium’s origin-private filesystem in place of the OS folder chooser. |
+| Source measurements | Verified every area, centroid and 131,892 channel means against the 12-channel Exemplar-001 OME-TIFF. All 10,991 CD45p calls agreed with the previously exported reference. |
+| Regression tests | Passed 19 Python unit tests, the image and mask reader suites, the original gate UI and API suites, geometry and selection checks, and the Python browser client. These local Linux checks did not run Windows, R or MATLAB. |
+
+## Windows release checks
+
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.3.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
+
+## Earlier regression coverage
+
+The previous release established the following baseline. The browser checks used Chromium on Linux. Native MATLAB and Windows testing remains separate from the model and bridge checks.
+
+| Area | Baseline |
 | --- | --- |
 | Synthetic gates | Checked all 656 CD3 calls against the source CSV. A 0.5 threshold yielded 164 positive, 491 negative and one missing. Equality, zero, missing values, a second CD8 gate and all-cell export passed. At 0.75 there were 116 CD3 positives. |
 | Linked data | Changed groups, waypoints and channel visibility. Verified linked columns, preserved CellIDs and hidden columns in the export. Tested histogram drag, live preview, removal, reload, normalized headers, source collisions and table replacement. |
@@ -21,12 +43,13 @@ The Exemplar checks use a registered field and a fresh segmentation of its publi
 
 ## Run checks
 
-Run from the project root in a separate development environment. The viewer itself needs none of the test dependencies.
+Run from the project root in a separate development environment with a current Node.js and Python. The viewer itself needs none of the test dependencies.
 
 ```sh
 python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
+node tests/gate_math.js
 python -m unittest discover -s tests -v
 python launcher/smoke.py --source .
 python tests/reader.py
@@ -35,6 +58,8 @@ python tests/integration.py
 python tests/clients_browser.py
 python tests/gates_browser.py
 python tests/gates_ui.py
+python tests/gating_v03.py
+python tests/gating_pixels.py
 ```
 
 Set CHROMIUM to an existing browser executable if needed. Set RSCRIPT to an Rscript executable with the [R client packages](R/README.md) to enable the shared R and Python browser test. To check the original registered image, obtain it from the [demo source list](demo/README.md) and run these extra commands.

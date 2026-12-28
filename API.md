@@ -69,11 +69,58 @@ The synthetic example accepts the following combined command.
 | --- | --- |
 | group | Exact name in dataset.groupNames. Sets the channel mix and colors. An explicit channels list in the same command overrides visibility. |
 | linkGroup | Boolean. Follow active channels in the table, gate list, scatter axes and inspector. Defaults to true. |
-| gates | Replace the complete list of session rules. Each marker must name an original numeric measurement with a finite threshold. An empty array removes all derived gates. Existing table columns are protected. |
+| gates | Replace the complete list of session rules. Each entry defines a single gate or a double-positive pair. An empty array clears derived gates. Locked definitions must remain unchanged. |
 | selectGate | Use CD3p or CD3p=1 for positives and CD3p=0 for negatives. Replaces the selection once after the browser applies the rules. Do not combine with ids. |
 | colorBy | Use an exact measurement or gate column, @group/intensity for an intensity mix or @group/gates for an additive positive-marker mix. |
 
-For each rule, marker ≥ threshold becomes 1 and lower values become 0. Missing measurements remain blank. The browser reports the applied group, linkGroup and gates alongside dataset.groupColumns, dataset.unmatchedChannels, dataset.binaryColumns and dataset.gateCounts. Counts are per output name with positive, negative and missing values. The original units are never converted to display brightness. Use **All cells · CSV** for the complete measurement table. The selection endpoint returns IDs only.
+### Single and paired gates
+
+Send this command to either Exemplar-001 story to select the 510 double-positive cells.
+
+```json
+{
+  "group": "Tissue",
+  "gates": [
+    {"marker": "CD45", "threshold": 1500},
+    {"marker": "ECAD", "threshold": 1500, "scale": "asinh", "op": ">="},
+    {"pair": ["CD45", "ECAD"]}
+  ],
+  "colorBy": "CD45pECADp",
+  "selectGate": "CD45pECADp"
+}
+```
+
+| Rule | Interpretation |
+| --- | --- |
+| `marker`, `threshold` | Exact source measurement name and a finite number. The output appends `p`. Defaults to `raw` and `>=`. |
+| `scale`, `op` | For `raw`, `ln`, `log10` and `asinh`, supply a cutoff in measurement units. Choose `>=` or `>`. With `cycif`, supply a natural-log cutoff. The only comparison is strict `measurement > exp(threshold)`. |
+| `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
+| `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
+
+Each rule creates one output. All rows are classified, regardless of the viewport or selection. A missing input yields a blank call, excluded from positive and negative selections and all quadrants. `selectGate="CD45pECADp=0"` selects **all three** measured quadrants other than double-positive. To select only double-negatives, use the − − button in the 2D editor or send explicit IDs.
+
+Wait for the browser to apply the revision, then inspect `state.gates`, `state.dataset.binaryColumns` and `state.dataset.gateCounts`. Counts per output include `positive`, `negative` and `missing`. The browser also reports `group`, `linkGroup`, `dataset.groupColumns` and `dataset.unmatchedChannels`. The selection endpoint returns IDs only.
+
+### Persistence and limits
+
+- Gate commands replace the full rule list in memory. Keep locked gates unchanged or unlock them in **Gate manager** first. An imported call has no known threshold. Explicitly include a replacement pair if a supplied double-positive column should be recalculated too.
+- Replacing the table with `POST table` resets locks and keeps only compatible user rules. Replacement permissions do not carry over to the new source. A different measurement table needs its own calibration.
+- The public v1 clients support defining gates, retrieving counts and selecting cells through an open viewer. Automatic estimation, manager review, threshold-file exchange and confirmed CSV write-back use the viewer UI. Pass your table as a writable local file path at launch to enable **Save CSV**. In-memory updates and bundled examples support separate exports. For the full workflow see [Save calls to your CSV](README.md#save-calls-to-your-csv).
+- Bridge write-back checks that the original file is unchanged, validates a complete set of unique positive uint32 IDs and creates a neighboring backup. Limits are 2,000,000 IDs, a 256 MiB JSON request and a 256 MiB resulting table. Use a regular local CSV or TSV with write access to the file and its directory. Linked files are excluded for the launch path. For files picked in the viewer, the request also contains the source text, so a large file may fit the viewer but exceed the combined request limit.
+
+### Reuse a set of thresholds
+
+In **Gate manager**, **Save gates.json** writes a versioned object with `gates`, `approved` and `locks`. Single rules use their marker names as review keys. Pairs use their complete output names. The viewer also accepts a bare list of rules. Loading a file uses the current table’s replacement permissions. To send rules through the API, pass just the `gates` array, stripping any `replace` flags unless you intend to replace matching calls.
+
+**Save gateTable.csv** exports one slide and the applied single thresholds. A multi-slide input may look like this.
+
+```csv
+slideName,CD45,ECAD
+slide-A,1500,1500
+slide-B,1800,1600
+```
+
+Use **Load gates**, select a row by slide name and choose the cutoff units. This example uses **Raw · x ≥ gate**. For natural-log gate tables choose **CyCIF · x > exp(gate)**. Blank and NaN cutoff cells are skipped. A CSV contains no pair definitions, review metadata or per-marker operators. Gate definition files must be smaller than 8 MiB. Imports replace the rule set on one active field. Use the manager’s Undo action to restore the prior set.
 
 ## Other languages
 
@@ -118,7 +165,7 @@ For either resolution of Exemplar-001, the following command displays CD45 measu
 
 The bridge accepts commands before a browser connects. Each accepted command returns `ok` and a `revision`. Selection changes from a script are available immediately. Browser changes propagate asynchronously. Wait for `ready` and `applied >= revision`, and check `error` before using a browser result. These fields describe applied settings. Tiles may still be drawing. HTTP 400 signals an invalid command. Dataset-specific errors appear in state.error after the browser processes the command.
 
-The viewer polls for changes, normally about four times per second and less often when hidden. It combines queued changes, keeping the most recent value per field. For separate navigation commands only the latest target is retained. Use one call for related changes. Wait between commands if you need an intermediate state. Exchanging a table replaces every row. Include the original columns and key when adding measurements. Large POST requests are limited to 256 MiB for tables and 32 MiB otherwise.
+The viewer polls for changes, normally about four times per second and less often when hidden. It combines queued changes, keeping the most recent value per field. For separate navigation commands only the latest target is retained. Use one call for related changes. Wait between commands if you need an intermediate state. Exchanging a table replaces every row. Include the original columns and key when adding measurements. Large POST requests are limited to 256 MiB for tables and write-back, and 32 MiB otherwise.
 
 ## Start without a client library
 
@@ -145,9 +192,13 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/sources.js | Image formats, display tiles, channel groups and waypoints. Add an image reader behind MosaicSources.open. |
 | src/mask-reader.js | Integer-label decoding. A reader supplies dimensions and an asynchronous read(x, y, width, height, step) returning row-major labels. |
 | src/data.js | Bounds and coordinate transforms, table parsing, ID joins and palettes. |
-| src/gates.js | Channel-to-column matching, binary rules, summary counts, group palettes and histogram controls. |
+| src/gate-math.js | Scale transforms, threshold units, sampling and automatic density estimates. |
+| src/gates.js | Matching, single and paired calls, summary counts and palettes. |
+| src/workbench.js | Interactive histogram, two-axis density plot, cutoff preview and selection. |
+| src/manager.js | Review, locking, undo and portable rule files. |
+| src/csv.js and writeback.py | Save review, browser folder access and guarded updates to the launch table. |
 | src/overlay.js | Label tile cache, contours, fills and full-resolution picking. |
 | src/app.js | One shared selection, camera, table, plot and session synchronization. |
 | matlab, python, R | Small clients using the same API. Additional clients need no changes to the renderer. |
 
-The routes changes, report and updated are internal to the browser protocol. Keep additive extensions backward compatible and change apiVersion for breaking changes.
+The routes changes, report, updated, compose and writeback are internal to the browser protocol. Keep additive extensions backward compatible and change apiVersion for breaking changes.

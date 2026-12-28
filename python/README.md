@@ -32,7 +32,20 @@ change = v.command(group='Lymphocytes', linkGroup=True,
 
 The browser computes this selection. Wait for `v.state()['applied'] >= change['revision']` and an empty `error`, then run `v.get_selection()`. This example selects 2,198 of 10,991 rows. To select the negative rows once, call `v.select_gate('CD45p=0')`.
 
-`v.set_gates([...])` replaces all user-defined gates. Use one finite threshold per marker. Values at or above the threshold are positive. Missing measurements belong to neither selection. To clear the definitions, pass `v.set_gates([])`. You can also try the synthetic example by running `python bridge.py --synthetic` and attaching to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+`v.set_gates([...])` replaces all user-defined gates. Use one finite threshold per marker. By default, values at or above the threshold are positive. Missing measurements belong to neither selection. To clear the definitions, pass `v.set_gates([])`. You can also try the synthetic example by running `python bridge.py --synthetic` and attaching to its URL. Use group `T cells`, marker `CD3`, threshold `0.5` and output `CD3p`.
+
+## Select double-positive cells
+
+On the same Exemplar-001 table, apply both single gates and their AND. Once the browser applies this revision, the selection contains 510 cells.
+
+```python
+rules = [{'marker': 'CD45', 'threshold': 1500},
+         {'marker': 'ECAD', 'threshold': 1500},
+         {'pair': ['CD45', 'ECAD']}]
+change = v.command(group='Tissue', gates=rules, selectGate='CD45pECADp')
+```
+
+For a strict cutoff use `op` set to `>`. In `cycif` scale the threshold is a natural logarithm and the comparison is always strict. See [single and paired gates](../API.md#single-and-paired-gates) for the rule format. API commands change the session. To save calls to the source CSV, launch with a writable table path and use **Save CSV** in the viewer. Bundled demos and in-memory tables support separate exports.
 
 End the example session with `v.close()`.
 

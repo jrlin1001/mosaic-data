@@ -14,14 +14,17 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 
+import writeback
+
 ROOT = Path(__file__).resolve().parent
-VERSION = '0.2.0'
-TABLE_LIMIT = 256 * 1024**2
+VERSION = '0.3.0'
+TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
 ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'mask-reader.js',
-    'sources.js', 'style.css', '400Regular.woff', '700Bold.woff')}
+    'sources.js', 'style.css', '400Regular.woff', '700Bold.woff',
+    'workbench.js', 'workbench.css', 'manager.js', 'manager.css', 'csv.js', 'gate-math.js')}
 ASSETS['codecs.js'] = ROOT / 'vendor/mosaic/codecs.js'
 
 
@@ -62,18 +65,37 @@ def check_ids(a):
 
 def check_gates(value):
     require(isinstance(value, list), 'Expected an array of gate definitions.')
-    markers = set()
+    outputs = set()
     gates = []
+    def name(v):
+        require(isinstance(v, str) and v.strip(), 'Expected a marker name.')
+        return v.strip()
     for item in value:
-        require(isinstance(item, dict) and set(item) == {'marker', 'threshold'},
-                'Each gate requires marker and threshold.')
-        marker = item['marker']
-        require(isinstance(marker, str) and marker.strip(), 'Expected a marker name.')
-        marker = marker.strip()
-        require(marker.casefold() not in markers, 'Duplicate gate marker: ' + marker)
-        require(is_number(item['threshold']), 'Expected a finite numeric threshold.')
-        markers.add(marker.casefold())
-        gates.append(dict(marker=marker, threshold=item['threshold']))
+        require(isinstance(item, dict), 'Expected a gate object.')
+        require(type(item.get('replace', False)) == bool, 'replace must be a boolean.')
+        if 'pair' in item:
+            require(set(item) <= {'pair','replace'} and isinstance(item['pair'], list)
+                    and len(item['pair']) == 2, 'Supply two marker names for a double gate.')
+            a, b = map(name, item['pair'])
+            require(writeback.normal(a) != writeback.normal(b), 'Choose two different markers.')
+            output = a + 'p' + b + 'p'
+            rule = dict(item, pair=[a, b])
+        else:
+            require(set(item) <= {'marker','threshold','op','scale','replace'}
+                    and {'marker','threshold'} <= set(item), 'A single gate needs a marker and threshold.')
+            marker = name(item['marker'])
+            require(is_number(item['threshold']), 'Expected a finite numeric threshold.')
+            require(item.get('scale','raw') in ('raw','ln','log10','asinh','cycif'), 'Unknown gate scale.')
+            require(item.get('op','>') in ('>','>='), 'Unknown gate comparison.')
+            if item.get('scale') == 'cycif':
+                require(item.get('op','>') == '>', 'CyCIF uses a strict > comparison.')
+                require(item['threshold'] <= math.log(sys.float_info.max)
+                        and math.exp(item['threshold']) > 0, 'CyCIF threshold out of range.')
+            output = marker + 'p'
+            rule = dict(item, marker=marker)
+        require(writeback.normal(output) not in outputs, 'Duplicate gate output: ' + output)
+        outputs.add(writeback.normal(output))
+        gates.append(rule)
     return gates
 
 
@@ -140,6 +162,11 @@ class Session:
             self.settings['demoGate'] = PREVIEW_GATE
         if config.get('bounds'):
             self.settings['bounds'] = bounds(config['bounds'], True)
+        table = self.files.get('table')
+        if (table and table not in (sample()['table'], sample(synthetic=True)['table'])
+                and not config.get('temporaryTable') and not Path(config['table']).expanduser().is_symlink()
+                and writeback.eligible(table)):
+            self.settings.update(writableCsv=True, csvRevision=writeback.revision(table))
         self.lock = threading.RLock()
         self.updated = None
         self.token = secrets.token_urlsafe(24)
@@ -171,6 +198,8 @@ class Session:
 
     def post(self, route, data):
         require(isinstance(data,dict), 'Expected a JSON object.')
+        if route == 'compose':
+            return writeback.compose(data)
         with self.lock:
             if route in ('selection','command'):
                 if route == 'selection':
@@ -182,7 +211,21 @@ class Session:
                 header = next(csv.reader(io.StringIO(content.lstrip('\ufeff'))), [])
                 require(len(header)>0, 'Missing CSV header.')
                 self.updated = content.encode('utf-8')
+                self.settings.pop('writableCsv', None)
+                self.settings.pop('csvRevision', None)
                 return self.accept({'tableRevision': self.state['revision']+1})
+            if route == 'writeback':
+                require(self.settings.get('writableCsv') and self.updated is None,
+                        'This table cannot be updated in place. Choose Save As.')
+                require(data.get('revision') == self.settings['csvRevision'],
+                        'The CSV revision has changed. Reopen the file before saving.')
+                try:
+                    result = writeback.save(self.files['table'], self.settings['idColumn'], data)
+                except OSError as exc:
+                    raise ValueError('Could not save the table. Check file permissions, '
+                                     'free space and other open applications, or choose Save As.') from exc
+                self.settings['csvRevision'] = result['revision']
+                return result
             if route == 'report':
                 # A late browser report may never roll back a command from a client.
                 st = self.state
@@ -278,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         route=url.path[len(server.prefix):] or 'index.html'
         if self.command=='POST':
             length=int(self.headers.get('Content-Length','0'))
-            if length<0 or length>(TABLE_LIMIT if route=='table' else 32*1024**2):
+            if length<0 or length>(TABLE_LIMIT if route in ('table','writeback','compose') else 32*1024**2):
                 self.close_connection=True
                 return self.reply(dict(error='Request too large.'),413)
             require(self.headers.get_content_type()=='application/json','Expected application/json.')
@@ -290,7 +333,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self.reply(s.post(route,data))
         if route in ASSETS: return self.send_file(ASSETS[route], True)
-        if route=='config':return self.reply(dict(**s.settings,inputs=describe(s.files)))
+        if route=='config':
+            with s.lock:
+                config=dict(**s.settings,inputs=describe(s.files))
+            return self.reply(config)
         if route=='version':return self.reply(dict(version=VERSION,apiVersion=1))
         if route=='updated' and s.updated is not None: return self.reply(s.updated,mime='text/csv; charset=utf-8')
         if route in ('state','selection','changes'):
@@ -353,6 +399,10 @@ def main():
                 'Use demo switches without a story or session configuration.')
         if args.config:
             config=json.loads(args.config.read_text(encoding='utf-8-sig'))
+            # The language clients stage in-memory tables in their private session folder.
+            if (config.get('table') and args.config.parent.name.startswith('mosaic-data-')
+                    and Path(config['table']).resolve() == args.config.resolve().parent / 'cells.csv'):
+                config['temporaryTable'] = True
         elif args.story:
             config=dict(story=args.story,mask=args.mask,nuclei=args.nuclei,table=args.table,idColumn=args.id_column,colorBy=args.color_by,bounds=args.bounds)
         else:

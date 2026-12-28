@@ -52,7 +52,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.2.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.3.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -124,7 +124,7 @@ $('openNow').onclick=()=>load(async()=>{
   const files={};
   for(const k of ['story','mask','nuclei','table'])files[k]=$(k+'File').files[0];
   invariant(files.story,'Choose the local story or image first.');
-  return {...files,idColumn:$('keyField').value.trim(),bounds:boundsInput('bounds')}
+  return {...files,fromBrowser:true,idColumn:$('keyField').value.trim(),bounds:boundsInput('bounds')}
 });
 $('tryDemo').onclick=$('demoSynthetic').onclick=()=>load(()=>configured('synthetic'));
 $('demoFull').onclick=()=>load(async()=>{
@@ -141,7 +141,10 @@ async function load(provider,initial=false){
     invariant(!c.table||c.table.size<=256*1024**2,'Reduce the measurement table to 256 MiB or less.');
     const [im,cell,nucleus,t]=await Promise.all([MosaicSources.open(c.story),
       c.mask?MosaicMasks.open(c.mask):null,c.nuclei?MosaicMasks.open(c.nuclei):null,
-      c.table?c.table.text().then(text=>measurements(text,c.idColumn,c.table.name)):measurements(null)]);
+      c.table?c.table.arrayBuffer().then(async bytes=>{
+        if(c.fromBrowser)c.csvRevision=await csvDigest(bytes);
+        return measurements(new TextDecoder().decode(bytes),c.idColumn,c.table.name)
+      }):measurements(null)]);
     invariant(!cell||!nucleus||(cell.width===nucleus.width&&cell.height===nucleus.height),'Both label masks must use the same source dimensions.');
     const map=registration(im,cell||nucleus,c.bounds);
     const source=GateData.source(t,im.channels);
@@ -208,7 +211,7 @@ $('alignment').onclick=()=>{
 };
 $('applyBounds').onclick=()=>{
   try{
-    const b=boundsInput('reframe');g=registration(image,rasters[mask],b);cfg.bounds=b;missing.clear();
+    const b=boundsInput('reframe');g=registration(image,rasters[mask],b);cfg.bounds=b;missing.clear();if(gating)updatePreview(editor.preview());
     syncAlignment();$('notes').close();refresh();redraw()
   }catch(e){put('alignError',e.message)}
 };
@@ -251,6 +254,7 @@ function visit(i){
   redraw();reportSoon()
 }
 function setTable(t,preferred=''){
+  manager.reset();writer.reset();gateView='gates';previewLayer=null;heat=null;
   table=t;sort=t.key;order=1;only=false;missing.clear();syncAlignment();$('search').value='';
   $('mode').querySelector('[value="center"]').disabled=!t.xy;
   if(!t.xy&&$('mode').value==='center'&&overlay)$('mode').value='outline';
@@ -269,23 +273,97 @@ function brighten(name){
   if(+$('alpha').value<65)$('alpha').value=72;
   changeColor();showMasks()
 }
-function editGate(k,threshold){
-  try{
-    const defs=table.defs.filter(rule=>rule.marker!==k);
-    if(threshold!=null)defs.push({marker:k,threshold});
-    const t=GateData.derive(baseTable,defs);
-    if(cfg.demoGate?.marker===k)cfg.demoGate=null;
-    lastError='';table=t;
-    const color=threshold==null?($('color').value===k+'p'?k:$('color').value):k+'p';
-    bindData(color);
-    if(threshold!=null)brighten(color)
-  }catch(e){warn(e)}
+const current=()=>({table,base:baseTable,cfg,image});
+const exportAll=()=>downloadRows(table.index.keys(),'cells');
+const writer=csvWriter({get:current,json,onExport:exportAll,toast,onSaved:reportSoon});
+const manager=gateManager({get:current,onEdit:openRule,onRender:renderRules,onWrite:saveCsv,toast,
+  dirty:()=>editor.dirty()});
+function saveCsv(){writer.open(editor.dirty())}
+function openRule(d){
+  const keys=d.pair||[d.marker], show=()=>d.pair?editor.pair(...keys):editor.focus(d.marker);
+  panel(false,true);
+  if(show())return;
+  const group=image.groups.findIndex(gr=>{
+    const visible=image.channels.map((c,i)=>({...c,on:gr.mix[i]?.on}));
+    const links=GateData.linked(table,visible).links;
+    return keys.every(k=>links.some(l=>l.value===k))
+  });
+  if(group>=0){changeGroup(group);bindData();if(show())return}
+  linkGroup=false;bindData();show()
 }
-function pickGate(output){
-  selected=new Set(GateData.select(table,output));only=false;clickCount++;
+function renderRules(defs,color){
+  const next=GateData.derive(baseTable,defs);
+  cfg.demoGate=null;lastError='';table=next;
+  bindData(color??$('color').value);
+  if(color&&table.cols.includes(color))brighten(color)
+}
+function pickGate(ids){
+  selected=new Set(ids);only=false;clickCount++;
   $('search').value='';setOn($('raw'),raw=false);refresh()
 }
-const editor=gateEditor({el:$,onApply:editGate,onSelect:pickGate,onView:brighten});
+const editor=gateEditor({el:$,onApply:({defs,colorBy})=>manager.apply(defs,colorBy),onSelect:pickGate,onView:k=>{standardLayer();brighten(k)},
+  onPreview:updatePreview,onExport:exportAll,onManage:manager.open,onWrite:saveCsv,onError:warn,
+  isLocked:manager.isLocked,canReplace:manager.canReplace});
+$('manageGates').onclick=manager.open;
+let gateView='gates',previewLayer=null,heat=null;
+function standardLayer(){
+  if(gating){gateView='gates';updatePreview(null)}
+}
+function updatePreview(p){
+  if(gating&&gateView!=='gates'&&!p)p=editor.preview();
+  const bar=$('gateViews'),legend=$('gateLegend'),key=$('previewKey');
+  key.replaceChildren();key.hidden=true;
+  bar.hidden=!gating||!table.rows.length||(!overlay&&!table.xy);
+  previewLayer=null;heat=null;legend.hidden=true;
+  if(!bar.hidden){
+    for(const btn of bar.querySelectorAll('button')){
+      setOn(btn,btn.dataset.view===gateView);
+      btn.disabled=btn.dataset.view==='density'&&!table.xy
+    }
+    const x=p?.x,y=p?.y;
+    if(x){
+      const value=rule=>{
+        if(!rule.imported)return r=>GateMath.call(r[rule.marker],rule);
+        const k=[...table.binary].find(([,d])=>d.marker===rule.marker)?.[0];
+        return r=>GateData.status(table,k,r)
+      };
+      const xv=value(x),yv=y&&value(y);
+      function category(r){
+        if(!r)return 4;
+        const a=xv(r),b=y?yv(r):0;
+        return a==null||b==null?4:a+b*2
+      }
+      const positive=y?'#39d9a0':matched.links.find(l=>l.value===x.marker)?.ch.color||GateData.binaryColors.positive;
+      const colors=['#617494',positive,'#ff6985','#ffdc69','#988b9c'],bytes=colors.map(rgb);
+      const title=x.marker+(y?' × '+y.marker:'');
+      if(gateView==='density'&&table.xy){
+        heat=gateHeat(table.rows,r=>hasPoint(r)&&category(r)===(y?3:1),pos,image);
+        legend.textContent=title+' · '+(y?'double-positive':'positive')+' density · relative'
+      }else if(gateView==='intensity'){
+        previewLayer=paletteFor(table,x.marker);
+        legend.textContent=x.marker+' · intensity'
+      }else{
+        previewLayer={bytes:id=>bytes[category(table.index.get(id))],color:id=>colors[category(table.index.get(id))]};
+        legend.textContent=title+' · '+(editor.applied()?'Gates':'Preview');
+        const labels=y?['− −','+ −','− +','+ +']:['Negative','Positive'];
+        labels.forEach((text,i)=>{
+          const dot=uiTag('i',null,'key'),label=uiTag('span',text);
+          dot.style.setProperty('--c',colors[i]);label.prepend(dot);key.append(label)
+        })
+      }
+      if(gateView!=='gates'){
+        const bar=uiTag('i',null,'heatbar '+gateView);key.append('Low',bar,'High')
+      }
+      key.hidden=false;legend.hidden=false
+    }else if(gateView!=='gates'){
+      legend.textContent='Set a valid threshold first';legend.hidden=false
+    }
+  }
+  overlay?.invalidate();redraw()
+}
+for(const btn of $('gateViews').querySelectorAll('button'))btn.onclick=()=>{
+  gateView=btn.dataset.view;updatePreview(editor.preview());showMasks()
+};
 function bindData(preferred,reset=false){
   const last=$('color').value,prev=matched;
   matched=groupData();
@@ -303,7 +381,7 @@ function bindData(preferred,reset=false){
   const choices=follows?unique([...panelMarkers,...matched.cols.filter(k=>nums.includes(k))]):nums;
   const axes=choices.length>1?choices:unique([...choices,...nums]);
   const pickMarker=!reset&&editable.includes($('marker').value)?$('marker').value:editable[0];
-  $('gateTab').disabled=!editable.length;
+  $('gateTab').disabled=!editable.length;$('manageGates').disabled=!all.length&&!table.binary.size;
   $('gateCount').hidden=!table.binary.size;put('gateCount',table.binary.size);
   editor.configure(table,baseTable,matched.links,editable,pickMarker);
   const old=[$('xCol').value,$('yCol').value];
@@ -334,7 +412,7 @@ function bindData(preferred,reset=false){
     if(!item)continue;
     label.dataset.linked=item.value||item.gate;
     label.title='Color by '+label.dataset.linked;
-    label.onclick=()=>brighten(label.dataset.linked)
+    label.onclick=()=>{standardLayer();brighten(label.dataset.linked)}
   }
   if((scatter&&$('plotTab').disabled)||(gating&&$('gateTab').disabled))panel(false);
   changeColor();renderGrid();refresh()
@@ -365,7 +443,7 @@ function showMasks(){
   if(!visible)$('visible').click();if(raw)$('raw').click();refreshLayer()
 }
 for(const k of ['cell','nucleus'])$(k).onclick=()=>{changeMask(k);showMasks();inspect()};
-$('color').oninput=()=>{changeColor();showMasks()};
+$('color').oninput=()=>{standardLayer();changeColor();showMasks()};
 $('mode').oninput=$('alpha').oninput=showMasks;
 $('visible').onclick=()=>{visible=!visible;setOn($('visible'),visible);if(raw)$('raw').click();refreshLayer()};
 $('raw').onclick=()=>{raw=!raw;setOn($('raw'),raw);redraw();reportSoon()};
@@ -425,11 +503,12 @@ function paint(){
   ctx.setTransform(new DOMMatrix().scale(dpr).multiply(matrix));
   const result=image.draw(ctx,{...view,scale:view.scale*dpr},mix,redraw);
   if(result.missing&&lastMissing!==image.lastError){lastMissing=image.lastError;warn(Error(image.lastError||'Missing source tiles.'))}
-  const mode=$('mode').value;
+  const mode=$('mode').value,colors=previewLayer||palette;
   let pending=result.waiting;
   if(!raw){
     const before=missing.size;
-    if(overlay)pending+=overlay.draw(ctx,view,g,{mode,visible,opacity:+$('alpha').value/100,palette,matched:table.index,missing,selected});
+    if(visible&&heat){ctx.save();ctx.globalAlpha=+$('alpha').value/100;ctx.drawImage(heat,0,0,image.width,image.height);ctx.restore()}
+    if(overlay)pending+=overlay.draw(ctx,view,g,{mode,visible:visible&&!heat,opacity:+$('alpha').value/100,palette:colors,matched:table.index,missing,selected});
     if(missing.size!==before){
       if(!before){
         syncAlignment();
@@ -441,10 +520,10 @@ function paint(){
       ctx.save();
       for(const row of table.rows){
         if(!hasPoint(row))continue;
-        const id=idOf(row),pick=selected.has(id);if(!visible&&!pick)continue;
+        const id=idOf(row),pick=selected.has(id);if((!visible||heat)&&!pick)continue;
         const [x,y]=pos(row);if(x<view.x||x>view.x+view.w||y<view.y||y>view.y+view.h)continue;
         ctx.globalAlpha=pick?1:+$('alpha').value/100;
-        ctx.fillStyle=pick?'#ffe176':palette.color(id);
+        ctx.fillStyle=pick?'#ffe176':colors.color(id);
         ctx.beginPath();ctx.arc(x,y,(pick?4:2.1)/z,0,Math.PI*2);ctx.fill()
       }
       ctx.restore()
@@ -630,7 +709,7 @@ function downloadRows(ids,name){
   a.href=URL.createObjectURL(new Blob([csvRows(table,ids)],{type:'text/csv;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
 $('export').onclick=()=>downloadRows(selected,'selection');
-$('exportAll').onclick=()=>downloadRows(table.index.keys(),'cells');
+
 const frac=(r,k)=>{const [lo,hi]=table.ranges.get(k);return (r[k]-lo)/(hi-lo||1)};
 function togglePanel(open){$('drawer').classList.toggle('shut',!open);$('collapse').setAttribute('aria-expanded',open)}
 $('collapse').onclick=()=>togglePanel($('drawer').classList.contains('shut'));
@@ -641,6 +720,8 @@ function panel(showPlot,showGates=false){
  for(const [id,on] of [['plotTab',scatter],['gateTab',gating],['gridTab',!scatter&&!gating]]){
    $(id).classList.toggle('active',on);setOn($(id),on)
  }
+ editor.setActive(gating);
+ if(!gating){gateView='gates';updatePreview(null)}
  if(scatter)schedulePlot();else if(gating)editor.draw();else refresh(one()?idOf(one()):null)
 }
 $('gridTab').onclick=()=>panel(false);$('plotTab').onclick=()=>panel(true);
@@ -662,7 +743,9 @@ function drawPlot(){
   pc.textAlign='center';pc.fillText(tick(k,t),x,H-6);
   pc.textAlign='right';pc.fillText(tick(l,t),px(0)-7,y+3)
  }
- for(const {marker,threshold} of table.defs){
+ for(const rule of table.defs){
+   if(rule.pair)continue;
+   const marker=rule.marker,threshold=GateMath.rawCut(rule);
    if(marker!==k&&marker!==l)continue;
    const [min,max]=table.ranges.get(marker),f=(threshold-min)/(max-min);
    if(!(f>=0&&f<=1))continue;
@@ -695,7 +778,15 @@ plot.onpointerup=e=>{
 };
 plot.onpointercancel=()=>{brush=null;schedulePlot()};
 document.onkeydown=e=>{
- if($('notes').open||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(document.querySelector('dialog[open]'))return;
+ if((e.ctrlKey||e.metaKey)&&table.rows.length){
+   const key=e.key.toLowerCase();
+   if(key==='s'){e.preventDefault();saveCsv();return}
+   if(!/INPUT|TEXTAREA/.test(e.target.tagName)&&['z','y'].includes(key)){
+     e.preventDefault();manager.step(key==='y'||e.shiftKey);return
+   }
+ }
+ if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
  const id=({f:'expand',m:'raw','+':'plus','=':'plus','-':'minus','0':'fit',escape:document.body.classList.contains('max')?'expand':'clear'})[e.key.toLowerCase()];
  if(id){e.preventDefault();$(id).click()}
 };
@@ -708,7 +799,7 @@ function stateReport(){
     maskSize:overlay?[overlay.reader.width,overlay.reader.height]:null,bounds:g.bounds,
     scale:[g.kx,g.ky],alignment:g.source,rows:table.rows.length,idColumn:table.key,columns:table.cols,
     groupNames:image.groups.map(gr=>gr.name),groupColumns:matched.cols,unmatchedChannels:matched.unmatched,
-    binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
+    written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
   return {seen:revision,view,dataset,ready:!!image,error:lastError}
@@ -733,7 +824,7 @@ async function apply(cmd,restoreDemo=false){
   }
   if(cmd.tableRevision||cmd.gates!==undefined){
     // A replacement table can inherit user rules, never the preview's sample cutoff.
-    const defs=cmd.gates??table.defs.filter(d=>d.marker!==cfg.demoGate?.marker&&GateData.allowed(src,d.marker));
+    const defs=cmd.gates??GateData.compatible(src,table.defs.filter(d=>!cfg.demoGate||d.marker!==cfg.demoGate.marker));
     dropped=!cmd.gates&&defs.length!==table.defs.length;
     next=GateData.derive(src,defs)
   }
@@ -755,6 +846,7 @@ async function apply(cmd,restoreDemo=false){
       (cmd.colorBy===intensity&&active.links.some(l=>GateData.markers(src).includes(l.value)));
     invariant(valid,'Unknown or unavailable color column '+cmd.colorBy+'.')
   }
+  if(cmd.gates&&!cmd.tableRevision)manager.check(next.defs);
   if(!restoreDemo&&(cmd.gates||cmd.tableRevision))cfg.demoGate=null;
   if(way)visit(cmd.waypoint);
   if(group!=null)changeGroup(group);
@@ -764,13 +856,16 @@ async function apply(cmd,restoreDemo=false){
   if(cmd.mode)$('mode').value=cmd.mode;
   if(cmd.opacity!=null)$('alpha').value=Math.round(cmd.opacity*100);
   if(cmd.tableRevision){
+    cfg={...cfg,fromBrowser:false,writableCsv:false,table:null,csvRevision:null};
     baseTable=src;setTable(next,cmd.colorBy??$('color').value);
     if(dropped)toast('Demo or incompatible gates were removed for the new table.')
   }else if(next!==table||group!=null||way||names||cmd.linkGroup!=null){
-    table=next;bindData(cmd.colorBy)
+    table=next;if(cmd.gates)manager.external();
+    bindData(cmd.colorBy)
   }else if(cmd.colorBy!=null){
     $('color').value=cmd.colorBy;changeColor()
   }
+  if(cmd.colorBy!=null)standardLayer();
   if(nextIDs){selected=new Set(nextIDs);only=false;$('search').value='';clickCount++}
   if(cmd.imageOnly!=null)raw=cmd.imageOnly;else if(nextIDs||cmd.colorBy||cmd.mask)raw=false;
   if(cmd.visible!=null)visible=cmd.visible;
@@ -783,9 +878,9 @@ async function apply(cmd,restoreDemo=false){
 async function sync(initial=false){
   if(stopped)return;
   try{
-    if(loading)return;
+    if(loading||writer.busy())return;
     const changes=await json('changes?after='+revision);
-    if(loading)return;
+    if(loading||writer.busy())return;
     if(initial||changes.revision!==revision){
       clearTimeout(reportTimer);applying=true;revision=changes.revision;
       try{
@@ -795,7 +890,7 @@ async function sync(initial=false){
           const state=await json('state');
           // A user file can share the preview's title. Only restore its example
           // gate on the bundled table, never on a different launch or old CSV.
-          if(state.ready&&state.dataset?.title===image.title&&(!state.dataset.demoGate||cfg.demoGate)){
+          if(state.ready&&!state.dataset?.written&&!state.dataset?.browserFile&&state.dataset?.title===image.title&&(!state.dataset.demoGate||cfg.demoGate)){
             const cmd={ids:state.ids,colorBy:state.colorBy,tableRevision:state.dataset.demoGate?0:state.tableRevision};
             for(const k of ['opacity','visible','imageOnly','group','linkGroup','gates','channels','waypoint','viewport'])if(state[k]!=null)cmd[k]=state[k];
             if(overlay)cmd.mask=state.mask;
