@@ -1,12 +1,23 @@
 # Mosaic Data 0.2.0
 
-Explore a multiplex image, segmentation masks and single-cell measurements together. Changing channel groups updates the data view. Threshold a marker to create a binary column such as **CD3p**, see the calls on the tissue and retrieve selected CellIDs from MATLAB, Python or R. The original files stay unchanged.
+Explore a multiplex image, segmentation masks and single-cell measurements together. Changing channel groups updates the data view. Threshold a marker to create a binary column such as **CD45p**, see the calls on the tissue and retrieve selected CellIDs from MATLAB, Python or R. The original files stay unchanged.
 
-## Start with synthetic data
+## Start with Exemplar-001
 
-**Windows x64** — Extract the entire portable ZIP and double-click **MosaicData.exe**. Keep its console open. It includes the Python runtime and opens your default browser. Current Edge or Chrome is recommended. The launcher is unsigned and native Windows execution remains unverified.
+**Windows x64** — Download the [portable Windows package](https://github.com/jrlin1001/mosaic-data/releases/download/v0.2.0/Mosaic-Data-0.2.0-Win64.zip). Extract the entire folder and double-click **MosaicData.exe**. Keep its console open while viewing. Python is bundled and the unsigned launcher opens the viewer in your default browser. Use a current version of Edge or Chrome.
 
 **GitHub checkout or source archive** — In the project folder, run `python bridge.py` with Python 3.9+ and a modern browser. Use `python3` if needed. No external viewer packages or data downloads are required.
+
+### Inspect CD45p on a low-resolution story
+
+1. The **4× preview** opens the 628 × 785 [MCMICRO Exemplar-001](demo/README.md) story. The whole-cell and nuclear masks are both 2,511 × 3,139. The table contains 10,991 whole-cell measurements for each marker, computed from the original 16-bit image.
+2. Under **Gates**, the editable example **CD45 ≥ 1,500** creates **CD45p**. Click **Positive** to select 2,198 cells (20.0%) or **Negative** for the other 8,793. This is a software demonstration. Choose a calibrated cutoff for your own data.
+3. In **Cells**, switch from **Tissue** to **Lymphocytes**. CD45 and CD45p stay together. **Myeloid** hides both while retaining your selection. Switching to nuclear masks changes the displayed boundaries and keeps the same whole-cell values.
+4. Return to **Tissue**. Under **Gates**, choose **CD45**, change the threshold to `2000` and click **Update CD45p**. Click **Positive** again to select the new 927-cell population. **All cells · CSV** exports all measurements and the current gate. Open **Files → 4× preview** to reset the example.
+
+### Try the synthetic CD3 demo
+
+Choose **Files → Synthetic gates** or run `python bridge.py --synthetic`.
 
 1. The [synthetic immune field](demo/synthetic/README.md) opens in **T cells**. The **Gates** panel shows a CD3 threshold of 0.5. CD3p is 1 at or above the threshold, 0 below and blank when CD3 is missing. Cell 1 is exactly 0.5. The example threshold is for simulated data only.
 2. Click **Positive** to select 164 cells. Open **Cells** and click the selected count to restrict the table. The original CD3 measurement and CD3p result appear together. **Negative** selects 491 cells. The one missing value belongs to neither population. Percentages use measured cells as the denominator.
@@ -21,15 +32,15 @@ Drag the image to pan, scroll to zoom, click a label to select and Shift-click t
 
 Exact channel and column names have priority. A unique match ignoring case, spaces, underscores, hyphens and periods also works. CD3 and CD3e are distinct. Unmatched channels are listed in the sidebar. When nothing matches, all columns stay available. The linked table includes the ID, active measurements, matching binary columns, centroids and area where available. Click a matched channel name to color its mask by the measurement.
 
-The **Gates** histogram always covers the full table, independent of search, selection, contrast and zoom. Thresholds are in the table's units. Real datasets get no preset thresholds. A source column such as CD3p is protected. Imported 0/1 or true/false calls with matching marker names can be displayed without inferring a cutoff. Updating the table recalculates compatible rules and drops any whose input disappeared or output is now supplied.
+The **Gates** histogram always covers the full table, independent of search, selection, contrast and zoom. Thresholds are in the table's units. The two built-in gate demos have example thresholds. User-supplied measurements and the full Exemplar-001 story start without preset rules. A source column such as CD3p is protected. Imported 0/1 or true/false calls with matching marker names can be displayed without inferring a cutoff. Updating the table recalculates compatible rules and drops any whose input disappeared or output is now supplied.
 
 **Group intensity** scales each active numeric measurement by its full-table minimum and maximum. **Group gates** mixes only positive markers using their active channel colors. Co-positive colors add, capped at full brightness. Gray-blue means all measured calls are negative. A cell with no positive call and an unknown required marker is shown as missing. Neither view rescales the underlying data. Thresholds are session settings. Export calls as CSV or keep the exact rule list with your analysis script.
 
-## Open Exemplar-001
+## Compare the full and 4× stories
 
-Use **Files → 4× preview** for the small MCMICRO story and full-resolution masks. The portable package and prepared source ZIP also include the full story under **Files → Exemplar-001**. After a GitHub checkout only, run `python tools/prepare_demo.py` once to reassemble the full story from eight local parts. Try searching for CellID 2221 at both resolutions. Its whole-cell area is 115 pixels in each.
+Use **Files → 4× preview** for the small MCMICRO story and full-resolution masks. The portable package and prepared source ZIP also include the full story under **Files → Exemplar-001**. After a GitHub checkout only, run `python tools/prepare_demo.py` once to reassemble the full story from eight local parts. On the full story, open **Gates**, pick **CD45**, enter `1500` and click **Create CD45p** to repeat the preview gate. At both resolutions, CellID 2221 is positive with an area of 115 pixels and mean CD45 of 1,711.04.
 
-Use `--synthetic`, `--low-res` or `--exemplar` to launch a specific demo. See [testing and build instructions](TESTING.md#rebuild) to build a Windows ZIP.
+Use `--low-res` for the default CD45p example, `--exemplar` for the full story or `--synthetic` for CD3p. See [testing and build instructions](TESTING.md#rebuild) to build a Windows ZIP.
 
 ## Open your files
 

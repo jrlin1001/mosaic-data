@@ -93,7 +93,7 @@
  <label>Mask bounds<input id="bounds" placeholder="Auto or x, y, width, height"></label>
  <small>For cropped stories, enter the rectangle in the original mask using zero-based coordinates. Leave blank for the same full field at different resolutions.</small>
  <p class="error" id="loadError" role="alert"></p>
- <div class="line"><button id="demoSynthetic">Synthetic gates</button><button id="demoFull">Exemplar-001</button><button id="demoLow">4× preview</button><button id="openNow" class="primary">Open files</button></div>
+ <div class="line"><button id="demoSynthetic">Synthetic gates</button><button id="demoFull">Exemplar-001</button><button id="demoLow" title="Exemplar-001 with full-resolution labels and an editable CD45p example">4× preview</button><button id="openNow" class="primary">Open files</button></div>
  </div>
  <div id="info" hidden>
  <p id="dimensions"></p><p id="geometry"></p><p id="warnings"></p>
@@ -114,7 +114,7 @@
  <p>Link data follows visible channels across the table, scatterplot and gate editor. Turn it off for all measurements. Select Group intensity or Group gates to mix values in the active channel colors.</p>
  <p>In Gates, pick a marker and drag the cutoff or type a value. Apply it to create a 1 for values at or above the cutoff and a 0 for values below it. Missing values stay blank. Select either population or export all cells with the gate columns.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>
- <p>Switching masks changes label geometry. Measurements always come from the active table. The example uses whole-cell means from MCMICRO Exemplar-001.</p>
+ <p>Switching masks changes label geometry. Measurements always come from the active table. The 4× Exemplar-001 preview uses full-resolution labels and whole-cell means. Its editable CD45 ≥ 1,500 cutoff is an example only.</p>
  <small>Local files are read-only. Closing the browser leaves the server running until you stop it here, close the launcher, or call close from the owning script.</small>
  <p><button id="shutdown">End local session</button></p>
  </div>

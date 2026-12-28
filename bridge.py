@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent
 VERSION = '0.2.0'
 TABLE_LIMIT = 256 * 1024**2
 ROLES = ('story', 'mask', 'nuclei', 'table')
+PREVIEW_GATE = dict(marker='CD45', threshold=1500)
 ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'mask-reader.js',
     'sources.js', 'style.css', '400Regular.woff', '700Bold.woff')}
@@ -135,6 +136,8 @@ class Session:
         self.settings = dict(idColumn=config.get('idColumn') or '', colorBy=config.get('colorBy') or '')
         if self.files == sample(synthetic=True):
             self.settings['synthetic'] = True
+        if config.get('preview') and self.files == sample(small=True):
+            self.settings['demoGate'] = PREVIEW_GATE
         if config.get('bounds'):
             self.settings['bounds'] = bounds(config['bounds'], True)
         self.lock = threading.RLock()
@@ -305,6 +308,8 @@ class Handler(BaseHTTPRequestHandler):
                 config = dict(inputs=describe(files))
                 if route_prefix == 'synthetic' or (route_prefix == 'file' and s.settings.get('synthetic')):
                     config['synthetic'] = True
+                if route_prefix == 'low' or (route_prefix == 'file' and s.settings.get('demoGate')):
+                    config['demoGate'] = PREVIEW_GATE
                 return self.reply(config)
             if route.startswith(route_prefix+'/') and route.split('/',1)[1] in files:
                 return self.send_file(files[route.split('/',1)[1]])
@@ -339,12 +344,12 @@ def main():
     ap.add_argument('--ready',type=Path)
     ap.add_argument('--no-browser',action='store_true')
     demos = ap.add_mutually_exclusive_group()
-    demos.add_argument('--low-res', action='store_true', help='Use the downsampled Exemplar-001 story')
+    demos.add_argument('--low-res', action='store_true', help='Open the 4× Exemplar-001 CD45p demo (default)')
     demos.add_argument('--exemplar', action='store_true', help='Use the full Exemplar-001 story')
-    demos.add_argument('--synthetic', action='store_true', help='Use the synthetic gate demo (default)')
+    demos.add_argument('--synthetic', action='store_true', help='Use the synthetic CD3p demo')
     args=ap.parse_args()
     try:
-        require(not (args.synthetic or args.exemplar) or not (args.story or args.config),
+        require(not (args.low_res or args.synthetic or args.exemplar) or not (args.story or args.config),
                 'Use demo switches without a story or session configuration.')
         if args.config:
             config=json.loads(args.config.read_text(encoding='utf-8-sig'))
@@ -352,7 +357,9 @@ def main():
             config=dict(story=args.story,mask=args.mask,nuclei=args.nuclei,table=args.table,idColumn=args.id_column,colorBy=args.color_by,bounds=args.bounds)
         else:
             require(not any((args.mask,args.table,args.nuclei,args.bounds)), 'Provide the image or story path.')
-            config = sample(small=args.low_res, synthetic=not (args.low_res or args.exemplar))
+            preview = not (args.synthetic or args.exemplar)
+            config = sample(small=preview, synthetic=args.synthetic)
+            config['preview'] = preview
             if args.exemplar:
                 require(config['story'].is_file(),
                         'Run python tools/prepare_demo.py to assemble the full Exemplar-001 story.')

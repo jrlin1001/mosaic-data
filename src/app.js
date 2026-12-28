@@ -145,8 +145,9 @@ async function load(provider,initial=false){
     invariant(!cell||!nucleus||(cell.width===nucleus.width&&cell.height===nucleus.height),'Both label masks must use the same source dimensions.');
     const map=registration(im,cell||nucleus,c.bounds);
     const source=GateData.source(t,im.channels);
-    const starter=c.synthetic&&GateData.allowed(source,'CD3');
-    const active=GateData.derive(source,starter?[{marker:'CD3',threshold:.5}]:[]);
+    const preset=c.synthetic?{marker:'CD3',threshold:.5}:c.demoGate;
+    const starter=preset&&GateData.allowed(source,preset.marker)?preset:null;
+    const active=GateData.derive(source,starter?[starter]:[]);
     image=im;cfg=c;rasters={cell,nucleus};g=map;baseTable=source;table=active;
     linkGroup=true;gating=false;matched={cols:[],links:[],unmatched:[]};
     $('tryDemo').hidden=!!c.synthetic;mask=cell?'cell':nucleus?'nucleus':'cell';
@@ -165,8 +166,12 @@ async function load(provider,initial=false){
     document.querySelector('.seg').hidden=!cell&&!nucleus;
     $('drawer').hidden=!table.rows.length&&!cell&&!nucleus;
     changeMask(mask);visit(image.start||0);
-    setTable(active,c.colorBy||(starter?'CD3p':''));panel(false,starter);
-    if(starter){$('mode').value='both';$('alpha').value=70;refreshLayer()}
+    setTable(active,c.colorBy||(starter?starter.marker+'p':''));panel(false,!!starter);
+    if(starter){
+      editor.focus(starter.marker);
+      $('mode').value='both';$('alpha').value=70;refreshLayer()
+    }
+    if(c.demoGate)toast('Example cutoff for Exemplar-001. Set thresholds for your own data.',5500);
     if(!t.rows.length)togglePanel(false);
     if(c.colorBy&&$('color').value!==c.colorBy){
       lastError='Unknown table column '+c.colorBy;toast(lastError,9000)
@@ -269,6 +274,7 @@ function editGate(k,threshold){
     const defs=table.defs.filter(rule=>rule.marker!==k);
     if(threshold!=null)defs.push({marker:k,threshold});
     const t=GateData.derive(baseTable,defs);
+    if(cfg.demoGate?.marker===k)cfg.demoGate=null;
     lastError='';table=t;
     const color=threshold==null?($('color').value===k+'p'?k:$('color').value):k+'p';
     bindData(color);
@@ -702,7 +708,7 @@ function stateReport(){
     maskSize:overlay?[overlay.reader.width,overlay.reader.height]:null,bounds:g.bounds,
     scale:[g.kx,g.ky],alignment:g.source,rows:table.rows.length,idColumn:table.key,columns:table.cols,
     groupNames:image.groups.map(gr=>gr.name),groupColumns:matched.cols,unmatchedChannels:matched.unmatched,
-    binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,
+    binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
   return {seen:revision,view,dataset,ready:!!image,error:lastError}
@@ -717,7 +723,7 @@ function report(){
 function reportSoon(){
   clearTimeout(reportTimer);if(!loading&&!applying&&!stopped)reportTimer=setTimeout(report,100)
 }
-async function apply(cmd){
+async function apply(cmd,restoreDemo=false){
   if(!image)throw Error('Open a dataset first.');
   // Prepare gates and resolve all identifiers before switching any panels.
   let src=baseTable,next=table,dropped=false;
@@ -726,7 +732,8 @@ async function apply(cmd){
     src=GateData.source(measurements(text,cfg.idColumn),image.channels)
   }
   if(cmd.tableRevision||cmd.gates!==undefined){
-    const defs=cmd.gates??table.defs.filter(d=>GateData.allowed(src,d.marker));
+    // A replacement table can inherit user rules, never the preview's sample cutoff.
+    const defs=cmd.gates??table.defs.filter(d=>d.marker!==cfg.demoGate?.marker&&GateData.allowed(src,d.marker));
     dropped=!cmd.gates&&defs.length!==table.defs.length;
     next=GateData.derive(src,defs)
   }
@@ -748,6 +755,7 @@ async function apply(cmd){
       (cmd.colorBy===intensity&&active.links.some(l=>GateData.markers(src).includes(l.value)));
     invariant(valid,'Unknown or unavailable color column '+cmd.colorBy+'.')
   }
+  if(!restoreDemo&&(cmd.gates||cmd.tableRevision))cfg.demoGate=null;
   if(way)visit(cmd.waypoint);
   if(group!=null)changeGroup(group);
   if(names){mix.forEach((c,i)=>c.on=names.has(image.channels[i].name));channelUI()}
@@ -757,7 +765,7 @@ async function apply(cmd){
   if(cmd.opacity!=null)$('alpha').value=Math.round(cmd.opacity*100);
   if(cmd.tableRevision){
     baseTable=src;setTable(next,cmd.colorBy??$('color').value);
-    if(dropped)toast('The new table lacks a source marker or supplies its own output. Incompatible gates were removed.')
+    if(dropped)toast('Demo or incompatible gates were removed for the new table.')
   }else if(next!==table||group!=null||way||names||cmd.linkGroup!=null){
     table=next;bindData(cmd.colorBy)
   }else if(cmd.colorBy!=null){
@@ -785,12 +793,14 @@ async function sync(initial=false){
           lastError='';await apply(changes.command)
         }else if(initial&&image){
           const state=await json('state');
-          if(state.ready&&state.dataset?.title===image.title){
-            const cmd={ids:state.ids,colorBy:state.colorBy,tableRevision:state.tableRevision};
+          // A user file can share the preview's title. Only restore its example
+          // gate on the bundled table, never on a different launch or old CSV.
+          if(state.ready&&state.dataset?.title===image.title&&(!state.dataset.demoGate||cfg.demoGate)){
+            const cmd={ids:state.ids,colorBy:state.colorBy,tableRevision:state.dataset.demoGate?0:state.tableRevision};
             for(const k of ['opacity','visible','imageOnly','group','linkGroup','gates','channels','waypoint','viewport'])if(state[k]!=null)cmd[k]=state[k];
             if(overlay)cmd.mask=state.mask;
             if(overlay||table.xy)cmd.mode=state.mode;
-            await apply(cmd)
+            await apply(cmd,state.dataset.demoGate)
           }
         }
       }catch(e){warn(e)}

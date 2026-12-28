@@ -4,7 +4,7 @@ A session represents one active field, one browser viewer and any number of anal
 
 ## Share the synthetic session
 
-Launch the viewer and use **API → Copy session URL**. Replace `URL` in these examples with that same address. Start from the project root. These are three ways to work on a single synthetic field.
+The default Exemplar-001 preview starts with the editable rule `CD45 ≥ 1500`. To try the CD3 examples below, launch with `--synthetic` or choose **Files → Synthetic gates**, then use **API → Copy session URL**. Replace `URL` in these examples with that same address. Start from the project root. These are three ways to work on a single synthetic field.
 
 In MATLAB, define the two thresholds and display their combined gate colors.
 

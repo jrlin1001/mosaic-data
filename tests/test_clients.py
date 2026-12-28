@@ -26,7 +26,8 @@ def read(v, suffix):
 class Clients(unittest.TestCase):
     def test_demo_modes_and_version(self):
         has_full = (DEMO / 'Exemplar-001.html').is_file()
-        for flags, name, synthetic in (([], 'story.html', True),
+        gate = dict(marker='CD45', threshold=1500)
+        for flags, name, synthetic in (([], 'Exemplar-001-4x.html', False),
                                        (['--exemplar'], 'Exemplar-001.html', False),
                                        (['--low-res'], 'Exemplar-001-4x.html', False),
                                        (['--synthetic'], 'story.html', True)):
@@ -50,11 +51,13 @@ class Clients(unittest.TestCase):
                         cfg = v._request('config')
                         self.assertEqual(cfg['inputs']['story']['name'], name)
                         self.assertEqual(cfg.get('synthetic'), True if synthetic else None)
+                        self.assertEqual(cfg.get('demoGate'), gate if name == 'Exemplar-001-4x.html' else None)
                         self.assertEqual(read(v, 'gates.js'), (ROOT / 'src/gates.js').read_bytes())
                         for source in ('full', 'low', 'synthetic'):
                             if source == 'full' and not has_full:
                                 continue
                             demo = v._request(source + '/config')
+                            self.assertEqual(demo.get('demoGate'), gate if source == 'low' else None)
                             if source != 'synthetic':
                                 self.assertNotIn('synthetic', demo)
                                 continue

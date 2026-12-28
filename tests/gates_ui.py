@@ -1,10 +1,67 @@
-"""Check the interactive gate editor against independently read synthetic values."""
+"""Check both built-in gate demos against independently read measurements."""
 import csv
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from gates_browser import SAMPLE, fixtures, expected, check_selection, headers
-from integration import Viewer, applied, until, idle
+from integration import DEMO, Viewer, applied, until, idle
+
+
+def check_preview(browser):
+    table = DEMO / 'quantification.csv'
+    with table.open(encoding='utf-8-sig', newline='') as f:
+        expected_ids = {int(r['CellID']) for r in csv.DictReader(f) if float(r['CD45']) >= 1500}
+    assert len(expected_ids) == 2198
+    errors = []
+    # Explicit paths stay ungated, even when they are the same four demo files.
+    with Viewer(DEMO/'Exemplar-001-4x.html', mask=DEMO/'cell.ome.tif', nuclei=DEMO/'nuclei.ome.tif',
+                table=table, open_browser=False) as v:
+        p = browser.new_page(viewport={'width': 1440, 'height': 900})
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        p.goto(v.url)
+        until(lambda: v.state()['ready'], 45)
+        assert not v.state()['gates'] and 'demoGate' not in v._request('config')
+        for index in range(2):
+            p.click('#openFiles')
+            p.click('#demoLow')
+            until(lambda: v.state()['dataset']['demoGate'], 45)
+            idle(p)
+            st = v.state()
+            ds = st['dataset']
+            assert not ds['synthetic'] and ds['rows'] == 10991
+            assert (ds['width'],ds['height']) == (628,785) and ds['maskSize'] == [2511,3139]
+            assert ds['scale'] == [4,4] and st['group'] == 'Tissue'
+            assert st['gates'] == [dict(marker='CD45', threshold=1500)] and st['colorBy'] == 'CD45p'
+            assert ds['gateCounts']['CD45p'] == dict(positive=2198,negative=8793,missing=0)
+            assert p.is_visible('#gates') and p.input_value('#marker') == 'CD45'
+            assert p.input_value('#cut') == '1500' and p.is_editable('#cut')
+            if index == 0:
+                p.click('#positive')
+                until(lambda: len(v.get_selection()) == len(expected_ids))
+                assert set(v.get_selection()) == expected_ids
+                p.select_option('#group', label='Myeloid')
+                until(lambda: v.state()['group'] == 'Myeloid')
+                assert 'CD45p' not in headers(p) and set(v.get_selection()) == expected_ids
+                p.select_option('#group', label='Lymphocytes')
+                p.select_option('#marker', 'CD45')
+                p.fill('#cut', '2000')
+                p.click('#saveGate')
+                until(lambda: v.state()['dataset']['gateCounts']['CD45p']['positive'] == 927)
+                assert not v.state()['dataset']['demoGate']
+            else:
+                # A reload returns to the explicit paths supplied at launch.
+                p.reload()
+                p.locator('#gateTab').wait_for(state='visible')
+                until(lambda: not v.state()['dataset']['demoGate'], 30)
+                assert not v.state()['gates']
+                p.click('#openFiles')
+                p.click('#demoLow')
+                until(lambda: v.state()['dataset']['demoGate'], 45)
+                st = applied(v, v.update_table([dict(CellID=1,CD45=1600)]))
+                assert not st['gates'] and not st['dataset']['binaryColumns']
+        p.close()
+    assert not errors, errors
+    print('Passed 4× CD45p demo, linked selections, threshold edits and custom table isolation')
 
 
 def check_ui(browser):
@@ -110,5 +167,6 @@ if __name__=='__main__':
         browser=playwright.chromium.launch(executable_path=path,args=['--no-sandbox','--disable-gpu'])
         try:
             check_ui(browser)
+            check_preview(browser)
         finally:
             browser.close()
