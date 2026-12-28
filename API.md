@@ -196,6 +196,8 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/sources.js | Image formats, display tiles, channel groups and waypoints. Add an image reader behind MosaicSources.open. |
 | src/mask-reader.js | Integer-label decoding. A reader supplies dimensions and an asynchronous read(x, y, width, height, step) returning row-major labels. |
 | src/data.js | Bounds and coordinate transforms, table parsing, ID joins and palettes. |
+| src/overview.js | Synchronized whole-image view and detail locator. The two image panes share the same display settings and ID selection. |
+| src/density.js | Relative density in 2D measurement plots, shared by Scatter and Gates. Display-only smoothing leaves classification and hit testing unchanged. |
 | src/gate-math.js | Scale transforms, threshold units, sampling and automatic density estimates. |
 | src/gates.js | Matching, single and paired calls, summary counts and palettes. |
 | src/workbench.js | Interactive histogram, two-axis density plot, cutoff preview and selection. |

@@ -12,6 +12,111 @@ def width(page, selector):
     return page.locator(selector).bounding_box()['width']
 
 
+def check_layers(page, viewer, ids):
+    # Use the same full-field scale in both renderers for an independent
+    # pixel comparison. Only the overview adds the mint viewport outline.
+    size = page.add_style_tag(content='#field,#overview{width:240px;height:300px}')
+    idle(page)
+    page.click('#fit')
+
+    def sample(centroids=False):
+        idle(page)
+        page.locator('#overview[aria-busy="false"]').wait_for(state='visible')
+        difference, detail, overview = page.evaluate("""()=>{
+          const [a,b]=['field','overview'].map(id=>{
+            const c=document.getElementById(id);
+            return c.getContext('2d').getImageData(8,8,c.width-16,c.height-16).data
+          });
+          let difference=0;
+          for(let i=0;i<a.length;i++)difference=Math.max(difference,Math.abs(a[i]-b[i]));
+          function stats(data){
+            let hash=2166136261, color=0, light=0, both=0, yOnly=0;
+            for(let i=0;i<data.length;i+=4){
+              const r=data[i],g=data[i+1],b=data[i+2];
+              if(Math.max(r,g,b)-Math.min(r,g,b)>2)color++;
+              if(r>12)light++;
+              if(r===255&&g===220&&b===105)both++;
+              if(r===255&&g===105&&b===133)yOnly++;
+              hash=Math.imul(hash^((r<<16)+(g<<8)+b),16777619)
+            }
+            return {hash,color,light,both,yOnly}
+          }
+          return [difference,stats(a),stats(b)]
+        }""")
+        if centroids:
+            # Marker radii adapt to the size of the overview.
+            assert detail['color'] > 100 and overview['color'] > 100
+        else:
+            # Allow one level of browser rounding when resampling the composite.
+            assert difference <= 1, (difference, detail, overview)
+            assert (detail['both'], detail['yOnly']) == (overview['both'], overview['yOnly'])
+        return overview
+
+    def slider(selector, value):
+        page.locator(selector).evaluate("""(e,v)=>{
+          e.value=v;e.dispatchEvent(new Event('input'))
+        }""", value)
+
+    gray = sample()
+    assert gray['color'] == 0 and gray['light'] > 500, gray
+    assert page.inner_text('#overviewGroup') == 'ECAD'
+    slider('#focusGain', 45)
+    dim = sample()
+    assert dim['hash'] != gray['hash'] and dim['color'] == 0
+    slider('#focusGain', 100)
+    assert sample() == gray
+    page.click('#gateFocus')
+    assert sample()['color'] > 1000
+    page.click('#gateFocus')
+    page.click('#raw')
+    selected = sample()
+    page.click('#clear')
+    nuclei = sample()
+    assert selected != nuclei and nuclei['color'] > 100
+    page.click('#visible')
+    assert sample() == gray
+    page.click('#visible')
+    assert sample() == nuclei
+    page.click('#cell')
+    cells = sample()
+    assert cells != nuclei
+    page.select_option('#mode', 'fill')
+    slider('#alpha', 100)
+    y = sample()
+    assert y['both'] > 0 and y['yOnly'] > 0
+    page.select_option('#gateFilter', 'both')
+    both = sample()
+    assert both['both'] == y['both'] and both['yOnly'] == 0
+    page.fill('#cutY', '3906.315')
+    assert 0 < sample()['both'] < both['both']
+    page.fill('#cutY', '1500')
+    assert sample() == both
+    slider('#alpha', 0)
+    assert sample() == gray
+    slider('#alpha', 70)
+    partial = sample()
+    assert partial != both and partial != gray
+    page.click('[data-view="intensity"]')
+    intensity = sample()
+    page.click('[data-view="density"]')
+    density = sample()
+    assert len({s['hash'] for s in [gray,partial,intensity,density]}) == 4
+    page.click('[data-view="gates"]')
+    page.select_option('#gateFilter', 'y')
+    page.select_option('#mode', 'center')
+    sample(centroids=True)
+    page.select_option('#mode', 'both')
+    page.click('#nucleus')
+    page.click('#qPP')
+    until(lambda: viewer.get_selection() == ids)
+    page.click('#raw')
+    assert sample() == gray
+    size.evaluate('style=>style.remove()')
+    idle(page)
+    applied(viewer, viewer.command(viewport=[896, 1204, 120, 120]))
+    idle(page)
+
+
 def navigate(page, viewer, u, v, drag=False):
     """Target a fraction of the full, unrotated image, including any letterboxing."""
     page.locator('#overview[aria-busy="false"]').wait_for(state='visible')
@@ -88,10 +193,9 @@ def test_story(browser, small):
         assert page.get_attribute('#splitView', 'aria-pressed') == 'true'
         assert width(page, '#overview') < width(page, '#field') < field
         assert abs(width(page, '#gateScatter') - chart) < 1
-        # Grayscale detail retains the multichannel context in the overview.
+        # Both panes follow the grayscale focus, annotation settings and preview.
         focus(page, viewer, 'ECAD')
-        page.locator('#overview[aria-busy="false"]').wait_for(state='visible')
-        assert pixels(page, '#overview')['color'] > 1000
+        check_layers(page, viewer, ids)
         navigate(page, viewer, .5, .5)
         center = pixels(page, '#overview')
         navigate(page, viewer, .39, .41, drag=True)
@@ -131,7 +235,7 @@ def test_story(browser, small):
         assert state['channels'] == original['channels'] and state['mask'] == 'nucleus'
         assert not errors, errors
         page.close()
-        print(story.name, 'passed sidebar, overview navigation, rotation, focus and gate preservation')
+        print(story.name, 'passed sidebar, overview navigation, rotation, synchronized masks, focus and gates')
 
 
 if __name__ == '__main__':

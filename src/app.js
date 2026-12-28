@@ -35,7 +35,7 @@ const slider=el=>el.style.setProperty('--p',el.value/el.max*100+'%');
 const field=$('field'),ctx=field.getContext('2d',{alpha:false}),plot=$('plot'),pc=plot.getContext('2d');
 let selected=new Set(),mask='cell',visible=true,raw=false,only=false,scatter=false,sort='',order=1;
 let z=1,cx=0,cy=0,angle=0,fx=1,fy=1,drag=null,brush=null,points=[],plotFrame=0,frame=0,activeRows=[],screenW=0,screenH=0;
-let image,g,overlay,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
+let image,g,overlay,overviewMask,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
 let baseTable=GateData.source(table,[]),linkGroup=true,matched={cols:[],links:[],unmatched:[]},shown=table.cols,gating=false;
 let revision=0,loading=false,stopped=false,lastError='',lastMissing='',toastTimer,reportTimer,clickCount=0,hoverCount=0;
 const missing=new Set(), one=()=>selected.size===1?table.index.get(selected.values().next().value):null;
@@ -54,7 +54,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.5.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.5.1');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -219,6 +219,7 @@ $('applyBounds').onclick=()=>{
 };
 function changeMask(k){
   mask=k;overlay?.destroy();overlay=rasters[k]?new LabelOverlay(rasters[k],redraw,warn):null;
+  overviewMask?.destroy();overviewMask=null;overview.invalidate();
   missing.clear();syncAlignment();setOn($('cell'),k==='cell');setOn($('nucleus'),k==='nucleus');
   for(const o of $('mode').options)o.disabled=o.value==='center'?!table.xy:!overlay
 }
@@ -258,6 +259,7 @@ function visit(i){
 function setTable(t,preferred=''){
   focused=false;reference=null;focusGains.clear();focusIndex=-1;
   filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='log1p';plotFitted=true;
+  $('plotInk').value='density';$('jetKey').hidden=false;plotCache=null;
   manager.reset();writer.reset();gateView='gates';previewLayer=null;heat=null;
   table=t;sort=t.key;order=1;only=false;missing.clear();syncAlignment();$('search').value='';
   $('mode').querySelector('[value="center"]').disabled=!t.xy;
@@ -448,7 +450,7 @@ function updatePreview(p,standard=false){
       legend.textContent='Set a valid threshold first';legend.hidden=false
     }
   }
-  overlay?.invalidate();redraw()
+  invalidateLayers()
 }
 for(const btn of $('gateViews').querySelectorAll('[data-view]'))btn.onclick=()=>{
   gateView=btn.dataset.view;updatePreview(editor.preview());showMasks()
@@ -525,8 +527,11 @@ function changeColor(){
   if(palette.categories.size>16)$('categories').append(uiTag('span','+'+(palette.categories.size-16)+' more'));
   refreshLayer();schedulePlot()
 }
+function invalidateLayers(){
+  overlay?.invalidate();overviewMask?.invalidate();overview.invalidate();redraw()
+}
 function refreshLayer(){
-  slider($('alpha'));put('opacity',$('alpha').value+'%');overlay?.invalidate();redraw();reportSoon()
+  slider($('alpha'));put('opacity',$('alpha').value+'%');invalidateLayers();reportSoon()
 }
 function showMasks(){
   if(!visible)$('visible').click();if(raw)$('raw').click();refreshLayer()
@@ -552,6 +557,13 @@ $('toggleSidebar').onclick=()=>{
 $('expand').onclick=()=>{document.body.classList.toggle('max');layoutButtons()};
 const wheelScale=delta=>Math.exp(clamp(-delta*.002,-.4,.4));
 const overview=createOverview({el:$,redraw,reportSoon,onZoom:delta=>zoom(wheelScale(delta)),
+  onClose(){overviewMask?.destroy();overviewMask=null},
+  renderLayers(context,view){
+    if(!raw&&!overviewMask&&overlay){
+      overviewMask=new LabelOverlay(overlay.reader,()=>{overview.invalidate();redraw()},warn,{overview:true})
+    }
+    return drawLayers(context,view,overviewMask,true)
+  },
   onMove(x,y,relative){
     if(!image)return;
     cx=relative?cx+x:x;cy=relative?cy+y:y;
@@ -606,18 +618,11 @@ function locate(ids){
   frameBounds([left-margin,top-margin,right-left+2*margin,bottom-top+2*margin])
 }
 function redraw(){if(!frame)frame=requestAnimationFrame(paint)}
-function paint(){
-  frame=0;if(!image||!screenW||!screenH||stopped)return;
-  constrain();const view=limits(),matrix=transform(),dpr=field.width/screenW;
-  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=focused?'#080808':'#05060a';ctx.fillRect(0,0,field.width,field.height);
-  ctx.setTransform(new DOMMatrix().scale(dpr).multiply(matrix));
-  if(focused){ctx.save();ctx.filter='grayscale(1)'}
-  const result=image.draw(ctx,{...view,scale:view.scale*dpr},focused?focusMix():mix,redraw);
-  if(focused)ctx.restore();
-  if(overview.visible())overview.draw(image,mix,image.groups[+$('group').value]?.name||'',matrix.inverse(),screenW,screenH);
-  if(result.missing&&lastMissing!==image.lastError){lastMissing=image.lastError;warn(Error(image.lastError||'Missing source tiles.'))}
+// Both panes share display settings and classification. Read label tiles
+// independently to avoid replacing the detail view's queue during navigation.
+function drawLayers(ctx,view,labels,miniature=false){
   const mode=$('mode').value,colors=previewLayer||palette;
-  let pending=result.waiting;
+  let pending=0;
   if(!raw){
     const before=missing.size,opacity=+$('alpha').value/100;
     const gateStyle=!!colors.category&&gating&&!heat,positiveOnly=!!colors.positiveOnly;
@@ -626,7 +631,7 @@ function paint(){
       ctx.fillRect(0,0,image.width,image.height);ctx.restore()
     }
     if(visible&&heat){ctx.save();ctx.globalAlpha=+$('alpha').value/100;ctx.drawImage(heat,0,0,image.width,image.height);ctx.restore()}
-    if(overlay)pending+=overlay.draw(ctx,view,g,{mode,visible:visible&&!heat,opacity,gateStyle,positiveOnly,palette:colors,matched:table.index,missing,selected});
+    if(labels)pending+=labels.draw(ctx,view,g,{mode,visible:visible&&!heat,opacity,gateStyle,positiveOnly,palette:colors,matched:table.index,missing,selected});
     if(missing.size!==before){
       if(!before){
         syncAlignment();
@@ -636,6 +641,7 @@ function paint(){
     }
     if(mode==='center'&&table.xy&&(visible||selected.size)){
       ctx.save();
+      const unit=(miniature?clamp(view.scale/g.kx,.32,1):1)/view.scale;
       for(const row of table.rows){
         if(!hasPoint(row))continue;
         const id=idOf(row),pick=selected.has(id);if((!visible||heat)&&!pick)continue;
@@ -644,13 +650,30 @@ function paint(){
         if(positiveOnly&&!positive&&!pick)continue;
         ctx.globalAlpha=pick?1:gateStyle?opacity*(positive?2-opacity:.24):opacity;
         ctx.fillStyle=pick?'#ffe176':colors.color(id);
-        ctx.beginPath();ctx.arc(x,y,(pick?4:gateStyle&&positive?2.7:2.1)/z,0,Math.PI*2);ctx.fill();
+        ctx.beginPath();ctx.arc(x,y,(pick?4:gateStyle&&positive?2.7:2.1)*unit,0,Math.PI*2);ctx.fill();
         if(gateStyle&&(pick||positive)){
-          ctx.strokeStyle=pick?'#fff':'#07080e';ctx.lineWidth=1.25/z;ctx.stroke()
+          ctx.strokeStyle=pick?'#fff':'#07080e';ctx.lineWidth=1.25*unit;ctx.stroke()
         }
       }
       ctx.restore()
     }
+  }
+  return pending
+}
+function paint(){
+  frame=0;if(!image||!screenW||!screenH||stopped)return;
+  constrain();const view=limits(),matrix=transform(),dpr=field.width/screenW;
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=focused?'#080808':'#05060a';ctx.fillRect(0,0,field.width,field.height);
+  ctx.setTransform(new DOMMatrix().scale(dpr).multiply(matrix));
+  const layers=focused?focusMix():mix;
+  if(focused){ctx.save();ctx.filter='grayscale(1)'}
+  const result=image.draw(ctx,{...view,scale:view.scale*dpr},layers,redraw);
+  if(focused)ctx.restore();
+  if(result.missing&&lastMissing!==image.lastError){lastMissing=image.lastError;warn(Error(image.lastError||'Missing source tiles.'))}
+  const pending=result.waiting+drawLayers(ctx,view,overlay);
+  if(overview.visible()){
+    const label=focused?image.channels[focusIndex].name:image.groups[+$('group').value]?.name||'';
+    overview.draw(image,layers,label,matrix.inverse(),screenW,screenH,focused,raw)
   }
   $('busy').hidden=!pending&&!loading;
   if(!loading)put('busy',pending?'Loading tiles · '+pending:'');
@@ -759,6 +782,7 @@ function inspect(){
 let previous=-1,prevEnd=-1;
 function renderGrid(){
   const q=$('search').value.trim();
+  plotCache=null;
   activeRows=table.rows.filter(r=>(!only||selected.has(idOf(r)))&&String(idOf(r)).includes(q));
   activeRows.sort((a,b)=>order*(typeof a[sort]==='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]));
   put('count',fmt(activeRows.length));$('noResults').hidden=!!activeRows.length;
@@ -833,9 +857,10 @@ function downloadRows(ids,name){
 }
 $('export').onclick=()=>downloadRows(selected,'selection');
 
-let plotFitted=true;
+let plotFitted=true,plotCache=null;
 const fitCache=new WeakMap();
 $('plotFit').onclick=()=>{plotFitted=!plotFitted;schedulePlot()};
+$('plotInk').onchange=()=>{$('jetKey').hidden=$('plotInk').value!=='density';schedulePlot()};
 $('gateRawTicks').addEventListener('change',()=>{
   $('plotRawTicks').checked=$('gateRawTicks').checked;schedulePlot()
 });
@@ -890,7 +915,7 @@ function schedulePlot(){
 }
 function drawPlot(){
  const W=plot.clientWidth,H=plot.clientHeight,ratio=window.devicePixelRatio||1;
- if(!W||!H||!scatter||table.numeric.length<2)return;
+ if(W<=76||H<=36||!scatter||table.numeric.length<2)return;
  plot.width=Math.round(W*ratio);plot.height=Math.round(H*ratio);pc.scale(ratio,ratio);
  const k=$('xCol').value,l=$('yCol').value,scale=$('plotScale').value;
  const X=scatterScale(k,scale,clamp(Math.floor(W/110),3,9));
@@ -910,14 +935,19 @@ function drawPlot(){
    const y=py(f);
    line(px(0),y,px(1),y);pc.fillText(label,px(0)-7,y+3,40)
  }
- let atEdge=0;
- points=[];
- for(const r of activeRows){
-   const x=X.fraction(r[k]),y=Y.fraction(r[l]);
-   if(!Number.isFinite(x)||!Number.isFinite(y))continue;
-   if(x<0||x>1||y<0||y>1)atEdge++;
-   points.push({x:px(clamp(x,0,1)),y:py(clamp(y,0,1)),id:idOf(r)})
+ // Keep individual point coordinates for click/brush selection. Only
+ // recalculate density when the plotted rows or the mapping have changed.
+ const mapping=JSON.stringify([k,l,scale,plotFitted,W,H,ratio]);
+ if(plotCache?.mapping!==mapping){
+   plotCache={mapping,atEdge:0};points=[];
+   for(const r of activeRows){
+     const x=X.fraction(r[k]),y=Y.fraction(r[l]);
+     if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+     if(x<0||x>1||y<0||y>1)plotCache.atEdge++;
+     points.push({x:px(clamp(x,0,1)),y:py(clamp(y,0,1)),id:idOf(r)})
+   }
  }
+ const {atEdge}=plotCache;
  $('plotRawTicks').parentElement.hidden=scale==='raw';
  const hint=$('plotTools').querySelector('small');
  hint.textContent=scale==='ln'?fmt(points.length)+' plotted · positive X and Y only':'Drag to select. Shift adds cells.';
@@ -927,9 +957,23 @@ function drawPlot(){
  $('plotFit').hidden=!(X.fit||Y.fit);setOn($('plotFit'),plotFitted);
  put('plotFit',plotFitted?'Fit · '+fmt(atEdge)+' at edge':'Full range');
  $('plotFit').title=plotFitted?'Show the full range. Outlying cells are currently placed at the plot edges.':'Fit the axes to the data';
- for(const active of [false,true]){
-  pc.fillStyle=active?'#ffe688':'#69dec897';
-  for(const p of points)if(selected.has(p.id)===active){if(!active&&$('color').value)pc.fillStyle=palette.color(p.id);pc.beginPath();pc.arc(p.x,p.y,active?3.6:1.85,0,Math.PI*2);pc.fill()}
+ if($('plotInk').value==='density'){
+   plotCache.density??=Density.render(W-76,H-36,points.length,
+     i=>(points[i].x-48)/(W-76),i=>(points[i].y-12)/(H-36),ratio);
+   pc.drawImage(plotCache.density,48,12,W-76,H-36)
+ }else{
+   pc.fillStyle='#69dec897';
+   for(const p of points){
+     if($('color').value)pc.fillStyle=palette.color(p.id);
+     pc.beginPath();pc.arc(p.x,p.y,1.85,0,Math.PI*2);pc.fill()
+   }
+ }
+ if(selected.size){
+   pc.save();pc.strokeStyle='#0a0b16';pc.lineWidth=1.3;pc.fillStyle='#ffed9d';
+   for(const p of points)if(selected.has(p.id)){
+     pc.beginPath();pc.arc(p.x,p.y,3.6,0,Math.PI*2);pc.fill();pc.stroke()
+   }
+   pc.restore()
  }
  // Lines and brush targets share the exact mapping used for the points.
  pc.save();pc.setLineDash([5,3]);pc.lineWidth=1.6;
@@ -938,14 +982,18 @@ function drawPlot(){
    const value=GateMath.rawCut(rule);
    if(rule.marker===k){
      const t=X.fraction(value);pc.strokeStyle='#39d9a0';
-     if(t>=0&&t<=1)line(px(t),py(0),px(t),py(1))
+     if(t>=0&&t<=1)gateLine(px(t),py(0),px(t),py(1))
    }
    if(rule.marker===l){
      const t=Y.fraction(value);pc.strokeStyle='#ff6985';
-     if(t>=0&&t<=1)line(px(0),py(t),px(1),py(t))
+     if(t>=0&&t<=1)gateLine(px(0),py(t),px(1),py(t))
    }
  }
  pc.restore();
+ function gateLine(...args){
+   pc.save();pc.strokeStyle='#030712df';pc.lineWidth=4;line(...args);pc.restore();
+   line(...args)
+ }
  if(brush){
   const box=[brush.a,brush.b,brush.x-brush.a,brush.y-brush.b];pc.fillStyle='#ffea7d22';pc.fillRect(...box);pc.strokeStyle='#ffe688';pc.strokeRect(...box)
  }

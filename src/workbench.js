@@ -463,30 +463,9 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     const l=w<280?34:48,t=9;
     return {w,h,l,t,pw:w-l-9,ph:h-t-21}
   }
-  function renderDensity(w,h){
-    const cols=Math.ceil(w/2),rows=Math.ceil(h/2);
-    if(density?.width===cols&&density.height===rows)return density;
-    const bins=new Uint32Array(cols*rows);
-    let peak=1;
-    for(let i=0;i<X.numbers.length;i++){
-      const x=X.numbers[i],y=Y.numbers[i];
-      if(!Number.isFinite(x)||!Number.isFinite(y))continue;
-      const ix=clamp(Math.floor(fit(x,X)*cols),0,cols-1);
-      const iy=clamp(Math.floor((1-fit(y,Y))*rows),0,rows-1);
-      peak=Math.max(peak,++bins[ix+iy*cols])
-    }
-    density=document.createElement('canvas');
-    density.width=cols;density.height=rows;
-    const ctx=density.getContext('2d'),pixels=ctx.createImageData(cols,rows);
-    const ramp=[[87,120,209],[63,194,237],[121,236,194],[255,220,100],[255,251,221]];
-    for(let i=0;i<bins.length;i++){
-      if(!bins[i])continue;
-      const z=Math.log(bins[i])/Math.log(Math.max(2,peak))*(ramp.length-1);
-      const j=Math.min(ramp.length-2,Math.floor(z)),f=z-j;
-      for(let k=0;k<3;k++)pixels.data[4*i+k]=ramp[j][k]*(1-f)+ramp[j+1][k]*f;
-      pixels.data[4*i+3]=255
-    }
-    ctx.putImageData(pixels,0,0);
+  function renderDensity(w,h,ratio){
+    if(density?.width===Math.round(w*ratio)&&density.height===Math.round(h*ratio))return density;
+    density=Density.render(w,h,X.numbers.length,i=>fit(X.numbers[i],X),i=>1-fit(Y.numbers[i],Y),ratio);
     return density
   }
   function draw(){
@@ -537,7 +516,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
           ctx.fillRect(i&2?xx:l,i&1?t:yy,i&2?right-xx:xx-l,i&1?yy-t:bottom-yy)
         }
       }
-      ctx.drawImage(renderDensity(pw,ph),l,t,pw,ph);
+      ctx.drawImage(renderDensity(pw,ph,dpr),l,t,pw,ph);
     }else {
       for(let i=1;i<4;i++)line(l,t+ph*i/4,right,t+ph*i/4,'#ffffff10');
       const peak=Math.max(1,...X.bins),width=pw/X.bins.length;
