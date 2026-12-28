@@ -30,3 +30,33 @@
 #previewKey:not([hidden])~:is(#gradient,#categories){display:none}
 #previewKey .heatbar{flex:1;border-radius:4px;height:6px;background:linear-gradient(90deg,#5167ce,#2ddba4,#fff279)}
 #previewKey .density{background:linear-gradient(90deg,#0032fa00,#bf8e9c,#ffeb3e)}
+/* Gate controls and temporary single-channel rendering. */
+#gateViews{white-space:nowrap}
+#gateViews #gateFocus{gap:5px;padding:0 9px;color:#e8ebf4}
+#gateViews #gateFocus[aria-pressed=true]{background:#e4e6ed;color:#171922}
+#gateFocus svg{width:15px}
+#focusMarker{font-size:15px;font-weight:700;margin-top:14px;overflow-wrap:anywhere}
+#focusMarker::before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;background:linear-gradient(120deg,#777,#fff);margin-right:8px}
+#focusPanel p{color:#beccda;font-size:12px;margin:12px 0 0;overflow-wrap:anywhere}
+#focusPanel .opacity input{--c:#eef1f8}
+#focusPanel .opacity output{color:#e2e5eb}
+#endFocus{height:25px;padding:0 8px;font-size:12px;background:#303543}
+#previewKey{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px;font-size:12px}
+#previewKey:has(.heatbar){display:flex}
+#previewKey .key{width:10px;height:10px;border-radius:3px}
+#previewKey .muted{opacity:.42}
+#gateFilter{max-width:72%}
+#filterRow:not([hidden]) + .line{font-size:11px;color:var(--dim)}
+#filterRow:not([hidden]) + .line select{height:26px;font-size:11px}
+#plotTools{gap:6px}
+#plotTools select{height:27px;padding:2px 5px}
+#plotTools label{display:grid;grid-template-columns:31px minmax(0,1fr);gap:5px}
+#plotTools small{line-height:1.25}
+#plotPanel{padding-block:7px}
+@container(max-width:760px){.stage #gateViews{top:55px}}
+@container(max-width:380px){#gateViews button,#gateViews #gateFocus{font-size:11px;padding:0 4px}}
+@media(max-width:735px){#plotTools{width:122px}#plotTools small{display:none}}
+
+#plotFit{font-size:11px;min-height:22px;height:24px;background:#292d38;color:#c7cfdf}
+#plotFit[aria-pressed=true]{background:#383051;color:#e3d9ff}
+#plotTools:has(#plotFit:not([hidden])) small{display:none}

@@ -130,6 +130,7 @@ def check_ui(browser):
         p.click('#gateTab')
         p.select_option('#marker','CD3')
         assert p.input_value('#cut')=='0.75'
+        p.select_option('#gateScale','raw')
         box=p.locator('#hist').bounding_box()
         p.mouse.move(box['x']+box['width']*.75,box['y']+12)
         p.mouse.down()

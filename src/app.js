@@ -52,7 +52,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.3.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.4.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -254,6 +254,8 @@ function visit(i){
   redraw();reportSoon()
 }
 function setTable(t,preferred=''){
+  focused=false;reference=null;focusGains.clear();focusIndex=-1;
+  filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='log1p';plotFitted=true;
   manager.reset();writer.reset();gateView='gates';previewLayer=null;heat=null;
   table=t;sort=t.key;order=1;only=false;missing.clear();syncAlignment();$('search').value='';
   $('mode').querySelector('[value="center"]').disabled=!t.xy;
@@ -306,49 +308,134 @@ const editor=gateEditor({el:$,onApply:({defs,colorBy})=>manager.apply(defs,color
   isLocked:manager.isLocked,canReplace:manager.canReplace});
 $('manageGates').onclick=manager.open;
 let gateView='gates',previewLayer=null,heat=null;
-function standardLayer(){
-  if(gating){gateView='gates';updatePreview(null)}
+// Focus temporarily substitutes one linked image plane at render time. The
+// underlying mix still drives marker lists, saved waypoints and API commands.
+let focused=false,focusIndex=-1,reference=null;
+const focusGains=new Map();
+function planeFor(marker){
+  if(!marker||!image)return -1;
+  const candidates=image.channels.map((ch,i)=>({ch,i}));
+  let hits=candidates.filter(({ch})=>ch.name===marker);
+  if(!hits.length)hits=candidates.filter(({ch})=>normal(ch.name)===normal(marker));
+  return hits.length===1&&!hits[0].ch.rgb?hits[0].i:-1
 }
-function updatePreview(p){
-  if(gating&&gateView!=='gates'&&!p)p=editor.preview();
+function focusControls(){
+  const before=focused?focusIndex:-1;
+  const a=editor.axes(),target=a.two?a.y:a.x;
+  focusIndex=planeFor(target);
+  const button=$('gateFocus');
+  button.disabled=focusIndex<0;
+  if(focused&&focusIndex<0&&gating)toast('No separate image plane for '+target+'. Restored the channel group.');
+  focused=focused&&gating&&focusIndex>=0;
+  // Preserve a preexisting lock on leaving focus. A user can unlock X to
+  // adjust the reference without changing which plane appears on screen.
+  if(before!==(focused?focusIndex:-1))reportSoon();
+  if((!focused||!a.two)&&autoY){$('gateFilter').value='all';autoY=false}
+  if(focused&&a.two){
+    if(!reference||reference.x!==a.x){
+      reference={x:a.x,wasLocked:a.lockX};editor.setReference(true);
+      if(!$('gateFilter').value||$('gateFilter').value==='all')autoY=true
+    }
+  }else if(reference){
+    if(a.two&&a.x===reference.x)editor.setReference(reference.wasLocked);
+    reference=null
+  }
+  $('mixPanel').hidden=focused;$('focusPanel').hidden=!focused;
+  setOn(button,focused);
+  put('focusButton',a.two?'Focus Y':'Focus');
+  button.title=button.disabled?'This marker has no separate grayscale image plane':
+    focused?'Return to the full channel group (G)':'Show '+target+' alone in grayscale (G)';
+  if(focused){
+    put('focusMarker',(a.two?'Y  ·  ':'')+target);
+    const sliderEl=$('focusGain');
+    sliderEl.value=focusGains.get(focusIndex)??(mix[focusIndex].gain||100);
+    slider(sliderEl);put('focusLevel',sliderEl.value+'%');
+    $('focusReference').hidden=!a.two;
+    put('focusReference',a.two?'X reference  ·  '+a.x+(editor.axes().lockX?'  ·  Locked':''):'')
+  }
+}
+function focusMix(){
+  return mix.map((layer,i)=>i===focusIndex?
+    {on:true,color:'#ffffff',gain:+$('focusGain').value}:{on:false})
+}
+$('gateFocus').onclick=$('endFocus').onclick=()=>{
+  focused=!focused;updatePreview(editor.preview());reportSoon()
+};
+$('focusGain').oninput=()=>{
+  const el=$('focusGain');focusGains.set(focusIndex,+el.value);
+  slider(el);put('focusLevel',el.value+'%');redraw()
+};
+let filterKeys='',autoY=false;
+function filterControls(x,y){
+  const select=$('gateFilter'),signature=JSON.stringify([x,y]);
+  if(filterKeys!==signature){
+    const last=select.value;
+    const options=y?[['all','All calls'],['any','Any positive'],['x',x+'+  (X)'],['y',y+'+  (Y)'],['both','Double positive']]:
+      [['all','All calls'],['any','Positive only']];
+    select.replaceChildren(...options.map(([v,label])=>new Option(label,v)));
+    if(options.some(([v])=>v===last))select.value=last;
+    filterKeys=signature
+  }
+  if(autoY&&y)select.value='y';
+  $('filterRow').hidden=false;put('colorLabel','Table color');
+  return select.value
+}
+$('gateFilter').onchange=()=>{autoY=false;updatePreview(editor.preview());showMasks()};
+function standardLayer(){
+  if(gating){gateView='gates';updatePreview(null,true)}
+}
+function updatePreview(p,standard=false){
+  focusControls();
+  if(gating&&!standard&&!p)p=editor.preview();
   const bar=$('gateViews'),legend=$('gateLegend'),key=$('previewKey');
   key.replaceChildren();key.hidden=true;
-  bar.hidden=!gating||!table.rows.length||(!overlay&&!table.xy);
+  $('filterRow').hidden=true;put('colorLabel','Color by');
+  bar.hidden=!gating||!table.rows.length;
   previewLayer=null;heat=null;legend.hidden=true;
   if(!bar.hidden){
-    for(const btn of bar.querySelectorAll('button')){
-      setOn(btn,btn.dataset.view===gateView);
-      btn.disabled=btn.dataset.view==='density'&&!table.xy
+    for(const btn of bar.querySelectorAll('[data-view]')){
+      setOn(btn,btn.dataset.view===gateView&&!standard);
+      btn.disabled=btn.dataset.view==='density'?!table.xy:!overlay&&!table.xy
     }
     const x=p?.x,y=p?.y;
-    if(x){
+    if(x&&(overlay||table.xy)){
       const value=rule=>{
-        if(!rule.imported)return r=>GateMath.call(r[rule.marker],rule);
+        if(!rule.imported)return row=>GateMath.call(row[rule.marker],rule);
         const k=[...table.binary].find(([,d])=>d.marker===rule.marker)?.[0];
-        return r=>GateData.status(table,k,r)
+        return row=>GateData.status(table,k,row)
       };
       const xv=value(x),yv=y&&value(y);
-      function category(r){
-        if(!r)return 4;
-        const a=xv(r),b=y?yv(r):0;
+      function category(row){
+        if(!row)return 4;
+        const a=xv(row),b=y?yv(row):0;
         return a==null||b==null?4:a+b*2
       }
-      const positive=y?'#39d9a0':matched.links.find(l=>l.value===x.marker)?.ch.color||GateData.binaryColors.positive;
-      const colors=['#617494',positive,'#ff6985','#ffdc69','#988b9c'],bytes=colors.map(rgb);
       const title=x.marker+(y?' × '+y.marker:'');
       if(gateView==='density'&&table.xy){
         heat=gateHeat(table.rows,r=>hasPoint(r)&&category(r)===(y?3:1),pos,image);
         legend.textContent=title+' · '+(y?'double-positive':'positive')+' density · relative'
       }else if(gateView==='intensity'){
-        previewLayer=paletteFor(table,x.marker);
-        legend.textContent=x.marker+' · intensity'
+        const marker=(focused&&y?y:x).marker;
+        previewLayer=paletteFor(table,marker);
+        legend.textContent=marker+' · intensity'
       }else{
-        previewLayer={bytes:id=>bytes[category(table.index.get(id))],color:id=>colors[category(table.index.get(id))]};
-        legend.textContent=title+' · '+(editor.applied()?'Gates':'Preview');
-        const labels=y?['− −','+ −','− +','+ +']:['Negative','Positive'];
+        const positive=y?'#39d9a0':matched.links.find(l=>l.value===x.marker)?.ch.color||GateData.binaryColors.positive;
+        const colors=['#617494',positive,'#ff6985','#ffdc69','#988b9c'],bytes=colors.map(rgb);
+        const filter=filterControls(x.marker,y?.marker);
+        const included=i=>filter==='all'||(i>0&&i<4&&(filter==='any'||i===3||
+          (filter==='x'&&i===1)||(filter==='y'&&i===2)));
+        const code=id=>{
+          const c=category(table.index.get(id));
+          return included(c)?c:0
+        };
+        previewLayer={category:code,positiveOnly:filter!=='all',bytes:id=>bytes[code(id)],color:id=>colors[code(id)]};
+        legend.textContent=title+' · '+(editor.applied()?'Gates':'Preview')+
+          (filter==='all'?'':' · '+$('gateFilter').selectedOptions[0].text);
+        const labels=y?['Neither',x.marker+' only',y.marker+' only','Both +']:['Negative',x.marker+'+'];
         labels.forEach((text,i)=>{
           const dot=uiTag('i',null,'key'),label=uiTag('span',text);
-          dot.style.setProperty('--c',colors[i]);label.prepend(dot);key.append(label)
+          dot.style.setProperty('--c',colors[i]);label.prepend(dot);
+          label.classList.toggle('muted',!included(i));key.append(label)
         })
       }
       if(gateView!=='gates'){
@@ -361,7 +448,7 @@ function updatePreview(p){
   }
   overlay?.invalidate();redraw()
 }
-for(const btn of $('gateViews').querySelectorAll('button'))btn.onclick=()=>{
+for(const btn of $('gateViews').querySelectorAll('[data-view]'))btn.onclick=()=>{
   gateView=btn.dataset.view;updatePreview(editor.preview());showMasks()
 };
 function bindData(preferred,reset=false){
@@ -499,16 +586,23 @@ function redraw(){if(!frame)frame=requestAnimationFrame(paint)}
 function paint(){
   frame=0;if(!image||!screenW||!screenH||stopped)return;
   constrain();const view=limits(),matrix=transform(),dpr=field.width/screenW;
-  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#05060a';ctx.fillRect(0,0,field.width,field.height);
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=focused?'#080808':'#05060a';ctx.fillRect(0,0,field.width,field.height);
   ctx.setTransform(new DOMMatrix().scale(dpr).multiply(matrix));
-  const result=image.draw(ctx,{...view,scale:view.scale*dpr},mix,redraw);
+  if(focused){ctx.save();ctx.filter='grayscale(1)'}
+  const result=image.draw(ctx,{...view,scale:view.scale*dpr},focused?focusMix():mix,redraw);
+  if(focused)ctx.restore();
   if(result.missing&&lastMissing!==image.lastError){lastMissing=image.lastError;warn(Error(image.lastError||'Missing source tiles.'))}
   const mode=$('mode').value,colors=previewLayer||palette;
   let pending=result.waiting;
   if(!raw){
-    const before=missing.size;
+    const before=missing.size,opacity=+$('alpha').value/100;
+    const gateStyle=!!colors.category&&gating&&!heat,positiveOnly=!!colors.positiveOnly;
+    if(gateStyle&&visible&&opacity){
+      ctx.save();ctx.fillStyle='#000';ctx.globalAlpha=opacity*(focused ? .14 : .42);
+      ctx.fillRect(0,0,image.width,image.height);ctx.restore()
+    }
     if(visible&&heat){ctx.save();ctx.globalAlpha=+$('alpha').value/100;ctx.drawImage(heat,0,0,image.width,image.height);ctx.restore()}
-    if(overlay)pending+=overlay.draw(ctx,view,g,{mode,visible:visible&&!heat,opacity:+$('alpha').value/100,palette:colors,matched:table.index,missing,selected});
+    if(overlay)pending+=overlay.draw(ctx,view,g,{mode,visible:visible&&!heat,opacity,gateStyle,positiveOnly,palette:colors,matched:table.index,missing,selected});
     if(missing.size!==before){
       if(!before){
         syncAlignment();
@@ -522,9 +616,14 @@ function paint(){
         if(!hasPoint(row))continue;
         const id=idOf(row),pick=selected.has(id);if((!visible||heat)&&!pick)continue;
         const [x,y]=pos(row);if(x<view.x||x>view.x+view.w||y<view.y||y>view.y+view.h)continue;
-        ctx.globalAlpha=pick?1:+$('alpha').value/100;
+        const code=gateStyle?colors.category(id):1,positive=code>0&&code<4;
+        if(positiveOnly&&!positive&&!pick)continue;
+        ctx.globalAlpha=pick?1:gateStyle?opacity*(positive?2-opacity:.24):opacity;
         ctx.fillStyle=pick?'#ffe176':colors.color(id);
-        ctx.beginPath();ctx.arc(x,y,(pick?4:2.1)/z,0,Math.PI*2);ctx.fill()
+        ctx.beginPath();ctx.arc(x,y,(pick?4:gateStyle&&positive?2.7:2.1)/z,0,Math.PI*2);ctx.fill();
+        if(gateStyle&&(pick||positive)){
+          ctx.strokeStyle=pick?'#fff':'#07080e';ctx.lineWidth=1.25/z;ctx.stroke()
+        }
       }
       ctx.restore()
     }
@@ -710,7 +809,24 @@ function downloadRows(ids,name){
 }
 $('export').onclick=()=>downloadRows(selected,'selection');
 
-const frac=(r,k)=>{const [lo,hi]=table.ranges.get(k);return (r[k]-lo)/(hi-lo||1)};
+let plotFitted=true;
+const fitCache=new WeakMap();
+$('plotFit').onclick=()=>{plotFitted=!plotFitted;schedulePlot()};
+function scatterScale(marker,scale,tickCount){
+  let [lo,hi]=table.ranges.get(marker).map(v=>GateMath.transform(v,scale)),fit=null;
+  if(scale==='log1p'){
+    if(!fitCache.has(table))fitCache.set(table,new Map());
+    const cache=fitCache.get(table);
+    if(!cache.has(marker)){
+      const values=Float64Array.from(table.rows,r=>GateMath.transform(r[marker],scale));
+      cache.set(marker,GateMath.fitRange(values,lo,hi))
+    }
+    fit=cache.get(marker);
+    if(plotFitted&&fit)({lo,hi}=fit)
+  }
+  return {ticks:GateMath.ticks(lo,hi,scale,tickCount),fit,
+    fraction:value=>hi===lo ? .5 : (GateMath.transform(value,scale)-lo)/(hi-lo)}
+}
 function togglePanel(open){$('drawer').classList.toggle('shut',!open);$('collapse').setAttribute('aria-expanded',open)}
 $('collapse').onclick=()=>togglePanel($('drawer').classList.contains('shut'));
 function panel(showPlot,showGates=false){
@@ -734,31 +850,52 @@ function drawPlot(){
  const W=plot.clientWidth,H=plot.clientHeight,ratio=window.devicePixelRatio||1;
  if(!W||!H||!scatter||table.numeric.length<2)return;
  plot.width=Math.round(W*ratio);plot.height=Math.round(H*ratio);pc.scale(ratio,ratio);
- const tick=(k,t)=>{const [a,b]=table.ranges.get(k);return fmt(a*(1-t)+b*t,b-a<5?2:0)};
- const k=$('xCol').value,l=$('yCol').value,px=f=>47+f*(W-72),py=f=>H-23-f*(H-36);
- pc.font='10px Interface, sans-serif';pc.fillStyle='#b7becf';pc.strokeStyle='#303643';
- for(let i=0;i<=4;i++){
-  const t=i/4,x=px(t),y=py(t);
-  pc.beginPath();pc.moveTo(x,py(0));pc.lineTo(x,py(1));pc.moveTo(px(0),y);pc.lineTo(px(1),y);pc.stroke();
-  pc.textAlign='center';pc.fillText(tick(k,t),x,H-6);
-  pc.textAlign='right';pc.fillText(tick(l,t),px(0)-7,y+3)
+ const k=$('xCol').value,l=$('yCol').value,scale=$('plotScale').value;
+ const X=scatterScale(k,scale,clamp(Math.floor(W/110),3,9));
+ const Y=scatterScale(l,scale,clamp(Math.floor(H/32),3,6));
+ const px=f=>48+f*(W-76),py=f=>H-24-f*(H-36);
+ pc.font='11px Interface, sans-serif';pc.fillStyle='#bdc6da';pc.strokeStyle='#2c3443';
+ function line(x1,y1,x2,y2){
+   pc.beginPath();pc.moveTo(x1,y1);pc.lineTo(x2,y2);pc.stroke()
  }
- for(const rule of table.defs){
-   if(rule.pair)continue;
-   const marker=rule.marker,threshold=GateMath.rawCut(rule);
-   if(marker!==k&&marker!==l)continue;
-   const [min,max]=table.ranges.get(marker),f=(threshold-min)/(max-min);
-   if(!(f>=0&&f<=1))continue;
-   pc.strokeStyle='#f4dfa3';pc.setLineDash([4,3]);pc.beginPath();
-   if(marker===k){pc.moveTo(px(f),py(0));pc.lineTo(px(f),py(1))}
-   if(marker===l){pc.moveTo(px(0),py(f));pc.lineTo(px(1),py(f))}
-   pc.stroke();pc.setLineDash([])
+ pc.textAlign='center';
+ for(const {f,label} of X.ticks){
+   const x=px(f);
+   line(x,py(0),x,py(1));pc.fillText(label,x,H-6,50)
  }
- points=activeRows.filter(r=>Number.isFinite(r[k])&&Number.isFinite(r[l])).map(r=>({x:px(frac(r,k)),y:py(frac(r,l)),id:idOf(r)}));
+ pc.textAlign='right';
+ for(const {f,label} of Y.ticks){
+   const y=py(f);
+   line(px(0),y,px(1),y);pc.fillText(label,px(0)-7,y+3,40)
+ }
+ let atEdge=0;
+ points=activeRows.filter(r=>Number.isFinite(r[k])&&Number.isFinite(r[l])).map(r=>{
+   const x=X.fraction(r[k]),y=Y.fraction(r[l]);
+   if(x<0||x>1||y<0||y>1)atEdge++;
+   return {x:px(clamp(x,0,1)),y:py(clamp(y,0,1)),id:idOf(r)}
+ });
+ $('plotFit').hidden=!(X.fit||Y.fit);setOn($('plotFit'),plotFitted);
+ put('plotFit',plotFitted?'Fit · '+fmt(atEdge)+' at edge':'Full range');
+ $('plotFit').title=plotFitted?'Show the full range. Outlying cells are currently placed at the plot edges.':'Fit the axes to the data';
  for(const active of [false,true]){
   pc.fillStyle=active?'#ffe688':'#69dec897';
   for(const p of points)if(selected.has(p.id)===active){if(!active&&$('color').value)pc.fillStyle=palette.color(p.id);pc.beginPath();pc.arc(p.x,p.y,active?3.6:1.85,0,Math.PI*2);pc.fill()}
  }
+ // Lines and brush targets share the exact mapping used for the points.
+ pc.save();pc.setLineDash([5,3]);pc.lineWidth=1.6;
+ for(const rule of table.defs){
+   if(rule.pair)continue;
+   const value=GateMath.rawCut(rule);
+   if(rule.marker===k){
+     const t=X.fraction(value);pc.strokeStyle='#39d9a0';
+     if(t>=0&&t<=1)line(px(t),py(0),px(t),py(1))
+   }
+   if(rule.marker===l){
+     const t=Y.fraction(value);pc.strokeStyle='#ff6985';
+     if(t>=0&&t<=1)line(px(0),py(t),px(1),py(t))
+   }
+ }
+ pc.restore();
  if(brush){
   const box=[brush.a,brush.b,brush.x-brush.a,brush.y-brush.b];pc.fillStyle='#ffea7d22';pc.fillRect(...box);pc.strokeStyle='#ffe688';pc.strokeRect(...box)
  }
@@ -787,10 +924,11 @@ document.onkeydown=e=>{
    }
  }
  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key.toLowerCase()==='g'&&gating){e.preventDefault();$('gateFocus').click();return}
  const id=({f:'expand',m:'raw','+':'plus','=':'plus','-':'minus','0':'fit',escape:document.body.classList.contains('max')?'expand':'clear'})[e.key.toLowerCase()];
  if(id){e.preventDefault();$(id).click()}
 };
-$('xCol').onchange=$('yCol').onchange=schedulePlot;
+$('plotScale').onchange=$('xCol').onchange=$('yCol').onchange=()=>{brush=null;schedulePlot()};
 function stateReport(){
   const view={ids:[...selected],colorBy:$('color').value||'',mode:$('mode').value,mask,opacity:+$('alpha').value/100,
     visible,imageOnly:raw,group:image?.groups[+$('group').value]?.name||'',linkGroup,gates:table.defs||[],channels:mix.flatMap((c,i)=>c.on?[image.channels[i].name]:[])};
@@ -799,7 +937,7 @@ function stateReport(){
     maskSize:overlay?[overlay.reader.width,overlay.reader.height]:null,bounds:g.bounds,
     scale:[g.kx,g.ky],alignment:g.source,rows:table.rows.length,idColumn:table.key,columns:table.cols,
     groupNames:image.groups.map(gr=>gr.name),groupColumns:matched.cols,unmatchedChannels:matched.unmatched,
-    written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
+    focusChannel:focused?image.channels[focusIndex].name:null,written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
   return {seen:revision,view,dataset,ready:!!image,error:lastError}

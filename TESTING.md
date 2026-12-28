@@ -1,6 +1,19 @@
-# Mosaic Data 0.3.0 validation
+# Mosaic Data 0.4.0 validation
 
-## Release checks
+## Verify log plots, focus and overlays
+
+Run `python tests/focus_ui.py` with the dependencies in [Run checks](#run-checks). For a visual check, use the [CD45 and ECAD example](demo/README.md#inspect-ecad-against-a-cd45-reference) with the 4× preview and the full story.
+
+| Action | Expected behavior |
+| --- | --- |
+| Change **Log +1** to **Raw** for CD45 in 1D | Tick spacing changes. The inclusive cutoff stays at 1,500 and the positive count stays at 2,198. |
+| Switch **Scatter** between **Log** and **Linear** | The point positions change. Tick labels retain measurement units, and existing selected IDs persist. |
+| Switch CD45 × ECAD between **Fit** and **Full** | Edge points return to their measured positions in Full. At cutoffs of 872.0919 and 3906.315 the counts in both views are 5,619 (−−), 4,706 (+−), 448 (−+) and 218 (++). |
+| Use **G** in 1D with CD45 and then in 2D with X = CD45, Y = ECAD | The image shows CD45 alone in 1D and ECAD alone in 2D. X starts locked in 2D. **M** hides the overlay for direct inspection of the grayscale channel. |
+| Move the Y line, adjust focus gain and return to the channel group | The locked CD45 cutoff stays fixed. Leaving Focus restores the channel mix and its original gains. |
+| Set both cutoffs to ≥ 1,500 and filter the overlay | X+ includes 2,198 cells, Y+ includes 5,907 and double-positive includes 510. Changing the filter preserves selected IDs, gate counts and applied calls in the CSV. |
+
+## v0.3.0 reference results
 
 The following checks ran against the packaged Exemplar-001 measurements and isolated working copies. These counts validate software behavior. They do not establish biological thresholds.
 
@@ -18,11 +31,11 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.3.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.4.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop.
 
 ## Earlier regression coverage
 
-The previous release established the following baseline. The browser checks used Chromium on Linux. Native MATLAB and Windows testing remains separate from the model and bridge checks.
+The v0.2.0 release established the following baseline. The browser checks used Chromium on Linux. Native MATLAB and Windows testing remains separate from the model and bridge checks.
 
 | Area | Baseline |
 | --- | --- |
@@ -59,6 +72,7 @@ python tests/clients_browser.py
 python tests/gates_browser.py
 python tests/gates_ui.py
 python tests/gating_v03.py
+python tests/focus_ui.py
 python tests/gating_pixels.py
 ```
 
@@ -73,4 +87,4 @@ On Windows, extract the complete Win64 archive and run `.\runtime\python.exe .\l
 
 ## Rebuild
 
-The stories and labels are included. From GitHub, run `python tools/prepare_demo.py` once before packaging. To build the source archive with the embedded demos, run `python tools/package.py dist`. For Windows, follow the [launcher instructions](launcher/README.md) to create a fresh staging directory named output. Then run `python tools/package.py dist --windows output` to produce both ZIPs. Each includes a SHA256SUMS file covering the enclosed payload.
+The stories and labels are included. From GitHub, run `python tools/prepare_demo.py` once before packaging. To build the source archive with the embedded demos, run `python tools/package.py dist`. For Windows, follow the [launcher instructions](launcher/README.md) to create a fresh staging directory named output. Then run `python tools/package.py dist --windows output` to produce the Windows, source and Exemplar-001 ZIPs. Each includes a SHA256SUMS file covering the enclosed payload.
