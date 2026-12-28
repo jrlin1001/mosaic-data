@@ -14,8 +14,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       '<input type="number" step="any" id="cut'+id+'" aria-label="'+tag+' positive threshold"></div>'
   }
   function scaleControl(tag,id){
-    return '<label>'+tag+' scale<select id="gateScale'+id+'" aria-label="'+tag+' scale">'+
-      '<option value="log1p">Log +1</option><option value="raw">Raw</option><option value="ln">ln</option><option value="log10">log₁₀</option>'+
+    return '<label>'+tag+'<span>scale</span><select id="gateScale'+id+'" aria-label="'+tag+' scale">'+
+      '<option value="log1p">ln(1+x)</option><option value="raw">Raw</option><option value="ln">ln</option>'+
       '<option value="asinh">asinh</option><option value="cycif">CyCIF</option></select></label>'
   }
   root.innerHTML=`
@@ -27,7 +27,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
         <button id="gateNext" aria-label="Next marker" title="Next marker (→)">${icon('M9 5l7 7-7 7')}</button>
         <span class="ge-gap"></span>
         <button id="gateAuto" title="Suggest a cutoff from the dominant density peak">Auto</button>
-        <button id="gateOptions" title="Auto gate settings" aria-label="Auto gate settings">${icon('M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z')}</button>
+        <button id="gateOptions" title="Gate and plot settings" aria-label="Gate and plot settings">${icon('M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z')}</button>
       </div>
       ${axisFields('X','')}
       ${axisFields('Y','Y')}
@@ -74,19 +74,21 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       </div>
     </div>
     <dialog id="gateEditorOptions" aria-labelledby="gateSettingsTitle">
-      <div class="line"><h2 id="gateSettingsTitle">Automatic gate suggestion</h2><button id="gateOptionsClose" aria-label="Close gate settings">Done</button></div>
+      <div class="line"><h2 id="gateSettingsTitle">Gate and plot settings</h2><button id="gateOptionsClose" aria-label="Close gate settings">Done</button></div>
       <p>Auto estimates a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Counts and saved calls use the entire table.</p>
       <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
       <label class="ge-check"><input type="checkbox" id="gateZero">Estimate from rows with positive marker values only</label>
       <p><strong>Plot scales</strong></p>
-      <p><strong>Log +1</strong> displays log₁₀(1 + x) so zero stays visible. Negative values use the reflected curve. Auto uses the same transformation as the plot. Axis labels and ordinary cutoffs use original measurement units.</p>
-      <p>When fewer than 0.5% of measurements occupy over 35% of a log +1 axis, Fit places these outliers at the edges. Full restores their exact positions. Both views use every measured value for gate calls.</p>
-      <p>Raw, ln, log₁₀ and asinh are also available. The ln and log₁₀ plots omit nonpositive coordinates. All finite measurements still count.</p>
+      <label class="ge-check"><input type="checkbox" id="gateRawTicks">Label log axes in raw measurement units</label>
+      <p><strong>ln(1+x)</strong> uses the natural logarithm and keeps zero visible. Negative values use the reflected curve, −ln(1 + |x|). Auto uses the same transformation as the plot. Enter cutoffs in raw units. The log equivalent appears below the plot.</p>
+      <p>When fewer than 0.5% of measurements occupy over 35% of an ln(1+x) axis, Fit places these outliers at the edges. Full restores their exact positions. Both views use every measured value for gate calls.</p>
+      <p>Raw, ln and asinh are also available. The unshifted natural log (ln) plots only positive values. All finite measurements still count.</p>
       <p>CyCIF uses a natural log cutoff. Auto and the plot use ln(x + 3) in 1D and ln(x + 5) in 2D. Calls use x &gt; exp(cutoff). The plot line shows the actual decision boundary.</p>
       <small>Use the arrows to review markers. Enter applies and advances. Esc discards preview edits. Lock X keeps the reference fixed during 2D review.</small>
     </dialog>`;
   const axis=(tag,id)=>({tag,marker:el('marker'+id),cut:el('cut'+id),scale:el('gateScale'+id),op:el('gateOp'+id)});
   const X=axis('X',''),Y=axis('Y','Y');
+  const rawTicks=el('gateRawTicks'),natural=a=>['log1p','ln'].includes(a.scale.value);
   const save=el('saveGate'),remove=el('removeGate'),hist=el('hist'),scatter=el('gateScatter'),
         lock=el('gateLock'),pairBox=el('gatePair'),hint=el('gateHint'),settings=el('gateEditorOptions');
   const positive=el('positive'),negative=el('negative');
@@ -99,7 +101,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   let table,base,links=[],names=[],two=false,active=false,pairTouched=false,state=null;
   let dim=1,density=null,drag=null,autoText='',accent='#54e4b7',pairRule=null,existingPair=false,fitPlots=true;
   const axes=()=>two?[X,Y]:[X];
-  // Raw and Log +1 are two views of the same raw rule. Remember each
+  // Raw and ln(1+x) are two views of the same raw rule. Remember each
   // marker's display preference through rebinds without changing the API.
   const viewScales=new Map();
   const locked=a=>isLocked(a.marker.value)||(two&&a===X&&lock.checked)||
@@ -124,7 +126,8 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     a.replace=!!(a.saved?.replace||canReplace(marker));
     a.imported=!a.saved&&!a.replace&&base.binary.has(a.output);
     a.conflict=!a.imported&&!GateData.allowed(base,marker,a.replace);
-    a.scale.value=a.saved?.scale&&a.saved.scale!=='raw'?a.saved.scale:viewScales.get(marker)||'log1p';
+    const scale=GateMath.displayScale(a.saved?.scale);
+    a.scale.value=scale&&scale!=='raw'?scale:viewScales.get(marker)||'log1p';
     a.op.value=a.saved?.op||(a.scale.value==='cycif'?'>':'>=');
     a.cut.placeholder=a.imported?'Imported':a.conflict?'Unavailable':'Cutoff';
     a.cut.value=a.imported||a.conflict?'':String(a.saved?.threshold??'');
@@ -139,8 +142,10 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     a.op.disabled=a.cut.disabled||a.scale.value==='cycif';
     a.cut.title=a.imported?'Supplied gate. Use Gate manager to enable replacement.':
       fixed?'Locked threshold':a.scale.value==='cycif'?'Natural log cutoff. Positive if the raw value exceeds exp(cutoff).':'Cutoff in raw measurement units';
+    a.cut.setAttribute('aria-label',a.tag+' positive threshold in '+(a.scale.value==='cycif'?'natural log':'raw measurement')+' units');
     a.scale.title=a.scale.value==='cycif'?'CyCIF display with a natural log cutoff':
-      a.scale.value==='log1p'?'Signed log₁₀(1 + |x|). Tick labels and cutoff are in raw units.':'Display scale. The cutoff is in raw units.'
+      a.scale.value==='log1p'?'Natural log, sign(x) × ln(1 + |x|). Enter cutoffs in raw units.':
+      a.scale.value==='ln'?'Natural log of positive measurements only. The cutoff is in raw units.':'Display scale. The cutoff is in raw units.'
   }
   // Keep a supplied binary column distinct from a threshold inferred on new data.
   function rule(a){
@@ -153,7 +158,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
     if(a.replace)r.replace=true;
     if(!Number.isFinite(GateMath.rawCut(r))||(r.scale==='cycif'&&GateMath.rawCut(r)<=0))return null;
     const old=a.saved;
-    return old&&old.threshold===t&&(old.scale||'raw')===(r.scale||'raw')&&
+    return old&&old.threshold===t&&GateMath.displayScale(old.scale||'raw')===(r.scale||'raw')&&
       (old.op||(old.scale==='cycif'?'>':'>='))===a.op.value?old:r
   }
   const call=(r,a)=>a.imported?GateData.status(table,a.output,r):GateMath.call(r[a.rule.marker],a.rule);
@@ -175,12 +180,25 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       a.fit=scale==='log1p'?GateMath.fitRange(v,lo,hi):null
     }
     setRange();
+  }
+  function updateUnits(){
     const units=el('gateUnits');
-    const logged=axes().filter(a=>a.scale.value==='cycif');
+    const activeAxes=axes(),cycif=activeAxes.filter(a=>a.scale.value==='cycif');
     const label=a=>a.scale.selectedOptions[0].textContent;
-    const scale=!two||label(X)===label(Y)?label(X):'X '+label(X)+' · Y '+label(Y);
-    units.textContent=scale+' · raw ticks'+(logged.length?' · '+logged.map(a=>a.tag).join('/')+' ln cutoff':'');
-    units.title=units.textContent
+    const same=!two||label(X)===label(Y),parts=same?[label(X)]:[];
+    for(const a of activeAxes){
+      const fields=same?[]:[a.tag,label(a)];
+      if(natural(a)&&a.rule&&!a.imported){
+        const x=GateMath.transform(GateMath.rawCut(a.rule),a.scale.value,dim);
+        if(same&&two)fields.push(a.tag);
+        fields.push(Number.isFinite(x)?String(+x.toPrecision(4)):'—')
+      }
+      if(fields.length)parts.push(fields.join(' '))
+    }
+    if(rawTicks.checked||!activeAxes.some(natural))parts.push('raw ticks');
+    if(cycif.length)parts.push(cycif.map(a=>a.tag).join('/')+' ln cutoff');
+    units.textContent=parts.join(' · ');
+    units.title=units.textContent+(activeAxes.some(natural)?' — log equivalents of the raw cutoff inputs':'')
   }
   function setRange(){
     for(const a of axes()){
@@ -312,6 +330,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   }
   function update(){
     for(const a of axes())a.rule=rule(a);
+    updateUnits();
     const valid=axes().every(a=>a.rule);
     const createPair=two&&pairBox.checked&&!pairRule;
     const applied=valid&&!createPair&&axes().every(a=>a.imported||a.rule===a.saved);
@@ -489,9 +508,9 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
       ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=width;
       ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke()
     }
-    // Tick values always use measurement units. The grid, density, cutoff
-    // and drag target share a single transformed domain on each axis.
-    const ticks=(a,n)=>GateMath.ticks(a.lo,a.hi,a.scale.value,n,dim);
+    // The domain is already transformed. Label it directly for ln axes,
+    // or use the inverse for raw labels. Neither option moves the cutoff.
+    const ticks=(a,n)=>GateMath.ticks(a.lo,a.hi,natural(a)&&!rawTicks.checked?'raw':a.scale.value,n,dim);
     ctx.font=(w<280?'10':'11')+'px Interface, system-ui';
     ctx.fillStyle='#c4cada';ctx.textAlign='center';ctx.textBaseline='top';
     let edge=-Infinity;
@@ -630,6 +649,7 @@ function gateEditor({el,onApply,onSelect,onView,onPreview,onExport,onManage,onWr
   el('gatePrev').onclick=()=>step(-1);
   el('gateNext').onclick=()=>step(1);
   el('gateAuto').onclick=autoGate;
+  rawTicks.onchange=()=>{updateUnits();draw()};
   el('gateFit').onclick=()=>{fitPlots=true;setRange();update()};
   el('gateFull').onclick=()=>{fitPlots=false;setRange();update()};
   el('gateOptions').onclick=()=>settings.showModal();

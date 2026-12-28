@@ -54,6 +54,58 @@ def inspect(page,file,adapter=False,scale=1):
     return result
 
 
+def check_split(page,file,scale):
+    """Alternate visible tile requests as the interactive viewer does."""
+    page.set_input_files('#file',str(file))
+    reads=page.evaluate('''async scale => {
+      const f=document.querySelector('#file').files[0];
+      let reads=0;
+      const source=await MosaicSources.open({
+        name:f.name,size:f.size,slice:(a,b)=>({arrayBuffer:()=>{
+          reads++;return f.slice(a,b).arrayBuffer();
+        }})
+      });
+      const before=reads;
+      const W=source.width,H=source.height;
+      function pane(w,h,k,draw){
+        const c=Object.assign(document.createElement('canvas'),
+          {width:Math.ceil(w*k),height:Math.ceil(h*k)});
+        const ctx=c.getContext('2d');
+        ctx.scale(k,k);
+        const view={x:0,y:0,w,h,scale:k};
+        return {
+          paint:color=>{
+            const mix=source.channels.map((ch,i)=>({...ch,on:i===0,color}));
+            const result=draw(ctx,view,mix,()=>{});
+            if(result.missing)throw Error(source.lastError||source.overviewError);
+            return result.waiting;
+          },
+          sample:()=>ctx.getImageData(c.width>>1,c.height>>1,1,1).data
+        };
+      }
+      const main=pane(Math.min(W,530),Math.min(H,530),1,source.draw);
+      const whole=pane(W,H,scale,source.drawOverview);
+      for(const color of ['#ff0000','#00ff00']){
+        for(let n=0;n<600;n++){
+          const a=main.paint('#ffffff'),b=whole.paint(color);
+          if(color==='#00ff00'&&a)throw Error('Overview evicted detail tiles');
+          if(!a&&!b)break;
+          if(n===599)throw Error('Split views did not finish');
+          await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        const [r,g,b]=main.sample(),[x,y,z]=whole.sample();
+        if(!r||r!==g||r!==b)throw Error('Detail is not grayscale');
+        if(z||(color==='#ff0000'?(!x||y):(!y||x)))throw Error('Overview mix was lost');
+      }
+      const end=reads;
+      if(whole.paint('#00ff00')||main.paint('#ffffff')||end!==reads)
+        throw Error('Stable split view reloaded');
+      return end-before;
+    }''',scale)
+    print('passed simultaneous grayscale detail and color overview',file.name,reads,'reads')
+    return reads
+
+
 def check_sources(page,tmp):
     im = Image.new('L',(41,33),210)
     stream = io.BytesIO()
@@ -82,6 +134,8 @@ def check_sources(page,tmp):
         assert r['waypoints'][1]['fit']
         assert not page.evaluate('!!window.leak')
 
+    # Both panes need the same tile at startup. Recoloring reuses its plane.
+    assert check_split(page,tmp/'story.html',1)==1
 
     # Legacy Minerva packages can expose pre-rendered groups instead of
     # grayscale channels. Their RGB tiles must retain their stored colors.
@@ -127,6 +181,11 @@ def check_sources(page,tmp):
         assert r['mpp']==.65 and [c['name'] for c in r['channels']]==['DNA','CD45']
         if scale==.5:assert r['total']<(tmp/'test.ome.tif').stat().st_size//2
 
+    check_split(page,tmp/'test.ome.tif',.5)
+    # A flat TIFF larger than the overview cache uses sampled levels.
+    flat=tmp/'flat.tif'
+    tif.imwrite(flat,np.full((2176,3072),127,dtype='u1'),tile=(256,256),compression='deflate')
+    check_split(page,flat,1/16)
 
     # Alternating intensity traverses every 512-pixel display tile boundary.
     # Clamp enough samples to black and white to make the auto window exact.

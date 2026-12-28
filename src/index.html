@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 0.4.0</title>
+<title>Mosaic Data 0.5.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 </head><body>
@@ -10,13 +10,25 @@
  <i class="pipe"></i><div id="file"></div><span class="push"></span>
  <button id="tryDemo" title="Explore channel groups and CD3 gates on a synthetic field">Synthetic demo</button>
  <button id="alignment" title="Show resolution and alignment">Starting…</button>
+ <button id="splitView" data-icon="split" title="Split view with whole image (V)" aria-pressed="false" aria-controls="overviewPanel"><span>Split view</span></button>
  <button id="manageGates" title="Review gates, locks and thresholds" aria-label="Gate manager" data-icon="tune" disabled><span>Gate manager</span></button>
  <button id="openFiles" data-icon="layers">Files</button>
  <button id="api" data-icon="terminal">API</button>
  <button id="about" data-icon="info" title="Help and session controls"></button>
+ <button id="toggleSidebar" data-icon="sidebar" title="Hide sidebar (B)" aria-expanded="true" aria-controls="sidebar"><span>Sidebar</span></button>
 </header>
 <main>
  <div id="work">
+  <div id="views">
+  <div id="overviewPanel" hidden>
+   <div class="overviewTitle"><h2 data-icon="fit">Overview</h2><span id="overviewGroup"></span></div>
+   <div id="overviewFrame">
+    <canvas id="overview" tabindex="0" aria-label="Full image. Click or drag to move the detail view. Scroll to zoom or use the arrow keys to pan." aria-busy="false"></canvas>
+    <span id="overviewStatus" role="status" hidden></span>
+   </div>
+   <div class="overviewHint"><i data-icon="pointer"></i>Drag to pan<span> · Scroll to zoom</span></div>
+  </div>
+  <div id="divider" role="separator" aria-orientation="vertical" aria-label="Overview width" title="Drag to resize the overview. Double-click to reset." tabindex="0" aria-valuemin="15" aria-valuemax="40" aria-valuenow="23"></div>
   <div class="stage">
    <canvas id="field" aria-label="Tissue image. Click a cell, drag to pan or scroll to zoom."></canvas>
    <div class="zoom float"><button id="minus" title="Zoom out" data-icon="minus"></button><button id="fit" title="Fit sample to view">100%</button><button id="plus" title="Zoom in" data-icon="plus"></button><i class="pipe"></i><button id="home" title="Restore starting view" data-icon="fit"></button></div>
@@ -30,6 +42,7 @@
    <div id="gateLegend" hidden></div>
    <div id="scale"><span></span><i></i></div>
    <div id="toast" role="status" hidden></div><div id="busy">Opening dataset…</div><div id="bubble" hidden></div><div id="cursor" hidden></div>
+  </div>
   </div>
   <div id="drawer">
    <div id="tabs">
@@ -45,12 +58,16 @@
    <div id="sheet"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><p id="noResults" hidden>No matching cells in this field.</p></div>
    <div id="gates" hidden></div>
    <div id="plotPanel" hidden>
-    <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label><label>Scale<select id="plotScale" title="Log uses log₁₀(1 + intensity) and keeps zeros"><option value="log1p">Log</option><option value="raw">Linear</option></select></label><button id="plotFit" hidden aria-pressed="true"></button><small>Drag to select. Shift adds cells.</small></div>
+    <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label>
+     <label>Scale<select id="plotScale" title="Natural log. ln(1+x) retains zeros and reflects negative values. ln(x) plots positive values only."><option value="log1p">ln(1+x)</option><option value="ln">ln(x) · x &gt; 0</option><option value="raw">Linear</option></select></label>
+     <div id="plotOptions"><label title="Show original measurements on log axes in Scatter and Gates"><input id="plotRawTicks" type="checkbox">Raw ticks</label><button id="plotFit" hidden aria-pressed="true"></button></div>
+     <small>Drag to select. Shift adds cells.</small>
+    </div>
     <div class="plotCanvas"><canvas id="plot" aria-label="Scatter plot of cells. Drag a rectangle to select."></canvas></div>
    </div>
   </div>
  </div>
- <aside>
+ <aside id="sidebar">
   <section id="storyPanel"><label class="line">Waypoint<select id="waypoint"></select></label><p id="desc"></p></section>
   <section id="maskPanel">
     <div class="line heading"><h2 data-icon="layers">Segmentation</h2><button class="switch" id="visible" aria-label="Show segmentation" aria-pressed="true"></button></div>
@@ -112,7 +129,9 @@
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Click the selected count to filter rows.</p>
  <p>Link data follows visible channels across the table, scatterplot and gate editor. Turn it off for all measurements. Select Group intensity or Group gates to mix values in the active channel colors.</p>
- <p>Gates and Scatter start on a log scale. The tick labels and ordinary cutoffs stay in measurement units. Choose Linear or Raw for a linear view. Use Focus (G) to see one channel in grayscale. In 2D, X is the reference and Y is the visible marker. Use M to hide the overlays, and G again to restore the channel group. Show filters the tissue overlay only.</p>
+ <p>Use Sidebar (B) to give the image and plots more room. Split view (V) shows the whole image on the left. Click or drag there to move the detail view, scroll to zoom, or drag the divider to resize the overview. Double-click the divider to reset its width.</p>
+ <p>Gates and Scatter use natural logs. The default ln(1+x) axis keeps zeros and reflects negatives. The ln(x) option plots only positive values. Raw ticks in Scatter or Gate settings restores intensity labels. Enter ordinary cutoffs in measurement units. Linear and Raw restore linear spacing.</p>
+ <p>Use Focus (G) for a single grayscale channel in the detail view. In 2D, X is the reference and Y is the visible marker. The overview retains the channel group. Use M to hide the overlays, and G again to restore the channel group. Show filters the tissue overlay only.</p>
  <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
  <p>The gate manager reviews all markers and pairs, loads and saves thresholds, and protects imported calls until you enable replacement. Use Save CSV to update a local table with an automatic backup. Only applied rules are written. The bundled examples support Save As.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>
@@ -123,5 +142,5 @@
 </dialog>
 <script src="codecs.js"></script><script src="mask-reader.js"></script><script src="sources.js"></script>
 <script src="data.js"></script><script src="gate-math.js"></script><script src="gates.js"></script><script src="workbench.js"></script>
-<script src="manager.js"></script><script src="csv.js"></script><script src="overlay.js"></script><script src="app.js"></script>
+<script src="manager.js"></script><script src="csv.js"></script><script src="overlay.js"></script><script src="overview.js"></script><script src="app.js"></script>
 </body></html>

@@ -4,15 +4,17 @@
 const GateMath=(()=>{
   const finite=Number.isFinite;
   const scales=['raw','ln','log10','asinh','cycif'];
+  // Older gate files use "log10" for positive-only axes. Their cutoffs
+  // are raw, so we can display them in ln without rewriting the rules.
+  const displayScale=scale=>scale==='log10'?'ln':scale;
   const offset=dim=>dim===2?5:3;
   const name=d=>d.pair?d.pair.map(m=>m+'p').join(''):d.marker+'p';
   function transform(v,scale='raw',dim=1){
     if(!finite(v))return NaN;
-    switch(scale){
+    switch(displayScale(scale)){
       case 'raw':return v;
       case 'ln':return v>0?Math.log(v):NaN;
-      case 'log10':return v>0?Math.log10(v):NaN;
-      case 'log1p':return Math.sign(v)*Math.log1p(Math.abs(v))/Math.LN10;
+      case 'log1p':return Math.sign(v)*Math.log1p(Math.abs(v));
       case 'asinh':return Math.asinh(v);
       case 'cycif':return v>-offset(dim)?Math.log(v+offset(dim)):NaN;
       default:return NaN
@@ -20,11 +22,10 @@ const GateMath=(()=>{
   }
   function inverse(x,scale='raw',dim=1){
     if(!finite(x))return NaN;
-    switch(scale){
+    switch(displayScale(scale)){
       case 'raw':return x;
       case 'ln':return Math.exp(x);
-      case 'log10':return 10**x;
-      case 'log1p':return Math.sign(x)*Math.expm1(Math.abs(x)*Math.LN10);
+      case 'log1p':return Math.sign(x)*Math.expm1(Math.abs(x));
       case 'asinh':return Math.sinh(x);
       case 'cycif':return Math.exp(x)-offset(dim);
       default:return NaN
@@ -80,8 +81,8 @@ const GateMath=(()=>{
       let value=goal;
       if(zero>=0&&zero<=1&&i===Math.round(zero*steps))value=0;
       else {
-        // Start with a coarse spacing, then refine until a multiple falls
-        // inside this tick's window. The windows leave space between labels.
+        // Round raw tick labels to decimal multiples regardless of the
+        // plotted scale. The windows leave space between labels.
         const unit=10**Math.floor(Math.log10(high-low));
         for(const step of [10*unit,5*unit,2*unit,unit]){
           if(!(step>0&&finite(step)))continue;
@@ -193,5 +194,5 @@ const GateMath=(()=>{
     return {threshold,peak:xi(peak),low:xi(Math.max(0,left-1)),
       high:Math.max(xi(right),quantile(a,.99)),n,bandwidth:h}
   }
-  return {scales,name,transform,inverse,rawCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest}
+  return {scales,name,displayScale,transform,inverse,rawCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest}
 })();

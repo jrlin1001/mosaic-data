@@ -97,7 +97,9 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The default **Log +1** view spaces values by `sign(x) × log₁₀(1 + |x|)`. Use `{"marker":"CD45","threshold":1500}` for CD45 ≥ 1,500. Log +1 and Raw share this rule. The editor stores the original cutoff in both cases. The API's `log10` option selects the separate, unshifted logarithm for positive coordinates. Grayscale focus and the tissue population filter leave the rule, counts and selected IDs intact.
+The default **ln(1+x)** view uses `sign(x) × ln(1 + |x|)`. The viewer labels axes with natural logs unless Raw ticks is on. For CD45 ≥ 1,500, send `{"marker":"CD45","threshold":1500}` even when the axis shows 7.314. The editor stores the original cutoff. The `ln` option plots the unshifted natural log of positive coordinates. Legacy `log10` rules remain valid and now display on the `ln` axis. Their raw thresholds, calls and exported classifications stay unchanged.
+
+The browser reports `state.dataset.splitView` and `state.dataset.sidebarVisible` as booleans. These describe the layout in the viewer. The API's `viewport` always refers to the detail view in original mask coordinates. Panning in the overview updates this same viewport. Changing the layout, grayscale focus or tissue filter preserves gates, counts and selected IDs.
 
 Each rule creates one output. All rows are classified, regardless of the viewport or selection. A missing input yields a blank call, excluded from positive and negative selections and all quadrants. `selectGate="CD45pECADp=0"` selects **all three** measured quadrants other than double-positive. To select only double-negatives, use the − − button in the 2D editor or send explicit IDs.
 
