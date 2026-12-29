@@ -19,6 +19,7 @@ if (modal.showModal) {
 }
 
 const frames = {
+  full: 'Full shows all 10,991 cells, including the low FOXP3 values near the bottom of the plot.',
   draw: 'Place the corners of the region and choose Finish. The last edge will close automatically.',
   cd45: 'The same 112 cells have a mean CD45 intensity of 1,531. The polygon and membership stay fixed when you change Color.',
   drag: 'Drag a rectangle around a group of UMAP points. Release the mouse button to select the enclosed cells.'
@@ -28,6 +29,7 @@ for (const group of document.querySelectorAll('.compare')) {
   const link = figure.querySelector('a');
   const image = link.querySelector('img');
   const caption = figure.querySelector('figcaption');
+  const extension = image.getAttribute('src').split('.').pop();
   const original = { alt: image.alt, text: caption.textContent };
   caption.setAttribute('aria-live', 'polite');
   group.hidden = false;
@@ -36,7 +38,7 @@ for (const group of document.querySelectorAll('.compare')) {
     button.onclick = () => {
       const name = button.dataset.image;
       for (const other of buttons) other.setAttribute('aria-pressed', String(button === other));
-      link.href = image.src = 'assets/' + name + '.jpg';
+      link.href = image.src = 'assets/' + name + '.' + extension;
       image.alt = frames[name] || original.alt;
       caption.textContent = frames[name] || original.text;
     };
