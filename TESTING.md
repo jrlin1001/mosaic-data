@@ -23,7 +23,7 @@ Run `python tests/focus_ui.py` and `python tests/overview_ui.py` with the depend
 | Press **V** twice to hide and restore the overview | Drag or scroll in the overview. Both panes follow the same focus, mask, gate and selection settings. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
 | Toggle cell and nuclear labels, adjust opacity and edit ECAD | At equal image scale the two canvases match within one channel level, excluding the viewport border. Centroid sizes adjust for the overview. |
 | Enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.441417 | Expect 1,546 (−−), 4,384 (+−), 2,997 (−+) and 2,064 (++) with 18.8% double positive. Toggle **% ⇄ #** to emphasize the counts. |
-| Show **Density** in Focus Y | The white contours match across both tissue views. Opacity zero or an empty gate removes all lines. The grayscale channel stays neutral. |
+| Show **Density** in Focus Y | The white contours match across both tissue views. Opacity zero or an empty gate removes all lines. The grayscale channel stays neutral. At equal scale, fewer than 0.02% of pixels may differ by two or three brightness levels from contour edge smoothing. |
 | Inspect the color ramp in 2D Gates and Scatter | Sparse and dense points span blue to red. Switching Scatter to Table color and back keeps the selection. |
 | Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 appears at 7.314 on this shifted scale and 7.313 on the default ln scale. |
 | Choose **ln(x)** for CD45 and ECAD in Scatter | 10,976 pairs plot. The 15 ECAD zeros still participate in gating. |
