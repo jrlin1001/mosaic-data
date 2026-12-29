@@ -76,7 +76,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     </div>
     <dialog id="gateEditorOptions" aria-labelledby="gateSettingsTitle">
       <div class="line"><h2 id="gateSettingsTitle">Gate and plot settings</h2><button id="gateOptionsClose" aria-label="Close gate settings">Done</button></div>
-      <p>Auto estimates a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Counts and saved calls use the entire table.</p>
+      <p>Auto estimates a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Visible cells limits Auto and preview counts to the current field. Applying gates and saving calls always use the entire table.</p>
       <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
       <label class="ge-check"><input type="checkbox" id="gateZero">Estimate from rows with positive marker values only</label>
       <p><strong>Plot scales</strong></p>
@@ -104,6 +104,8 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   });
   let table,base,names=[],two=false,active=false,pairTouched=false,state=null;
   let dim=1,density=null,drag=null,autoText='',pairRule=null,existingPair=false,fitPlots=true;
+  let subset=null,hoverCache=null;
+  const rows=()=>subset?.rows??table.rows;
   const axes=()=>two?[X,Y]:[X];
   // Axis changes alone must not rewrite gates or change calls. Remember each
   // marker's display preference through rebinds without changing the API.
@@ -200,7 +202,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
         v[i]=x;
         if(Number.isFinite(x)){lo=Math.min(x,lo);hi=Math.max(x,hi)}
       }
-      a.numbers=v;
+      a.allNumbers=v;
       if(lo===Infinity){lo=0;hi=1}
       if(lo===hi){const pad=Math.abs(lo)*.05||.5;lo-=pad;hi+=pad}
       a.full={lo,hi};
@@ -229,8 +231,20 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     units.textContent=parts.join(' · ');
     units.title=axes().map(equation).join('  ·  ')
   }
+  // Keep axes stable across tissue pans. Only the drawn rows and the
+  // denominator change, so moving the camera cannot move a draft cutoff.
+  function setSubset(next){
+    if(subset===next)return;
+    subset=next;
+    if(!state)return;
+    for(const a of axes())a.suggestion=null;
+    autoText='';
+    setRange();update(false)
+  }
   function setRange(){
+    hoverCache=null;
     for(const a of axes()){
+      a.numbers=subset?Float64Array.from(subset.indices,i=>a.allNumbers[i]):a.allNumbers;
       const {lo,hi}=fitPlots&&a.fit?a.fit:a.full;
       a.lo=lo;a.hi=hi;
       // Only seed new gates. Switching Fit / Full must never move a cutoff.
@@ -283,7 +297,8 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     for(const a of axes())restrict(a);
     initPlot();update()
   }
-  function configure(t,src,markers,defaults){
+  function configure(t,src,markers,defaults,region=null){
+    subset=region;
     const fresh=base!==src;
     const x=fresh?t.defs.find(d=>!d.pair)?.marker||defaults[0]:key(X);
     const y=fresh?defaults.find(k=>k!==x):key(Y);
@@ -365,7 +380,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   function setReference(enabled){
     if(!two||lock.checked===!!enabled)return;
     lock.checked=!!enabled;restrict(X);
-    el('gateAuto').disabled=axes().every(a=>a.cut.disabled);
+    el('gateAuto').disabled=rows().length<2||axes().every(a=>a.cut.disabled);
     draw()
   }
   function equation(a){
@@ -379,16 +394,16 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     const y=call(row,Y);
     return y==null?null:2*x+y
   }
-  function update(){
+  function update(repaintImage=true){
     for(const a of axes())a.rule=rule(a);
     updateUnits();
     const valid=axes().every(a=>a.rule);
     const createPair=two&&pairBox.checked&&!pairRule;
     const applied=valid&&!createPair&&axes().every(a=>a.imported||a.rule===a.saved);
-    const counts=[0,0,0,0],count=table.rows.length;
+    const counts=[0,0,0,0],count=rows().length;
     let total=0;
     if(valid){
-      for(const r of table.rows){
+      for(const r of rows()){
         const i=classify(r);
         if(i!=null){counts[i]++;total++}
       }
@@ -413,6 +428,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     form.title=axes().map(equation).join('  ·  ');
     el('frequency').textContent=valid?pct(counts[two?3:1],total)+(two?' double positive':' positive'):'';
     const details=[];
+    if(subset)details.push(fmt(count)+' in view');
     if(!valid)details.push(axes().some(a=>a.conflict)?'Output name already in use':'Enter a valid log cutoff');
     else {
       if(!applied)details.push(autoText||'Preview');
@@ -440,12 +456,13 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     save.disabled=!valid;
     save.textContent=two?(applied?(pairRule?'Show double positives':'Show X gate'):'Apply gates'):
       (applied?'Show ':X.saved?'Update ':'Create ')+X.output;
-    save.title=applied?'Color by the applied gate':'Apply to this session. Save CSV writes the applied gates to disk.';
-    el('gateAuto').disabled=axes().every(a=>a.cut.disabled);
+    save.title=applied?'Color by the applied gate':'Apply to all '+fmt(table.rows.length)+' cells. Save CSV writes the applied gates to disk.';
+    el('gateAuto').title=subset?'Suggest a cutoff from cells in view':'Suggest a cutoff from the dominant density peak';
+    el('gateAuto').disabled=rows().length<2||axes().every(a=>a.cut.disabled);
     remove.hidden=two?!pairRule:!X.saved;
     remove.disabled=two?isLocked(pairKey()):locked(X);
     remove.title=two?'Remove '+pairKey():'Remove '+X.output+' and its dependent double gates';
-    draw();publish()
+    draw();if(repaintImage)publish()
   }
   function apply(){
     if(!state?.valid)return false;
@@ -476,7 +493,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   function select(index){
     if(!state?.valid)return;
     const ids=[];
-    for(const r of table.rows)if(classify(r)===index)ids.push(r[table.key]);
+    for(const r of rows())if(classify(r)===index)ids.push(r[table.key]);
     onSelect(ids)
   }
   function autoGate(){
@@ -486,7 +503,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     let changed=false;
     for(const a of axes()){
       if(a.cut.disabled)continue;
-      const data=GateMath.sample(base,key(a),el('gateZero').checked);
+      const data=GateMath.sample(subset?{...base,rows:subset.rows}:base,key(a),el('gateZero').checked);
       const suggestion=GateMath.suggest(data,a.scale.value,dim,bound.valueAsNumber/100);
       if(!suggestion){failed.push(key(a));continue}
       a.suggestion=suggestion;a.modified=true;
@@ -507,6 +524,19 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     if(canvas===hist)return {w,h,l:0,t:0,pw:w,ph:h-22};
     const l=w<280?34:48,t=9;
     return {w,h,l,t,pw:w-l-9,ph:h-t-21}
+  }
+  function hoverPoints(){
+    if(!two||!state||!active)return [];
+    const {w,h,l,t,pw,ph}=region(scatter);
+    if(hoverCache?.w===w&&hoverCache.h===h)return hoverCache.points;
+    const points=[],data=rows();
+    for(let i=0;i<data.length;i++){
+      const u=fit(X.numbers[i],X),v=fit(Y.numbers[i],Y);
+      if(Number.isFinite(u)&&Number.isFinite(v))
+        points.push({id:data[i][table.key],x:l+pw*clamp(u,0,1),y:t+ph*(1-clamp(v,0,1))})
+    }
+    hoverCache={w,h,points};
+    return points
   }
   function renderDensity(w,h,ratio){
     if(density?.width===Math.round(w*ratio)&&density.height===Math.round(h*ratio))return density;
@@ -576,7 +606,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     }
     if(!X.plotted){
       ctx.textAlign='center';ctx.font='12px system-ui';ctx.fillStyle='#b1b6c5';
-      ctx.fillText('No values on this scale',l+pw/2,t+ph/2,pw)
+      ctx.fillText(subset&&!subset.rows.length?'No cells in view':'No values on this scale',l+pw/2,t+ph/2,pw)
     }
     for(const a of axes()){
       if(!a.suggestion)continue;
@@ -707,5 +737,5 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     }
   });
   new ResizeObserver(draw).observe(root.querySelector('.ge-chart'));
-  return {configure,draw,focus,pair:showPair,setActive,axes:axisState,setReference,preview,dirty,applied:()=>!!state?.applied}
+  return {configure,setSubset,hoverPoints,draw,focus,pair:showPair,setActive,axes:axisState,setReference,preview,dirty,applied:()=>!!state?.applied}
 }

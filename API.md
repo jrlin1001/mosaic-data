@@ -97,7 +97,9 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The v0.8.1 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+The v0.9.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+
+The cell inspector, scatter zoom, visible-cell filter and contrast controls are browser display settings. Hover leaves `ids` and `viewport` unchanged. The visible-cell filter uses the registered centroid and the actual rotated detail viewport. Applied rules, API gate counts and CSV writes cover the full table. Use `ids` to read a local population selected with a gate card.
 
 The browser reports `state.dataset.splitView` and `state.dataset.sidebarVisible` as booleans. Split view starts enabled. The API's `viewport` always refers to the detail view in original mask coordinates. Panning in the overview updates this same viewport. Changing the layout, grayscale focus or tissue filter preserves gates, counts and selected IDs.
 
@@ -197,6 +199,8 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/mask-reader.js | Integer-label decoding. A reader supplies dimensions and an asynchronous read(x, y, width, height, step) returning row-major labels. |
 | src/data.js | Bounds and coordinate transforms, table parsing, ID joins and palettes. |
 | src/overview.js | Synchronized whole-image view and detail locator. The two image panes share the same display settings and ID selection. |
+| src/hover.js | Linked cursor, spatial lookup of displayed scatter points and floating cell inspector. |
+| src/contrast.js | Per-channel contrast controls and display settings shared by detail, overview and Focus. |
 | src/density.js | Relative density colors in Scatter and 2D Gates, plus spatial contour paths for both tissue views. Display smoothing leaves classification and hit testing unchanged. |
 | src/gate-math.js | Scale transforms, threshold units, sampling and automatic density estimates. |
 | src/gates.js | Matching, single and paired calls, summary counts and palettes. |

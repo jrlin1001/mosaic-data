@@ -261,6 +261,41 @@
       }
     };
   }
+  // Work in 8-bit display units. The story may already have been windowed.
+  // Neither the channel planes in the cache nor the measurements are modified.
+  function applyLevels(ctx,w,h,{black,white,gamma}) {
+    const lut = new Uint8ClampedArray(256);
+    for (let i=0; i<256; i++) lut[i]=255*clamp((i-black)/(white-black),0,1)**(1/gamma);
+    const step = Math.max(1, Math.floor(1024*1024/w));
+    for (let y=0; y<h; y+=step) {
+      const pixels=ctx.getImageData(0,y,w,Math.min(step,h-y)), data=pixels.data;
+      for (let j=0; j<data.length; j+=4) {
+        data[j]=lut[data[j]]; data[j+1]=lut[data[j+1]]; data[j+2]=lut[data[j+2]];
+      }
+      ctx.putImageData(pixels,0,y);
+    }
+  }
+  // Limit auto contrast to a spatially distributed sample, even on flat slides.
+  // Nearest-neighbor sampling retains the intensity of individual pixels.
+  function sampleLevels(hist,img,w,h,stride) {
+    const W=Math.ceil(w/stride), H=Math.ceil(h/stride);
+    const ctx=canvas(W,H).getContext('2d',{alpha:false});
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(img,0,0,w,h,0,0,W,H);
+    const data=ctx.getImageData(0,0,W,H).data;
+    for(let j=0;j<data.length;j+=4)hist[Math.max(data[j],data[j+1],data[j+2])]++;
+  }
+  function autoWindow(hist) {
+    const n=hist.reduce((a,b)=>a+b,0);
+    function rank(target) {
+      let total=0;
+      return hist.findIndex(count=>(total+=count)>=target);
+    }
+    let black=rank(.01*n), white=rank(.99*n);
+    if(white<=black){black=rank(1);white=rank(n)}
+    check(white>black,'The sampled channel is uniform. Set Black and White manually.');
+    return {black,white,gamma:1};
+  }
   function render(source, tw, th, max, load) {
     const {width,height,channels} = source;
     // Share the decoded source pixels (and in-flight reads), never a viewport's
@@ -279,6 +314,19 @@
       }
       return reading.get(key);
     }
+    source.autoLevels=async i=>{
+      const z=clamp(Math.floor(Math.log2(Math.max(width,height)/1024)),0,max);
+      const W=Math.ceil(width/2**z), H=Math.ceil(height/2**z);
+      const nx=Math.ceil(W/tw), ny=Math.ceil(H/th);
+      const step=Math.max(1,Math.ceil(Math.max(Math.min(W,4*tw),Math.min(H,4*th))/512));
+      const hist=new Uint32Array(256);
+      for(let v=0;v<Math.min(ny,4);v++)for(let u=0;u<Math.min(nx,4);u++){
+        const x=Math.floor((u+.5)*nx/Math.min(nx,4)), y=Math.floor((v+.5)*ny/Math.min(ny,4));
+        const w=Math.min(W-x*tw,tw), h=Math.min(H-y*th,th);
+        sampleLevels(hist,await readPlane(i,z,x,y,w,h),w,h,step);
+      }
+      return autoWindow(hist);
+    };
     async function compose(active,z,x,y,w,h) {
       const output = canvas(w,h), ctx = output.getContext('2d',{alpha:false});
       ctx.fillStyle = 'black'; ctx.fillRect(0,0,w,h);
@@ -289,12 +337,15 @@
         try { img = await readPlane(i,z,x,y,w,h); }
         catch (e) { error = e.message || String(e); missing++; continue; }
         let src = img;
-        if (!channels[i].rgb) {
-          if (!scratch) scratch = canvas(w,h).getContext('2d',{alpha:false});
+        if (!channels[i].rgb || layer.levels) {
+          if (!scratch) scratch = canvas(w,h).getContext('2d',{alpha:false,willReadFrequently:!!layer.levels});
           scratch.globalCompositeOperation = 'copy';
           scratch.drawImage(img,0,0);
-          scratch.globalCompositeOperation = 'multiply';
-          scratch.fillStyle = layer.color; scratch.fillRect(0,0,w,h);
+          if (layer.levels) applyLevels(scratch,w,h,layer.levels);
+          if (!channels[i].rgb) {
+            scratch.globalCompositeOperation = 'multiply';
+            scratch.fillStyle = layer.color; scratch.fillRect(0,0,w,h);
+          }
           src = scratch.canvas;
         }
         for (let a = gain(layer.gain)/100; a > 0; a--) {
@@ -312,7 +363,7 @@
       const active = [];
       (mix || channels).forEach((layer,i) => {
         if (channels[i] && layer.on && layer.gain > 0)
-          active.push([i,{gain:gain(layer.gain),color:color(layer.color,i)}]);
+          active.push([i,{gain:gain(layer.gain),color:color(layer.color,i),levels:layer.levels}]);
       });
       const id = JSON.stringify(active);
       if (id !== state.mix) {
@@ -392,12 +443,27 @@
     const {width,height} = image;
     check(width*height <= 32e6, 'Use a tiled TIFF for images above 32 megapixels.');
     const s = rgbSource(file,width,height, /\.png$/i.test(file.name) ? 'PNG' : 'JPEG');
+    s.autoLevels=async()=>{
+      const hist=new Uint32Array(256);
+      sampleLevels(hist,image,width,height,Math.ceil(Math.max(width,height)/512));
+      return autoWindow(hist);
+    };
+    let adjusted, last;
     s.draw = (ctx,view,mix) => {
       const layer = (mix || s.channels)[0];
+      if(last!==layer.levels){
+        last=layer.levels; adjusted=null;
+        if(last){
+          adjusted=canvas(width,height);
+          const scratch=adjusted.getContext('2d',{willReadFrequently:true});
+          scratch.drawImage(image,0,0);
+          applyLevels(scratch,width,height,last);
+        }
+      }
       ctx.save(); ctx.fillStyle='#000'; ctx.fillRect(0,0,width,height);
       ctx.globalCompositeOperation='lighter';
       if (layer.on) for (let a=gain(layer.gain)/100; a>0; a--) {
-        ctx.globalAlpha=Math.min(1,a); ctx.drawImage(image,0,0);
+        ctx.globalAlpha=Math.min(1,a); ctx.drawImage(adjusted||image,0,0);
       }
       ctx.restore(); return {waiting:0,missing:0};
     };

@@ -35,6 +35,13 @@ In **Gates → 2D**, set X to CD45 and Y to ECAD. Leave both axes on **ln(x)**, 
 | Positive | 1,688 | 510 | 2,198 |
 | Total | 5,084 | 5,907 | 10,991 |
 
+### Compare a region with the full tissue
+
+1. In **Scatter**, choose ECAD on X and CD45 on Y. Hover over a point to see its cell ID, raw and natural-log values and any applied calls. Follow the cyan rings to the tissue and overview. Scroll over the Y axis to expand CD45, then double-click the plot to reset.
+2. Click the half-circle beside CD45 under **Channels** and try **Auto 1–99%**. Compare the overview with the detail image. Reset that channel before moving on.
+3. In **Gates → 2D**, use the CD45 and ECAD thresholds above. Choose **All cells** on the tab bar to switch to **Visible cells**. Pan across the tissue and watch the four populations change. The image panel dimensions affect which centroids are visible.
+4. Select **+ +** to highlight the local double positives. Use the tab bar’s **CSV** button to export that selection. Switch back to **All cells** to see the full count of 510. The selected IDs remain highlighted.
+
 ### Inspect ECAD against a CD45 reference
 
 **Split view** starts on. On wide screens, the overview sits above the gate plot. Drag the horizontal divider down to enlarge the overview or press **V** to hide it. Both image panes show the same focus marker, mask, gate colors and selection. Click or drag to center the detail image on a region, then scroll to zoom. Press **B** for extra space. The overview labels float over the image. Drag any divider to resize its panes or double-click to reset it.
@@ -48,7 +55,7 @@ To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v0.8.1/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v0.9.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -66,6 +73,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.8.1/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.8.1/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.9.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.9.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

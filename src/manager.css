@@ -102,3 +102,31 @@
 @container tabs (max-width:820px){#tabs .query{display:none}}
 @container tabs (max-width:710px){#tabs #jetKey,#drawer.editing #jetKey[hidden]{display:none!important}#gateKeyTitle{display:none}}
 @container tabs (max-width:550px){#tabs #plotKey{display:none}}
+
+/* Keep the analysis scope visible across all three tabs. */
+#work #tabs{container:tabs / inline-size}
+#tabs #cellScope{
+  height:28px;flex:none;font-size:12px;gap:6px;padding:0 8px;
+  color:#d9deea;background:#222631;border-color:#3a404f
+}
+#tabs #cellScope:hover:not(:disabled){background:#303647}
+#tabs #cellScope[aria-pressed=true]{
+  color:#88f0d6;background:#1b3735;border-color:#448478
+}
+#tabs #cellScope svg{display:block;width:15px;height:15px}
+#tabs:has(#cellScope[aria-pressed=true]) #count{color:#91f1dd;background:#263f40}
+@container tabs (max-width:1000px){
+  #tabs #cellScope{font-size:11px;padding:0 5px;gap:4px}
+  #tabs #export span{display:none}
+}
+@container tabs (max-width:935px){#tabs .query{display:none}}
+@container tabs (max-width:700px){
+  #tabs #cellScope span{display:none}
+  #tabs #cellScope{width:27px;padding:0}
+  #tabs #plotKey #gateKeyTitle{display:none}
+}
+@container tabs (max-width:640px){
+  #tabs #gateCount,#tabs #count{display:none}
+  #tabs #plotKey{display:none}
+  #tabs button:is(#gridTab,#plotTab,#gateTab)>svg{display:none}
+}

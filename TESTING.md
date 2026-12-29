@@ -1,9 +1,13 @@
-# Mosaic Data 0.8.1 validation
+# Mosaic Data 0.9.0 validation
 
-## Check the v0.8.1 layout and marker choices
+## Check the v0.9.0 layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
+- `tests/hover_ui.py` follows cell 1520 from tissue to Scatter and 2D Gates and back, including a rotated image at 150% browser display scaling. Verify raw values, ln(x), applied and preview calls, offscreen indicators, unchanged viewport and the previously selected ID.
+- `tests/plot_zoom.py` checks cursor-anchored zoom, axis zoom, pan, Fit, swapping, brushing and double-click reset. The tissue camera stays fixed.
+- `tests/viewport_ui.py` independently projects the full-resolution centroids, including a −32° field. It compares local counts, percentages and selected IDs with the plotted values, exercises an empty view and verifies all 10,991 CSV rows after applying a gate locally.
+- `tests/contrast_ui.py` changes display levels by slider and numeric entry on both stories. Check the overview, detail, per-channel settings, auto contrast, group changes, Focus and reset. CSV measurements stay unchanged.
 - `tests/compact_ui.py` checks the height and contents of the 1D and 2D panels, switches between percentages and counts, and verifies the selected double-positive IDs.
 - `tests/reset_view.py` restores the opening image, overlays, sidebar and dividers while retaining the active analysis, draft gates, locks, selected IDs and CSV results.
 - `tests/overview_ui.py` checks that the overview fills its pane behind floating labels. It verifies pointer, arrow key and reset behavior for all eight divider types across wide and compact layouts. The camera, selection, masks and cutoffs should persist.
@@ -50,7 +54,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.8.1.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.9.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -94,6 +98,10 @@ python tests/gates_ui.py
 python tests/gating_v03.py
 python tests/focus_ui.py
 python tests/overview_ui.py
+python tests/hover_ui.py
+python tests/plot_zoom.py
+python tests/viewport_ui.py
+python tests/contrast_ui.py
 python tests/compact_ui.py
 python tests/reset_view.py
 python tests/swap_axes.py

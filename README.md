@@ -1,10 +1,10 @@
-# Mosaic Data 0.8.1
+# Mosaic Data 0.9.0
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.8.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.9.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -22,6 +22,20 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 **Shortcut** — Choose **Gate manager → Load gates** and open `demo/Exemplar-001.gates.json`. Choose **Edit** in the CD45pECADp row to open the 2D plot with both thresholds set.
 
 **Files → Exemplar-001** opens the full image with the same masks and measurements. Reapply the rules to compare resolutions. **Files → Synthetic gates** opens a [CD3 example](demo/synthetic/README.md) with an exact threshold match, a zero and a missing value. Launch the preview with `--low-res`, the full story with `--exemplar` or the synthetic demo with `--synthetic`.
+
+## Explore tissue and measurements
+
+**Follow a cell.** Hover over a tissue label or a point in **Scatter** or **Gates → 2D**. Cyan rings locate the same cell on the plot, tissue and overview. The yellow selection stays in place. When a point falls outside the detail view, look for the ring in the overview. Hovering leaves the camera and selection unchanged.
+
+**Read the inspector.** The floating panel shows the cell ID, the active markers, raw measurements, ln(x) and gate calls. **+** and **−** indicate positive and negative calls. **·** means no gate, **?** means a missing call and **—** means an unavailable value, including ln(x) for x ≤ 0. In Gates, **Preview** identifies calls from pending thresholds.
+
+**Navigate Scatter.** Scroll to zoom at the pointer, or use the **+** and **−** controls. Scroll over an axis for one-dimensional zoom. Holding **Shift** restricts zoom to X and **Alt** to Y. Right-drag to pan, or choose **Pan** and drag. Turn Pan off to brush a selection. Double-click the plot or click its reset icon to restore the current Fit or Full range. Plot zoom leaves the image viewport unchanged.
+
+**Compare regions.** Click **All cells** in the tab bar to switch to **Visible cells**. Move or zoom the tissue image. The cell table, scatter points, histograms, gate totals, percentages and Auto estimates now use cells whose centroids lie in the detail image. Cutoffs and the base axis ranges stay fixed. Clicking a gate card selects matching cells in the current view. The scope button requires centroid columns and appears as a frame icon in small windows.
+
+**Applying a gate still classifies every row.** The gate manager, tissue overlays, CSV write-back and **All cells** export cover the full dataset. Selected IDs persist as you move. To export a local population, click its gate card after positioning the image and use **CSV** in the tab bar. Click **Visible cells** to return to the entire dataset.
+
+**Adjust contrast.** Click the half-circle beside a channel or the Focus gain control. Set black and white levels on the 0–255 display scale. Gamma above 1 brightens midtones. **Auto 1–99%** samples the channel across the image, sets the black and white points to its 1st and 99th percentiles, and restores gamma to 1. It falls back to the sampled minimum and maximum if the percentiles coincide. A uniform sample leaves settings unchanged. Adjustments precede tint and gain, follow the channel across groups, and affect both image panes without changing measurements or gates. Use **Reset** inside the editor for that channel or **Reset view** for all channels and plot ranges.
 
 ## Read the image and plots
 
@@ -47,7 +61,7 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Enter natural logs.** Gates and Scatter start on **ln(x)**. The X and Y fields, histogram, scatter axes, Auto suggestions and Gate manager all use natural logarithms. For example, an intensity of 1,500 appears as **7.31322**. The editor keeps the precise boundary when it shortens the displayed value. **Raw ticks** shows original measurements on the axes only. The v1 API and `gates.json` retain their [existing units](API.md#reuse-a-set-of-thresholds) so older scripts and saved gates produce the same calls.
 
-**Zero and negative values.** The ln(x) plot includes positive measurements only. All finite measurements participate in gate counts. For example, 15 ECAD zeros are absent from the CD45 × ECAD ln plot but included in the quadrant counts. Select **ln(1+x)** to use a signed natural log, `sign(x) × ln(1 + |x|)`, in the plot and its cutoff field. The compact label **ln+** identifies that field.
+**Zero and negative values.** The ln(x) plot includes positive measurements only. All finite measurements in the current analysis scope participate in gate counts. For example, 15 ECAD zeros are absent from the CD45 × ECAD ln plot but included in the quadrant counts. Select **ln(1+x)** to use a signed natural log, `sign(x) × ln(1 + |x|)`, in the plot and its cutoff field. The compact label **ln+** identifies that field.
 
 **Fit and Full.** If fewer than 0.5% of measurements span over 35% of a log axis at one end, **Fit** places those outliers at the plot edge and reports their count. Choose **Full** in Gates or click the **Fit** button in Scatter to see their exact positions. Both views include all measured cells in gate counts.
 
