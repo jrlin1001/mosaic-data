@@ -1,6 +1,14 @@
-# Mosaic Data 1.2.0 validation
+# Mosaic Data 1.3.0 validation
 
-## Check v1.2.0 gate recording
+## Check v1.3.0 data integration, ROI and linked UMAP
+
+- `node tests/join.js` checks ID matching, slide choice, missing and extra IDs, duplicate rejection, numeric and text columns, collisions and preservation of source data.
+- `python tests/roi_ui.py` compares polygon selections on both stories against independently projected centroids. Check the calibrated area, density, marker mean, positive fraction, exported IDs and behavior after canceling a crossed polygon.
+- `python tests/linked_umap_ui.py` exercises the linked plot and data attachment using Exemplar-001. Check the selection in both directions and compare exported rows to the source measurements and added fields.
+
+For a manual check, follow [Link UMAP to a tissue region](demo/README.md#link-umap-to-a-tissue-region). Both resolutions share the same 10,991 ID matches. The demo coordinates are already provided. Regenerating them is optional.
+
+## Check gate recording
 
 - `node tests/gate_ledger.js` checks slide and marker validation, strict and inclusive boundaries, raw conversion, zero versus blank, CSV round trips, failed edits and undo/redo across added columns.
 - `python tests/gate_book_ui.py` checks XLSX creation and edits, sheet selection, sparse cells, shared strings, style and unrelated worksheet preservation, and rejection of formulas and invalid values in the gate sheet.
@@ -66,7 +74,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.2.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.3.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive join, ROI, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -97,6 +105,7 @@ Run from the project root in a separate development environment with a current N
 python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
+node tests/join.js
 node tests/gate_math.js
 node tests/gate_ledger.js
 node tests/mixture.js
@@ -107,6 +116,8 @@ python launcher/smoke.py --source .
 python tests/reader.py
 python tests/sources.py
 python tests/integration.py
+python tests/roi_ui.py
+python tests/linked_umap_ui.py
 python tests/clients_browser.py
 python tests/gates_browser.py
 python tests/gates_ui.py

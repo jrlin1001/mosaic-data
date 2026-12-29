@@ -81,6 +81,7 @@ function measurements(text,idColumn='',filename=''){
   }
   const cols=[key,...header.filter(k=>k!==key)];
   for(const k of cols.slice(1)){
+    if(normal(k)==='slidename')continue; // Keep slide IDs such as 001 distinct from 1.
     let lo=Infinity,hi=-Infinity,ok=true;
     for(const row of rows){
       const v=row[k].trim();

@@ -24,10 +24,10 @@ function csvWriter({get,json,onExport,toast,onSaved}){
   }
   function open(dirty){
     if(active)return;
-    const {cfg,table,base}=get();
+    const {cfg,table,base,joined}=get();
     snapshot=table;
     const local=cfg.fromBrowser&&/\.(csv|tsv)$/i.test(cfg.table?.name)&&!!window.showDirectoryPicker;
-    const writable=local||cfg.writableCsv;
+    const writable=!joined&&(local||cfg.writableCsv);
     const defs=table.defs||[],names=defs.map(GateMath.name);
     const replace=names.filter(k=>written.has(k)||base.binary.has(k));
     const additions=names.filter(k=>!replace.includes(k));
@@ -40,10 +40,11 @@ function csvWriter({get,json,onExport,toast,onSaved}){
       const p=document.createElement('p'),b=document.createElement('b');b.textContent=action+'  ';
       p.append(b,items.join(', '));list.append(p)
     }
-    $('writeInfo').textContent=writable?
+    $('writeInfo').textContent=joined?
+      'Save As exports all measurements, joined columns and applied gates. Remove joined data before updating the original CSV.':writable?
       'A backup will be saved next to the original before updating it.'+(local?' Choose the folder containing this exact table when prompted.':''):
       'This session supports Save As. For direct updates, open a local CSV in Edge or Chrome, or launch with a writable table path.';
-    const problem=dirty?'Apply or discard your plot edits first. Save As includes only applied gates.':
+    const problem=joined?'':dirty?'Apply or discard your plot edits first. Save As includes only applied gates.':
       !names.length?'Apply a gate before updating the file.':stale.length?'Reapply dependent gates before updating the file · '+stale.join(', '):'';
     error(problem);
     $('confirmWrite').disabled=!writable||!!problem;
@@ -84,7 +85,8 @@ function csvWriter({get,json,onExport,toast,onSaved}){
   $('cancelSave').onclick=()=>dialog.close();
   $('saveCopy').onclick=()=>{if(get().table!==snapshot)return error('The table changed. Reopen Save CSV.');dialog.close();onExport()};
   $('confirmWrite').onclick=async()=>{
-    const {table,cfg,base}=get();
+    const {table,cfg,base,joined}=get();
+    if(joined)return;
     if(active)return;
     if(table!==snapshot)return error('The table changed. Reopen Save CSV.');
     block(true);error('');$('confirmWrite').textContent='Saving…';

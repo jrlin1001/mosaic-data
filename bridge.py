@@ -17,16 +17,18 @@ from urllib.parse import urlsplit, parse_qs
 import writeback
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
 ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'overview.js', 'density.js', 'mask-reader.js',
     'sources.js', 'contrast.js', 'contrast.css', 'hover.js', 'hover.css', 'plot-nav.css',
+    'join.js', 'join.css', 'roi.js', 'roi.css', 'embedding.js', 'analysis.css',
     'style.css', '400Regular.woff', '700Bold.woff',
     'workbench.js', 'workbench.css', 'gate-ledger.js', 'gate-book.js', 'gate-records.js', 'manager.js', 'manager.css', 'csv.js', 'gate-math.js',
     'gate-mixture.js', 'gate-analysis.js', 'gate-compare.js')}
+ASSETS['Exemplar-001-umap.csv'] = ROOT / 'demo' / 'Exemplar-001-umap.csv'
 ASSETS['codecs.js'] = ROOT / 'vendor/mosaic/codecs.js'
 
 
@@ -160,6 +162,9 @@ class Session:
         self.settings = dict(idColumn=config.get('idColumn') or '', colorBy=config.get('colorBy') or '')
         if self.files == sample(synthetic=True):
             self.settings['synthetic'] = True
+        if (self.files.get('table') == sample()['table'] and
+                self.files['story'] in (sample()['story'], sample(True)['story'])):
+            self.settings['exemplar'] = True
         if config.get('preview') and self.files == sample(small=True):
             self.settings['demoGate'] = PREVIEW_GATE
         if config.get('bounds'):
@@ -354,6 +359,8 @@ class Handler(BaseHTTPRequestHandler):
                                    ('synthetic',sample(synthetic=True))]:
             if route==route_prefix+'/config':
                 config = dict(inputs=describe(files))
+                if route_prefix in ('low', 'full'):
+                    config['exemplar'] = True
                 if route_prefix == 'synthetic' or (route_prefix == 'file' and s.settings.get('synthetic')):
                     config['synthetic'] = True
                 if route_prefix == 'low' or (route_prefix == 'file' and s.settings.get('demoGate')):
