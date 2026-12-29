@@ -1,6 +1,14 @@
-# Mosaic Data 1.1.0 validation
+# Mosaic Data 1.2.0 validation
 
-## Check the v1.1.0 layout and marker choices
+## Check v1.2.0 gate recording
+
+- `node tests/gate_ledger.js` checks slide and marker validation, strict and inclusive boundaries, raw conversion, zero versus blank, CSV round trips, failed edits and undo/redo across added columns.
+- `python tests/gate_book_ui.py` checks XLSX creation and edits, sheet selection, sparse cells, shared strings, style and unrelated worksheet preservation, and rejection of formulas and invalid values in the gate sheet.
+- `python tests/gate_batch_ui.py` reviews selected markers on both Exemplar-001 stories with a temporary measurement CSV. Check the 1D reference, locked X in 2D, skipping, CSV and XLSX round trips, and reuse of the recorded reference. Verify the API rules, counts, exported calls and original measurement file stay unchanged during recording.
+
+For a manual check, follow the [CD45 reference batch](demo/README.md#record-an-ecad-cutoff-with-cd45-as-reference). Then apply only the recorded ECAD cutoff. Check that ECADp appears in memory, existing CD45 calls remain unchanged and the source CSV stays intact until a separate save.
+
+## Check the layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
@@ -58,7 +66,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.1.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.2.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -90,6 +98,7 @@ python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
 node tests/gate_math.js
+node tests/gate_ledger.js
 node tests/mixture.js
 node tests/analysis.js
 node tests/density.js
@@ -102,6 +111,8 @@ python tests/clients_browser.py
 python tests/gates_browser.py
 python tests/gates_ui.py
 python tests/gating_v03.py
+python tests/gate_book_ui.py
+python tests/gate_batch_ui.py
 python tests/focus_ui.py
 python tests/overview_ui.py
 python tests/hover_ui.py

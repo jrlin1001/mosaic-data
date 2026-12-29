@@ -16,7 +16,7 @@ function gateContours(rows,test,pos,image,levels){
   for(let i=0;i<b.length;i++)for(let j=-7;j<=7;j++)b[i]+=(a[i+j*w]||0)*kernel[j+7];
   return Density.contours(b,w,h,image.width,image.height,levels)
 }
-function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
+function gateManager({get,onEdit,onRender,onWrite,toast,dirty,onRecordChange}){
   const $=id=>document.getElementById(id);
   const dialog=document.createElement('dialog');
   dialog.id='manager';dialog.setAttribute('aria-labelledby','managerTitle');
@@ -37,7 +37,7 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
       <div class="line"><button id="gmImport" class="primary">Apply slide gates</button><button id="gmCancel">Cancel</button></div>
     </div>`;
   document.body.append(dialog);
-  let locks=new Set(),approved=new Set(),permissions=new Set(),past=[],future=[],slides=[];
+  let locks=new Set(),approved=new Set(),permissions=new Set(),past=[],future=[],pending=null;
   const name=GateMath.name;
   const key=d=>d.pair?name(d):d.marker;
   const isLocked=k=>locks.has(k),canReplace=k=>permissions.has(k);
@@ -67,6 +67,7 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
     future=[];if(dialog.open)draw()
   }
   function step(redo){
+    if(records.active())return records.step(redo);
     const from=redo?future:past,to=redo?past:future;
     if(!from.length)return;
     const current=snapshot();restore(from.at(-1));from.pop();to.push(current);
@@ -91,7 +92,7 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
   }
   function external(){past=[];future=[];approved.clear();permissions.clear();if(dialog.open)draw()}
   function reset(){
-    dialog.close();locks.clear();external();slides=[];$('gmLoadPanel').hidden=true;
+    dialog.close();records.reset();locks.clear();external();pending=null;$('gmLoadPanel').hidden=true;
     $('gmFind').value='';$('gmFilter').value='all'
   }
   function toggle(field,k){
@@ -119,6 +120,7 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
     return cache.get(out)
   }
   function draw(){
+    if(records.render())return;
     const {base,table}=get(),rules=new Map(table.defs.map(d=>[name(d),d]));
     const markers=GateData.markers(base),entries=new Map(table.binary);
     for(const marker of markers)if(![...table.binary.values()].some(d=>d.marker===marker))entries.set(marker+'p',{marker});
@@ -206,38 +208,54 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
       $('gmLoadPanel').hidden=true;notice('Loaded '+clean.length+' rules in memory. Undo restores the previous set.')
     }
   }
+  const records=createGateRecords({dialog,get,onEdit,refresh:onRecordChange,draw,notice,download,toast,apply,canReplace});
+  let request=0;
   $('gmFile').onchange=async e=>{
     const file=e.target.files[0],base=get().base;e.target.value='';if(!file)return;
+    const id=++request,mode=records.active(),stale=()=>id!==request||base!==get().base||!dialog.open||mode!==records.active();
+    pending=null;$('gmLoadPanel').hidden=true;
     try{
-      invariant(file.size<8*1024*1024,'Gate file exceeds 8 MiB.');
-      const text=await file.text();if(base!==get().base||!dialog.open)return;
-      $('gmLoadPanel').hidden=true;
+      invariant(/\.xlsx$/i.test(file.name)||file.size<8*1024*1024,'Gate file exceeds 8 MiB.');
       if(/\.json$/i.test(file.name)){
-        const doc=JSON.parse(text);
+        invariant(!mode,'Open JSON rules under Apply gates. Record only accepts wide CSV and Excel tables.');
+        const doc=JSON.parse(await file.text());if(stale())return;
         invariant(Array.isArray(doc)||doc?.version===undefined||doc.version===1,'Unsupported gate file version.');
         loadDefs(Array.isArray(doc)?doc:doc.gates,doc);return
       }
-      const [head,...rows]=readRows(text,',');
-      invariant(head?.[0]?.toLowerCase()==='slidename'&&rows.length&&new Set(head).size===head.length,'Expected slideName followed by unique marker columns.');
-      slides=rows.map(row=>{
-        invariant(row.length===head.length,'Check gate table column counts.');
-        return row.flatMap((v,i)=>!i||!v.trim()||/^nan$/i.test(v)?[]:[{marker:head[i],threshold:Number(v)}])
-      });
-      $('gmSlide').replaceChildren(...rows.map((r,i)=>new Option(r[0],i)));
-      $('gmUnits').value='ln';
-      $('gmLoadPanel').hidden=false;notice('Check the units before applying. Use Raw for older measurement cutoffs or CyCIF for strict log gates.')
-    }catch(e){error(e)}
+      const book=/\.xlsx$/i.test(file.name)?await GateBook.read(file):null;
+      const grid=book?book.rows:readRows(await file.text(),',');
+      if(stale())return;
+      invariant(/^slidename$/i.test(String(grid[0]?.[0]).trim())&&grid.length>1,'Expected slideName followed by marker columns and at least one slide.');
+      pending={grid,book};
+      $('gmSlide').replaceChildren(...grid.slice(1).map((r,i)=>new Option(r[0],i)));
+      const match=grid.slice(1).findIndex(r=>r[0]===get().cfg.table?.name?.replace(/\.(csv|tsv)$/i,''));
+      if(match>=0)$('gmSlide').value=match;
+      $('gmUnits').value=mode||book?'cycif':'ln';
+      $('gmLoadPanel').hidden=false;notice(mode?'Choose a slide and check cutoff units. All rows will be kept.':'This replaces the applied rules. Use Record only to review a subset of markers.');
+      $('gmLoadPanel').scrollIntoView({block:'nearest'})
+    }catch(e){if(!stale())error(e)}
   };
   $('gmImport').onclick=()=>{
     try{
-      const units=$('gmUnits').value;
-      loadDefs(slides[+$('gmSlide').value].map(d=>{
-        if(units==='raw')return d;
-        if(units==='cycif')return {...d,scale:'cycif',op:'>'};
-        const threshold=GateMath.fromLogCut(d.threshold);
-        invariant(Number.isFinite(threshold),'Invalid ln cutoff for '+d.marker+'. Check cutoff units.');
-        return {...d,threshold}
-      }))
+      const units=$('gmUnits').value,index=+$('gmSlide').value+1;
+      const [header]=pending.grid,row=pending.grid[index];
+      if(records.active()){
+        const sheet=GateLedger.create(pending.grid,units);
+        records.load(sheet,sheet.rows[index][0],pending.book);
+        return
+      }
+      // Direct application reads only the selected row. Older raw gates can
+      // include zero and negative boundaries which have no real logarithm.
+      if(units==='raw'){
+        invariant(row.length===header.length&&new Set(header).size===header.length,'Check gate table columns.');
+        loadDefs(header.slice(1).flatMap((marker,i)=>{
+          const s=String(row[i+1]).trim();
+          return !s||/^nan$/i.test(s)?[]:[{marker,threshold:Number(s)}]
+        }));
+        return
+      }
+      const sheet=GateLedger.create([header,row],units);
+      loadDefs(sheet.rows[0].slice(1).map(k=>sheet.rule(sheet.rows[1][0],k)).filter(Boolean))
     }catch(e){error(e)}
   };
   $('gmCancel').onclick=()=>$('gmLoadPanel').hidden=true;
@@ -248,6 +266,6 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
   $('gmUndo').onclick=()=>step(false);$('gmRedo').onclick=()=>step(true);
   $('gmFind').oninput=$('gmFilter').onchange=draw;
   $('gmClose').onclick=()=>dialog.close();
-  const open=()=>{$('gmLoadPanel').hidden=true;draw();dialog.showModal()};
-  return {apply,open,reset,isLocked,canReplace,check,external,step}
+  const open=()=>{if(records.batch())return records.end();$('gmLoadPanel').hidden=true;draw();dialog.showModal()};
+  return {records,apply,open,reset,isLocked,canReplace,check,external,step}
 }

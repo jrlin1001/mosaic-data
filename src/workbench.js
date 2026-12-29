@@ -1,7 +1,7 @@
 /* Gate workbench. Only Apply mutates the session table. Display coordinates,
    numerical cutoffs and the calls used for writing are intentionally separate. */
 'use strict';
-function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,onManage,onWrite,onError,
+function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,onExport,onManage,onWrite,onError,
                      isLocked=()=>false,canReplace=()=>false}){
   const root=el('gates'), qColors=['#617494','#ff6985','#39d9a0','#ffdc69'];
   const fmt=n=>n.toLocaleString('en-US');
@@ -119,7 +119,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       <p>When fewer than 0.5% of measurements occupy over 35% of an ln(x) or ln(1+x) axis, Fit places these outliers at the edges. Full restores their exact positions. Both views use every measured value for gate calls.</p>
       <p>The default ln(x) plot shows positive values. Counts include all finite measurements. Choose <strong>ln(1+x)</strong> to include zero and negative values. The plot and fields then use sign(x) × ln(1 + |x|). Raw and asinh change the plot and keep the cutoff in natural log units.</p>
       <p>CyCIF uses a natural log cutoff. Auto and the plot use ln(x + 3) in 1D and ln(x + 5) in 2D. Calls use x &gt; exp(cutoff). The plot line shows the actual decision boundary.</p>
-      <small>Use the arrows to review markers. Enter applies and advances. Esc discards preview edits. Lock X keeps the reference fixed during 2D review.</small>
+      <small>Use the arrows to review markers. Enter applies and advances. In Record only, Enter saves thresholds to the gate table instead. Esc discards preview edits. Lock X keeps the reference fixed during 2D review.</small>
     </dialog>`;
   const swap=el('swapPlot').cloneNode(true);
   swap.id='swapGate';
@@ -153,8 +153,9 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   // Axis changes alone must not rewrite gates or change calls. Remember each
   // marker's display preference through rebinds without changing the API.
   const viewScales=new Map();
-  const locked=a=>isLocked(a.marker.value)||(two&&a===X&&lock.checked)||
-    table.defs.some(d=>d.pair?.includes(a.marker.value)&&isLocked(GateMath.name(d)));
+  const recording=records.active;
+  const locked=a=>(two&&a===X&&lock.checked)||!recording()&&(isLocked(a.marker.value)||
+    table.defs.some(d=>d.pair?.includes(a.marker.value)&&isLocked(GateMath.name(d))));
   const label=k=>[...base.binary].find(([,d])=>d.marker===k)?.[0]||k+'p';
   const key=a=>a.marker.value;
   // Applied AND columns retain their original name when the axes trade places.
@@ -162,7 +163,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   const pairKey=()=>GateMath.name({pair:outputPair});
   function fillMarkers(a,k){
     const options=names.map(name=>{
-      const item=new Option(name+(table.binary.has(label(name))?'  ✓':''),name);
+      const item=new Option(name+((recording()?records.rule(name):table.binary.has(label(name)))?'  ✓':''),name);
       if(a===Y)item.disabled=name===key(X);
       return item
     });
@@ -188,31 +189,38 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   }
   function setup(a){
     const marker=key(a);
-    a.saved=table.defs.find(g=>g.marker===marker);
+    a.saved=recording()?records.rule(marker):table.defs.find(g=>g.marker===marker);
     a.output=a.saved?marker+'p':label(marker);
-    a.replace=!!(a.saved?.replace||canReplace(marker));
-    a.imported=!a.saved&&!a.replace&&base.binary.has(a.output);
-    a.conflict=!a.imported&&!GateData.allowed(base,marker,a.replace);
+    a.replace=!recording()&&!!(a.saved?.replace||canReplace(marker));
+    a.imported=!recording()&&!a.saved&&!a.replace&&base.binary.has(a.output);
+    a.conflict=!recording()&&!a.imported&&!GateData.allowed(base,marker,a.replace);
     const scale=GateMath.displayScale(a.saved?.scale);
     const preferred=viewScales.get(marker)||(scale==='asinh'?'asinh':'ln');
-    a.scale.value=scale==='cycif'?'cycif':preferred;
+    a.scale.value=recording()?(records.strict()?'cycif':'ln'):scale==='cycif'?'cycif':preferred;
     if(a.scale.value==='ln'&&a.saved?.threshold<=0)a.scale.value='log1p';
     a.op.value=a.saved?.op||(a.scale.value==='cycif'?'>':'>=');
     a.cut.placeholder=a.imported?'Imported':a.conflict?'Unavailable':'Cutoff';
     showCut(a,a.imported||a.conflict?undefined:a.saved?.threshold);
     a.seedCut=!a.imported&&!a.conflict&&!a.saved;
-    a.suggestion=null;a.modified=false
+    a.suggestion=null;a.modified=false;
+    if(a.seedCut&&records.batch()){
+      const sample=GateMath.sample(subset?{...base,rows:subset.rows}:base,marker,el('gateZero').checked);
+      const suggestion=GateMath.suggest(sample,a.scale.value,two?2:1,el('gateBound').valueAsNumber/100);
+      if(suggestion){a.suggestion=suggestion;showCut(a,suggestion.threshold)}
+      else {showCut(a,undefined);a.cut.placeholder='Enter ln'}
+      a.seedCut=false
+    }
   }
   function restrict(a){
     const fixed=locked(a);
-    a.marker.disabled=two&&a===X&&lock.checked;
+    a.marker.disabled=!!records.batch()||two&&a===X&&lock.checked;
     if(a===X){
       swap.disabled=a.marker.disabled;
       swap.title=swap.disabled?'Clear Lock X reference to swap axes':'Swap X and Y axes'
     }
     a.cut.disabled=a.imported||a.conflict||fixed;
-    a.scale.disabled=a.conflict||fixed;
-    a.op.disabled=a.cut.disabled||a.scale.value==='cycif';
+    a.scale.disabled=recording()||a.conflict||fixed;
+    a.op.disabled=recording()||a.cut.disabled||a.scale.value==='cycif';
     a.cut.title=a.imported?'Supplied gate. Use Gate manager to enable replacement.':
       fixed?'Locked threshold':'Natural log cutoff';
     a.scale.title=a.scale.value==='cycif'?'CyCIF display with a natural log cutoff':
@@ -311,6 +319,8 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     el('gateEdges').textContent=edges?fmt(edges)+' at edges':'';
     el('gateEdges').title=edges?'Full shows all '+fmt(edges)+' outliers at their measured positions. Counts include all measured cells.':''
   }
+  const exportButton=el('exportAll'),writeButton=el('gateWrite');
+  const exportLabel=exportButton.innerHTML,exportTitle=exportButton.title,writeTitle=writeButton.title;
   function resetPlot(swapping=false){
     comparison.dismiss();
     if(!swapping){autoText='';pairTouched=false}
@@ -319,8 +329,17 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     root.dataset.dim=dim;
     el('gate1D').setAttribute('aria-pressed',String(!two));
     el('gate2D').setAttribute('aria-pressed',String(two));
-    el('gate2D').disabled=names.length<2;
-    for(const id of ['gatePrev','gateNext'])el(id).disabled=names.length<=dim;
+    const batch=records.batch(),rec=recording();
+    el('gate1D').disabled=lock.disabled=!!batch;
+    el('gate2D').disabled=!!batch||names.length<2;
+    el('gatePrev').disabled=batch?batch.i===0:names.length<=dim;
+    el('gateNext').disabled=!batch&&names.length<=dim;
+    pairBox.parentElement.hidden=rec;
+    writeButton.textContent=rec?'Gate CSV':'Save CSV';
+    writeButton.title=rec?'Download recorded gate values for all slides':writeTitle;
+    exportButton.innerHTML=rec?'Gate Excel':exportLabel;
+    exportButton.setAttribute('aria-label',rec?'Save gate table as Excel':'All cells CSV');
+    exportButton.title=rec?'Save a workbook copy':exportTitle;
     if(!names.length){state=null;if(active)onPreview(null);return}
     if(two){
       if(!swapping||!table.binary.has(pairKey())){
@@ -335,6 +354,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       const canCreate=GateData.canPair(base,outputPair,!!allow);
       pairBox.checked=!!pairRule||(canCreate&&(!swapping||pairBox.checked));
       pairBox.disabled=!!pairRule||!canCreate||isLocked(pairKey());
+      if(rec){pairRule=null;pairBox.checked=false;pairBox.disabled=true}
       el('pairName').textContent=pairKey();
       el('pairName').title=existingPair?'Supplied column protected':pairRule?'Remove the applied pair with the trash button':pairKey()
     }
@@ -363,7 +383,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   }
   function showPair(x,y){
     if(!names.includes(x)||!names.includes(y)||x===y)return false;
-    two=true;lock.checked=false;X.marker.value=x;fillMarkers(Y,y);
+    two=true;lock.checked=!!records.batch();X.marker.value=x;fillMarkers(Y,y);
     setup(X);setup(Y);resetPlot();return true
   }
   function changeMode(pairMode){
@@ -398,6 +418,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     autoText='';resetPlot(true)
   };
   function step(direction){
+    if(records.batch())return records.move(direction);
     if(names.length<=dim)return;
     const a=two?Y:X;
     let i=names.indexOf(key(a));
@@ -412,7 +433,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     return !!(state&&!state.applied&&(pairTouched||axes().some(a=>a.modified&&a.rule!==a.saved)))
   }
   function publish(){
-    if(active)onPreview(two||dirty()?preview():null)
+    if(active)onPreview(recording()||two||dirty()?preview():null)
   }
   function setActive(enabled){
     if(active===enabled)return;
@@ -422,7 +443,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   function axisState(){return {x:key(X),y:two?key(Y):null,two,lockX:two&&lock.checked}}
   // Called while the image preview updates. Avoid publishing recursively.
   function setReference(enabled){
-    if(!two||lock.checked===!!enabled)return;
+    if(records.batch()||!two||lock.checked===!!enabled)return;
     lock.checked=!!enabled;restrict(X);
     updateAuto()
     draw()
@@ -504,24 +525,30 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     // Both summaries use measured cells as the denominator. The display
     // preference only moves the two values and never changes selection.
     (two?quadrants:[negative,positive]).forEach((b,i)=>{
-      b.disabled=!(two?valid:applied)||!counts[i];
+      b.disabled=!(two||recording()?valid:applied)||!counts[i];
       b.querySelector('b').textContent=valid?fmt(counts[i]):'—';
       b.querySelector('small').textContent=valid?pct(counts[i],total):'—';
       b.title=two?'Select '+key(X)+(i&2?'+':'−')+' / '+key(Y)+(i&1?'+':'−')+' cells':
-        applied?'Select '+fmt(counts[i])+' cells':'Apply the gate before selecting cells'
+        applied||recording()?'Select '+fmt(counts[i])+' cells':'Apply the gate before selecting cells'
     });
     save.disabled=!valid;
     save.textContent=two?(applied?(pairRule?'Show double positives':'Show X gate'):'Apply gates'):
       (applied?'Show ':X.saved?'Update ':'Create ')+X.output;
     save.title=applied?'Color by the applied gate':'Apply to all '+fmt(table.rows.length)+' cells. Save CSV writes the applied gates to disk.';
     updateAuto()
-    remove.hidden=two?!pairRule:!X.saved;
+    remove.hidden=recording()||(two?!pairRule:!X.saved);
+    if(recording()){
+      const batch=records.batch();
+      save.textContent=batch?(batch.i+1===batch.keys.length?'Record & finish':'Record & next'):(two?'Record cutoffs':'Record cutoff');
+      save.title='Record natural log values in the gate table only';
+    }
     remove.disabled=two?isLocked(pairKey()):locked(X);
     remove.title=two?'Remove '+pairKey():'Remove '+X.output+' and its dependent double gates';
     draw();if(repaintImage)publish()
   }
   function apply(){
     if(!state?.valid)return false;
+    if(recording()){records.save(axes().map(a=>a.rule));return false}
     const colorBy=two&&pairBox.checked?pairKey():X.output;
     if(state.applied){onView(colorBy);return true}
     const defs=table.defs.slice();
@@ -538,6 +565,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     return onApply({defs,colorBy})
   }
   function removeCurrent(){
+    if(recording())return;
     const marker=key(X);
     const defs=table.defs.filter(d=>two?d!==pairRule:d.marker!==marker&&!d.pair?.includes(marker));
     onApply({defs,colorBy:marker})
@@ -554,7 +582,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   }
   const selectedMethod=()=>two?method:single;
   const target=()=>two?Y:X;
-  const blockedPair=()=>two&&!pairBox.checked&&pairBox.disabled;
+  const blockedPair=()=>!recording()&&two&&!pairBox.checked&&pairBox.disabled;
   const groupName=()=>refGroup.value==='1'?'X+':'X−';
   const referenceLabel=()=>groupName()+' · '+(refMode.value==='mad'?multiplier.value+' × scaled MAD':'P'+quantile.value);
   function updateAuto(){
@@ -577,7 +605,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     advice.classList.remove('warning');
     advice.textContent='Within X+ · '+fmt(pp)+' / '+fmt(pp+pn)+' Y+ ('+pct(pp,pp+pn)+')';
     advice.title='Double-positive fraction among X+ cells with measured Y'+
-      (pairBox.checked?' · Child column '+pairKey():' · Check the pair to save the child column')
+      (recording()?'':pairBox.checked?' · Child column '+pairKey():' · Check the pair to save the child column')
   }
   method.onchange=single.onchange=()=>{
     advice.hidden=true;updateAuto();
@@ -606,7 +634,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     let summary=reason,detail=reason?'No cutoffs changed.':fmt(n)+' cells used for estimation';
     if(!reason){
       selectedMethod().value=kind;
-      if(kind==='conditional'&&!pairBox.checked){pairBox.checked=true;pairTouched=true}
+      if(!recording()&&kind==='conditional'&&!pairBox.checked){pairBox.checked=true;pairTouched=true}
       a.suggestion=Number.isFinite(result.peak)?result:null;
       a.modified=true;showCut(a,result.threshold);
       autoText='Auto preview';update();
@@ -617,7 +645,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
         summary='Negative reference · '+referenceLabel()+' · '+fmt(n)+' cells'
       }else if(kind==='conditional'){
         summary=advice.textContent;
-        detail+=' · Child column '+pairKey()
+        if(!recording())detail+=' · Child column '+pairKey()
       }else if(kind==='mixture'){
         summary='Gaussian mixture · '+result.weights.map(w=>pct(w,1)).join(' / ');
         detail+=' · Low and high fitted weights · BIC gain '+result.bicGain.toFixed(1)
@@ -865,7 +893,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     for(const input of numericOptions)if(!input.checkValidity())input.value=input.defaultValue
   };
   el('gateManage').onclick=onManage;el('gateWrite').onclick=onWrite;
-  el('exportAll').onclick=onExport;
+  el('exportAll').onclick=()=>recording()?records.excel():onExport();
   document.addEventListener('keydown',e=>{
     // In the tall layout the root uses display:contents. Test a real control.
     if(!active||!state||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||
@@ -883,5 +911,13 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     }
   });
   new ResizeObserver(draw).observe(root.querySelector('.ge-chart'));
-  return {configure,setSubset,hoverPoints,draw,focus,pair:showPair,setActive,axes:axisState,setReference,preview,dirty,applied:()=>!!state?.applied}
+  function reload(){
+    if(!names.length)return;
+    if(!records.batch()&&lock.disabled)lock.checked=false;
+    for(const a of axes()){
+      fillMarkers(a,key(a));setup(a)
+    }
+    resetPlot()
+  }
+  return {reload,configure,setSubset,hoverPoints,draw,focus,pair:showPair,setActive,axes:axisState,setReference,preview,dirty,applied:()=>!recording()&&!!state?.applied}
 }
