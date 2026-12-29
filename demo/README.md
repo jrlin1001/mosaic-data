@@ -9,6 +9,7 @@ The two packaged Mosaic stories show the same registered CyCIF field. Use **File
 | cell.ome.tif | Tiled 32-bit whole-cell labels, full field |
 | nuclei.ome.tif | Tiled 32-bit nuclear labels with the same IDs |
 | Exemplar-001.gates.json | Example CD45 and ECAD cutoffs and their double-positive rule |
+| Exemplar-001-umap.csv | Precomputed UMAP coordinates and eight illustrative groups for the same cell IDs |
 | quantification.csv | 10,991 cells, 12 whole-cell channel means, X and Y centroids and area in pixels |
 
 Measurements were computed from the registered 16-bit pixels before display windowing. Zero denotes background. The table uses zero-based pixel coordinates. For example, CellID 2221 has centroid (955.98, 1264.22), area 115 pixels and mean CD45 of 1,711.04.
@@ -18,6 +19,20 @@ Measurements were computed from the registered 16-bit pixels before display wind
 In Mosaic Data, use **Files** to choose either HTML story, `cell.ome.tif` for cell labels, `nuclei.ome.tif` for nuclear labels and `quantification.csv` for measurements. To experiment with direct write-back, make a copy of the CSV and open that copy. The CellID column is detected automatically.
 
 Choose **Gate manager → Apply gates → Load gates** and select **Exemplar-001.gates.json** from this folder. Choose **Edit** for CD45pECADp to view the two cutoffs and select quadrants. The thresholds are examples for testing software and have no biological calibration.
+
+## Link UMAP to a tissue region
+
+1. Open **Files → 4× preview** or **Files → Exemplar-001**. Click **Add data → Exemplar-001 UMAP**. If you opened the files manually, use **Choose CSV / TSV** and select `Exemplar-001-umap.csv`.
+2. Check for **10,991 matched**, **0 unmatched cells** and **0 extra IDs**. Keep **UMAP1**, **UMAP2** and **Cluster** checked and click **Add columns**. The UMAP and tissue use the same cluster colors.
+3. Drag over part of the UMAP to select cells on the tissue. Click a cell on the tissue to select its point. For a spot check, CellID **2221** belongs to **Group 1** at (2.064687, −3.331013).
+4. Click **ROI** on the tissue, place three or more corners and press **Enter**. The selected points light up in UMAP. The summary reports the region's cell count, area, density and leading group. Set **Color** to **CD45** to see its mean in the same region.
+5. Click the ROI count, then **CSV** to download just those cells. Use **Data · 3 → Export merged CSV** for the whole slide. Choose **Remove data** to return to the original measurements.
+
+### How the demo embedding was made
+
+[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
+
+K-means independently divides the same nine standardized measurements into eight groups. **Group 1** through **Group 8** are examples for exploring linked selections. They carry no cell-type assignments. The viewer reads the supplied coordinates directly. To regenerate the CSV in a source checkout, run `python tools/demo_umap.py` with the package versions listed in the script.
 
 ## Record an ECAD cutoff with CD45 as reference
 
@@ -101,7 +116,7 @@ To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.2.0/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -119,6 +134,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.2.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.2.0/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

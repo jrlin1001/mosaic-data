@@ -1,13 +1,31 @@
-# Mosaic Data 1.2.0
+# Mosaic Data 1.3.0
 
-View multiplex images, segmentation masks and single-cell measurements together. [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
+View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP and annotations to the tissue](#link-cell-data-and-umap) and [select a region](#select-a-tissue-region). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.2.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.3.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
+## Link cell data and UMAP
+
+**Try the demo.** In the default 4× preview, choose **Add data → Exemplar-001 UMAP → Add columns**. All 10,991 cells match. Drag a box around points in **UMAP** to highlight the same cells on the tissue, or click a cell on the tissue to find its point. **Color** changes both views. Try the [Exemplar-001 walkthrough](demo/README.md#link-umap-to-a-tissue-region).
+
+**Use your own results.** Choose **Add data → Choose CSV / TSV** on the data toolbar. In compact windows, look for **+**. Match the ID column to the same segmentation run, choose the slide if your file includes `slideName`, and check the match counts. Select the columns and click **Add columns**. Attach one file to one active slide at a time. Finish any batch review and apply, record or revert pending gate edits before changing data.
+
+- Use a unique positive integer ID per cell within each slide. Row order can differ. Unmatched cells keep blank fields, extra IDs are ignored, and existing columns are protected.
+- To show **UMAP**, include two numeric columns such as `UMAP1` and `UMAP2` in the original or attached table. Compute the coordinates in your analysis software first. Both axes are linear, so negative values and zero are valid. Cells lacking either coordinate stay in the table.
+- Open **Data** (the number shows added columns) and choose **Export merged CSV** to keep all rows, added fields and applied gates. **Remove data** detaches the file. First remove any applied gates that require the added fields. While a file is attached, direct updates to the original CSV are disabled.
+
+## Select a tissue region
+
+Click **ROI** on the tissue image. Click three or more corners without crossing edges, then press **Enter** or click **Finish**. **Backspace** removes the last corner and **Esc** cancels. Hold **Shift** when finishing to add cells to your current selection.
+
+The polygon selects cells by their registered centroids. The summary shows the cell count, area and, when calibrated, cells/mm². Set **Color** in UMAP or **Color by** under Segmentation to see a mean, the percentage positive for a binary call, or the most frequent category. These summaries use measured values inside the polygon, even after the selection changes.
+
+Click the **ROI** count to reselect those cells, then use **CSV** beside the selected count to export their rows. **×** removes the outline and keeps the selection. The viewer keeps one polygon at a time in memory.
 
 ## Gate Exemplar-001 in two minutes
 
@@ -37,7 +55,7 @@ To create binary calls later, check the desired markers in **Record only**, then
 
 ## Explore tissue and measurements
 
-**Follow a cell.** Hover over a tissue label or a point in **Scatter** or **Gates → 2D**. Cyan rings locate the same cell on the plot, tissue and overview. The yellow selection stays in place. When a point falls outside the detail view, look for the ring in the overview. Hovering leaves the camera and selection unchanged.
+**Follow a cell.** Hover over a tissue label or a point in **UMAP**, **Scatter** or **Gates → 2D**. Cyan rings locate the same cell on the plot, tissue and overview. The yellow selection stays in place. When a point falls outside the detail view, look for the ring in the overview. Hovering leaves the camera and selection unchanged.
 
 **Toggle the inspector.** Click **Inspector** beside **Image only** to hide or show the floating panel. The card starts **off**. The current browser tab remembers the setting across reloads. The cyan rings and selection still work when it is off. The panel shows the cell ID, the active markers, raw measurements, ln(x) and gate calls. **+** and **−** indicate positive and negative calls. **·** means no gate, **?** means a missing call and **—** means an unavailable value, including ln(x) for x ≤ 0. In Gates, **Preview** identifies calls from pending thresholds.
 
@@ -53,7 +71,7 @@ To create binary calls later, check the desired markers in **Record only**, then
 
 **Sidebar (B)** hides or restores the controls on the right. Both the image and the active plot expand, keeping your current region, thresholds and selection. **F** hides the sidebar and data drawer together.
 
-**Plot layout.** On wide screens, **Gates** and **Scatter** open a tall plot on the left, with the detail image on the right and the controls below it. Drag the vertical divider to adjust the plot width. On smaller windows, the controls and plot move below the image. Hide the sidebar with **B** to reclaim space.
+**Plot layout.** On wide screens, **Gates**, **UMAP** and **Scatter** open a tall plot on the left, with the detail image on the right and the controls below it. Drag the vertical divider to adjust the plot width. On smaller windows, the controls and plot move below the image. Hide the sidebar with **B** to reclaim space.
 
 **Split view (V)** starts on. The overview sits above the histogram or scatter plot. Its title, channel group and navigation hint float over the image. You can pan and zoom through these labels. Drag the horizontal divider down for a larger overview or up for more Y-axis space. Press **V** for a full-height plot and again to restore the overview. In **Cells** and in compact windows, the overview sits beside the detail image.
 
@@ -117,7 +135,7 @@ See the [Exemplar-001 comparison](demo/README.md#compare-ecad-cutoffs) for a wor
 
 ## Save calls to your CSV
 
-In **Apply gates**, **Save CSV** (Ctrl+S) reviews applied columns before updating the whole table. Imported binary columns are protected by default. Choose **Gate manager → Allow replacement** only for the calls you intend to recalculate. Reapply dependent pairs when changing one of their inputs. Removing a session rule leaves earlier columns on disk. Save threshold definitions separately to edit them later.
+In **Apply gates**, **Save CSV** (Ctrl+S) reviews applied columns before updating the whole table. With added data attached, choose **Save As** for a merged copy. Imported binary columns are protected by default. Choose **Gate manager → Allow replacement** only for the calls you intend to recalculate. Reapply dependent pairs when changing one of their inputs. Removing a session rule leaves earlier columns on disk. Save threshold definitions separately to edit them later.
 
 - **Launch with a table path** to update a writable local UTF-8 CSV or TSV. Choose **Update CSV**. The local bridge matches IDs, checks for changed files, verifies a staged copy and creates a separate `.bak` beside the original before replacing it.
 - **Open files in the browser** using **Files → Open files**. In the save dialog select **Choose folder & update** and grant access to the containing folder in Edge or Chrome. The viewer checks the file and saves a backup in that folder.

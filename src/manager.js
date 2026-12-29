@@ -91,6 +91,11 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty,onRecordChange}){
     }catch(e){error(e);return false}
   }
   function external(){past=[];future=[];approved.clear();permissions.clear();if(dialog.open)draw()}
+  function rebind(){
+    // History and replacement permissions refer to the previous schema.
+    past=[];future=[];permissions.clear();
+    for(const k of approved)if(!get().table.defs.some(d=>key(d)===k))approved.delete(k)
+  }
   function reset(){
     dialog.close();records.reset();locks.clear();external();pending=null;$('gmLoadPanel').hidden=true;
     $('gmFind').value='';$('gmFilter').value='all'
@@ -267,5 +272,5 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty,onRecordChange}){
   $('gmFind').oninput=$('gmFilter').onchange=draw;
   $('gmClose').onclick=()=>dialog.close();
   const open=()=>{if(records.batch())return records.end();$('gmLoadPanel').hidden=true;draw();dialog.showModal()};
-  return {records,apply,open,reset,isLocked,canReplace,check,external,step}
+  return {records,apply,open,reset,rebind,isLocked,canReplace,check,external,step}
 }

@@ -74,7 +74,12 @@ function createCellHover({el,get,hasPoint,pos,transform,cancelHit}){
     };
     add('strong','Cell '+row[table.key]);
     if(preview&&!editor.applied())add('span','Preview','hoverPreview');
-    if(markers.length){
+    if(table.cols.includes(color)&&color!==table.key&&!table.numeric.includes(color)&&!table.binary.has(color))
+      add('span',color+' · '+(row[color]??'—'),'hoverNote');
+    if(state.umap){
+      for(const k of axes)add('span',k+' · '+number(row[k]),'hoverNote');
+      if(color&&!axes.includes(color)&&table.numeric.includes(color))add('span',color+' · '+number(row[color]),'hoverNote')
+    }else if(markers.length){
       for(const label of ['Marker','Raw','ln(x)','Gate'])add('small',label);
       for(const k of markers){
         const value=GateData.status(table,k,row);

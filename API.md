@@ -48,6 +48,19 @@ v$command(group = "Epithelium")
 
 A script can also launch and own a session. Closing an attached handle detaches just that client. Closing the owner stops the session. Keep the URL private and local.
 
+## Linked data, UMAP and ROI selections
+
+The existing MATLAB, Python and R clients read polygon and UMAP selections through the same `ids` field and selection endpoint. Selecting IDs from a script also highlights those cells on the tissue and any plotted points. The polygon itself stays in the browser.
+
+| Read-only state field | Example after attaching the bundled UMAP |
+| --- | --- |
+| `state.dataset.joined` | `{"columns":["UMAP1","UMAP2","Cluster"],"matched":10991,"missing":0,"extra":0}` |
+| `state.dataset.umap` | `["UMAP1","UMAP2"]` |
+
+The join summary counts matching IDs, base cells without a match and extra IDs in the chosen slide. It is `null` without an attachment. The UMAP field lists the detected numeric coordinate names even when another tab is active. It is `null` if the pair is unavailable. Accepted pairs include `UMAP1/UMAP2`, `UMAP0/UMAP1` and `UMAP_X/UMAP_Y`.
+
+To provide an embedding from a script, include the coordinates and annotations in the full measurement table. The [Add data](README.md#link-cell-data-and-umap) join runs in the viewer. Use `colorBy` with the exact added field name, for example `Cluster`. Export a merged CSV before replacing the table or closing the session. A table replacement clears the attachment and polygon. Direct CSV updates are disabled while data is attached.
+
 ## Gate commands
 
 The synthetic example accepts the following combined command.
@@ -97,7 +110,7 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The v1.2.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+The v1.3.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
 
 The inspector toggle, contour level count, scatter zoom, visible-cell filter and contrast controls are browser display settings. Compare, resampling scores, odds ratios and automatic fitting run in the viewer. Conditional peak estimates Y inside X+ and uses the existing AND pair for the child population. A saved gate stores the resulting threshold. Changing X after estimation updates pair membership and leaves the Y cutoff fixed until another estimate or manual edit. The API receives the usual single-marker and optional pair rules only after Apply gates. The v1 schema and threshold units are unchanged. Hover leaves `ids` and `viewport` unchanged. The visible-cell filter uses the registered centroid and the actual rotated detail viewport. Applied rules, API gate counts and CSV writes cover the full table. Use `ids` to read a local population selected with a gate card.
 
@@ -203,7 +216,10 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | bridge.py | Launch and session lifecycle, local byte ranges, command validation and state. No third-party dependencies. |
 | src/sources.js | Image formats, display tiles, channel groups and waypoints. Add an image reader behind MosaicSources.open. |
 | src/mask-reader.js | Integer-label decoding. A reader supplies dimensions and an asynchronous read(x, y, width, height, step) returning row-major labels. |
-| src/data.js | Bounds and coordinate transforms, table parsing, ID joins and palettes. |
+| src/data.js | Bounds and coordinate transforms, table parsing and palettes. |
+| src/join.js | Preview matches, choose fields and attach one table by slide and cell ID. |
+| src/embedding.js | Detect UMAP axes, set their linear range and choose an annotation. |
+| src/roi.js | Draw a polygon, select registered centroids and summarize the region. |
 | src/overview.js | Synchronized whole-image view and detail locator. The two image panes share the same display settings and ID selection. |
 | src/hover.js | Linked cursor, spatial lookup of displayed scatter points and floating cell inspector. |
 | src/contrast.js | Per-channel contrast controls and display settings shared by detail, overview and Focus. |
