@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mosaic Data v1.3 tutorial · From tissue to UMAP</title>
+  <meta name="description" content="Follow 10,991 Exemplar-001 cells between tissue and UMAP in Mosaic Data v1.3. Join a table, draw a region of interest and export selected cells.">
+  <link rel="icon" href="assets/mosaic.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="tutorial.js" defer></script>
+</head>
+<body id="top">
+  <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a4.8 4.8 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a4.8 4.8 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="zoom" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+  </svg>
+  <a class="skip" href="#start">Skip to walkthrough</a>
+  <header>
+    <nav class="wrap" aria-label="Main navigation">
+      <a class="brand" href="#top"><img src="assets/mosaic.svg" alt="" width="34" height="34">Mosaic Data <span>v1.3</span></a>
+      <div class="links">
+        <a href="#start">Walkthrough</a>
+        <a href="#your-data">Your data</a>
+        <a href="#help">Help</a>
+      </div>
+      <a class="repo" href="https://github.com/jrlin1001/mosaic-data">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <div class="intro">
+          <p class="eyebrow">Interactive tutorial</p>
+          <h1>From tissue <br>to <span>UMAP</span></h1>
+          <p class="lede">Follow the same 10,991 cells across a tissue image and a UMAP plot. Link measurements, draw a region of interest and export the cells inside it.</p>
+          <div class="actions">
+            <a href="#start" class="button primary">Start tutorial <svg aria-hidden="true" class="down"><use href="#right"/></svg></a>
+            <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.0/Mosaic-Data-1.3.0-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
+          </div>
+        </div>
+        <div class="interactive" role="group" aria-label="Interactive preview of MCMICRO Exemplar-001">
+          <div id="example" hidden>
+            <div class="panes">
+              <div class="pane" id="tissue">
+                <div class="pane-label">Tissue</div>
+                <img src="assets/exemplar.webp" width="814" height="814" alt="Fluorescence image of Exemplar-001 with the selected cell circled." draggable="false">
+                <i class="target"></i>
+              </div>
+              <div class="pane" id="embedding">
+                <div class="pane-label">UMAP</div>
+                <canvas width="768" height="768" role="img" aria-label="UMAP of all 10,991 cells, colored by example group. The ring follows the cell selected on the tissue."></canvas>
+                <i class="target"></i>
+              </div>
+              <svg class="connector" aria-hidden="true"><use href="#link"/></svg>
+            </div>
+            <div class="readout">
+              <output id="cell"></output>
+              <button id="next" type="button">Next cell <svg aria-hidden="true"><use href="#right"/></svg></button>
+            </div>
+          </div>
+          <img id="fallback" alt="A region of Exemplar-001 and its selected UMAP points." width="1320" height="744" src="assets/roi.jpg">
+          <p id="hint">MCMICRO Exemplar-001 · Region selected in Mosaic Data</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide wrap">
+      <aside>
+        <nav aria-label="On this page">
+          <p class="eyebrow">On this page</p>
+          <ol>
+            <li><a href="#start">Open the demo</a></li>
+            <li><a href="#join">Link cell data</a></li>
+            <li><a href="#umap">Explore UMAP</a></li>
+            <li><a href="#roi">Draw an ROI</a></li>
+            <li><a href="#export">Export results</a></li>
+          </ol>
+          <a href="#your-data">Use your own data</a>
+          <a href="#help">Help &amp; shortcuts</a>
+        </nav>
+      </aside>
+      <article>
+        <section id="start">
+          <p class="eyebrow">Step 1 of 5</p>
+          <h2>Open the <span style="white-space:nowrap">Exemplar-001</span> demo</h2>
+          <ol>
+            <li><a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.0/Mosaic-Data-1.3.0-Win64.zip">Download Mosaic Data v1.3.0 for Windows x64</a> (41 MB). The ZIP includes Python, both image resolutions, masks, measurements and UMAP coordinates.</li>
+            <li>Extract the entire ZIP. Double-click <code>MosaicData.exe</code> and keep the console open while you work. The viewer opens in your browser.</li>
+            <li>Start with <strong>Exemplar-001 · 4× preview</strong>. If a different image is open, choose <strong>Files → 4× preview</strong>. Scroll to zoom and drag the tissue to pan.</li>
+          </ol>
+          <figure>
+            <a class="shot" href="assets/start.jpg"><img src="assets/start.jpg" width="1320" height="744" alt="The opening 4× preview with Add data in the top toolbar, the overview above the CD45 histogram, and tissue in the center."></a>
+            <figcaption>The MCMICRO Exemplar-001 preview uses full-resolution masks. The example CD45 gate marks 2,198 of 10,991 cells positive (20.0%).</figcaption>
+          </figure>
+          <details>
+            <summary>Windows warning or another operating system?</summary>
+            <p>The Windows launcher is unsigned. If you see an unknown-publisher warning, keep your security settings enabled and check with your IT team on managed devices.</p>
+            <p>With Python 3.9 or newer, extract the <a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.0/Mosaic-Data-1.3.0-Source.zip">source package</a>. Run <code>python bridge.py</code> or <code>python3 bridge.py</code> from the folder containing that file. Keep the terminal open.</p>
+          </details>
+        </section>
+
+        <section id="join">
+          <p class="eyebrow">Step 2 of 5</p>
+          <h2>Link cell data by ID</h2>
+          <p>The demo includes a second table with UMAP coordinates and a group for each cell. Mosaic Data matches the rows by <code>CellID</code>, so their order can differ.</p>
+          <div class="join-row">
+            <ol>
+              <li>Choose <strong>Add data</strong> in the toolbar, or <strong>+</strong> in a narrow window.</li>
+              <li>Choose <strong>Exemplar-001 UMAP</strong>. Leave <strong>Cell ID column</strong> set to <code>CellID</code>.</li>
+              <li>Check the match counts. Keep <code>UMAP1</code>, <code>UMAP2</code> and <code>Cluster</code> selected.</li>
+              <li>Click <strong>Add columns</strong>. The <strong>UMAP</strong> tab opens automatically.</li>
+            </ol>
+            <a class="shot" href="assets/join.png"><img src="assets/join.png" alt="Add data dialog with all three columns checked and no unmatched cells or extra IDs." width="1100" height="988" loading="lazy"></a>
+          </div>
+          <div class="check"><svg aria-hidden="true"><use href="#check"/></svg><span><strong>Expected match</strong> &nbsp; 10,991 matched · 0 unmatched cells · 0 extra IDs</span></div>
+        </section>
+
+        <section id="umap">
+          <p class="eyebrow">Step 3 of 5</p>
+          <h2>Find the same cells in both views</h2>
+          <p>Each UMAP point represents one cell. Nearby points tend to have similar marker profiles. To see whether those cells also sit near each other on the slide, select a group of points and inspect the tissue.</p>
+          <ol>
+            <li>With <strong>Color</strong> set to <strong>Cluster</strong>, drag a rectangle over the lower green tip of the plot. Yellow highlights mark your selection in both views.</li>
+            <li>Click a cell on the tissue to find its UMAP point. Hover to preview a different cell without changing the selection. For a specific example, type <strong>2221</strong> in <strong>Cell ID</strong> and press <kbd>Enter</kbd> to find a cell in Group 1.</li>
+            <li>Switch <strong>Color</strong> to <strong>CD45</strong> to compare marker intensity across both views. Switch back to <strong>Cluster</strong> for the next step.</li>
+          </ol>
+          <figure>
+            <div class="compare" hidden role="group" aria-label="Compare brushing screenshots">
+              <button type="button" aria-pressed="false" data-image="drag">Draw the box</button>
+              <button type="button" aria-pressed="true" data-image="brush">View selection</button>
+            </div>
+            <a class="shot" href="assets/brush.jpg"><img loading="lazy" src="assets/brush.jpg" width="1320" height="744" alt="A selection of 1,107 UMAP points in the lower cluster highlights cells in several locations on the tissue."></a>
+            <figcaption>This selection contains 1,107 cells. Your count depends on the rectangle. Press <kbd>V</kbd> and <kbd>B</kbd> to hide the overview and sidebar as shown.</figcaption>
+          </figure>
+          <details>
+            <summary>What do the eight groups mean?</summary>
+            <p>The demo uses nine non-DNA markers. UMAP maps the marker profiles into two dimensions. A separate k-means analysis assigned the eight example groups. Tissue position was excluded from both analyses. The groups have no assigned cell types. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/demo/README.md#how-the-demo-embedding-was-made">See the method</a>.</p>
+          </details>
+        </section>
+
+        <section id="roi">
+          <p class="eyebrow">Step 4 of 5</p>
+          <h2>Draw a region of interest</h2>
+          <p>Now start on the tissue. Which marker profiles occur in one small region?</p>
+          <ol>
+            <li>Click <strong>ROI</strong> above the image. Place at least three corners around the area you want to study. Keep the edges from crossing.</li>
+            <li>Press <kbd>Enter</kbd> or choose <strong>Finish</strong>. Cells whose centers fall inside the polygon replace the current selection. Look for their highlighted points on UMAP.</li>
+            <li>Read the cell count, area and density in the ROI panel. Change <strong>Color</strong> from <strong>Cluster</strong> to <strong>CD45</strong> to see the mean for the same cells.</li>
+          </ol>
+          <figure>
+            <div class="compare" hidden role="group" aria-label="Compare region screenshots">
+              <button type="button" aria-pressed="false" data-image="draw">Draw ROI</button>
+              <button type="button" aria-pressed="true" data-image="roi">Cluster</button>
+              <button type="button" aria-pressed="false" data-image="cd45">CD45</button>
+            </div>
+            <a class="shot" href="assets/roi.jpg"><img loading="lazy" src="assets/roi.jpg" width="1320" height="744" alt="Polygon on the tissue selecting 112 cells. Group 1 accounts for 58.9% of the region."></a>
+            <figcaption>The example region contains 112 cells in 0.01172 mm². Group 1 is the largest group at 58.9%.</figcaption>
+          </figure>
+          <p>Use <kbd>Backspace</kbd> to undo a corner and <kbd>Esc</kbd> to cancel. Hold <kbd>Shift</kbd> as you finish to add the cells to a selection. The summary always describes the polygon alone. Only one polygon is kept at a time.</p>
+        </section>
+
+        <section id="export">
+          <p class="eyebrow">Step 5 of 5</p>
+          <h2>Export your results</h2>
+          <p><strong>For the region only</strong>, click the cell count in the ROI panel to reselect its cells. Click <strong>CSV</strong> beside the selected count in the toolbar. Check that the number of data rows matches the count in the polygon.</p>
+          <p><strong>For the whole slide</strong>, choose <strong>Data · 3 → Export merged CSV</strong>. The file contains all 10,991 rows, including the added coordinates, cluster labels and applied gate calls.</p>
+          <figure class="small">
+            <a class="shot" href="assets/export.png"><img loading="lazy" src="assets/export.png" width="1100" height="412" alt="Added data dialog showing the Remove data and Export merged CSV buttons."></a>
+          </figure>
+          <p>Direct updates to the original table are disabled while data is attached. Export before closing the session or choosing <strong>Remove data</strong>. If a gate uses an attached column, remove that gate before detaching.</p>
+        </section>
+
+        <section id="your-data">
+          <p class="eyebrow">Beyond the demo</p>
+          <h2>Use your own data</h2>
+          <ol>
+            <li>Open <strong>Files</strong>. Choose your Mosaic story or image, cell labels, optional nuclear labels and measurements. Click <strong>Open files</strong>. Use masks and measurements from the same segmentation run.</li>
+            <li>Include a unique positive integer <code>CellID</code> per cell and <code>X_centroid</code> and <code>Y_centroid</code> in the measurement table for ROI selection. Use the original mask’s pixel coordinates.</li>
+            <li>Compute UMAP in your analysis software. Save the coordinates as two numeric columns in the measurements or in a separate CSV or TSV. The example below shows three rows from the demo.</li>
+          </ol>
+          <div class="sample">
+            <div><strong>Exemplar-001-umap.csv</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/demo/Exemplar-001-umap.csv">View full table <svg aria-hidden="true"><use href="#external"/></svg></a></div>
+            <pre>CellID,UMAP1,UMAP2,Cluster
+1,-3.031552,-1.579097,Group 8
+2,-9.733261,-1.950500,Group 4
+3,-6.820908,1.689315,Group 2</pre>
+          </div>
+          <p>For a separate file, choose <strong>Add data → Choose CSV / TSV</strong>. Select the matching slide if the table contains <code>slideName</code>. Check the ID matches and add your columns. You can attach one table to one slide at a time.</p>
+          <p>For a lower-resolution image of the same field, leave <strong>Mask bounds</strong> empty. For a crop, enter <code>x y width height</code> in full-resolution mask pixels. Check alignment at several distant boundaries. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/README.md#open-your-own-files">See supported files and alignment</a>.</p>
+        </section>
+
+        <section id="help">
+          <p class="eyebrow">Reference</p>
+          <h2>Help &amp; shortcuts</h2>
+          <details>
+            <summary>Why is the UMAP tab missing?</summary>
+            <p>Check that you added both numeric columns, <code>UMAP1</code> and <code>UMAP2</code>. Negative values and zero are valid. Cells missing either coordinate remain in the table but do not appear on the plot. The viewer reads precomputed coordinates.</p>
+          </details>
+          <details>
+            <summary>Why are some cells unmatched?</summary>
+            <p>Check the slide, ID column and segmentation run. Duplicate IDs within a slide must be fixed before linking. Unmatched cells keep blank values, extra IDs are ignored and existing fields are protected. The bundled demo uses its own 10,991 labels, so use its bundled table for this exercise.</p>
+          </details>
+          <details>
+            <summary>How do I reset the layout or change the image resolution?</summary>
+            <p><strong>Reset view</strong> restores the layout, channels and camera while retaining your selection and gates. To compare resolutions, export any results first. Choose <strong>Files → Exemplar-001</strong> for the full-resolution story, then repeat <a href="#join">the attachment step</a>. Both stories use the same full-resolution labels.</p>
+          </details>
+          <details>
+            <summary>How can I check a gate or record thresholds?</summary>
+            <p>In the 4× preview, open <strong>Gates → 1D</strong> and choose <strong>CD45</strong>. The demo uses a natural-log cutoff of 7.31322, equivalent to a raw intensity of 1,500. Choose <strong>Gate manager → Record only</strong> to save cutoffs separately. See the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/demo/README.md#double-positive-example">CD45 × ECAD example</a> and the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/README.md#record-a-batch-of-gates">batch guide</a>. These cutoffs are examples for learning the software.</p>
+          </details>
+          <details>
+            <summary>Can I retrieve selected cells from a script?</summary>
+            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/R/README.md">R</a>.</p>
+          </details>
+          <details>
+            <summary>Which keyboard shortcuts are useful?</summary>
+            <dl>
+              <dt><kbd>V</kbd></dt><dd>Toggle the overview.</dd>
+              <dt><kbd>B</kbd></dt><dd>Toggle the sidebar.</dd>
+              <dt><kbd>M</kbd></dt><dd>Hide or show image overlays.</dd>
+              <dt><kbd>0</kbd></dt><dd>Fit the image to the window.</dd>
+              <dt><kbd>G</kbd></dt><dd>Toggle single-channel focus in Gates.</dd>
+            </dl>
+          </details>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <div><a href="https://github.com/jrlin1001/mosaic-data/releases/tag/v1.3.0">Mosaic Data v1.3.0</a> <span>·</span> <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.0/demo/README.md#sources-and-method">MCMICRO Exemplar-001 data &amp; methods</a></div>
+      <a href="#top">Back to top ↑</a>
+    </div>
+  </footer>
+  <dialog aria-label="Enlarged tutorial image">
+    <button aria-label="Close image" type="button">×</button>
+    <img alt="">
+  </dialog>
+</body>
+</html>
