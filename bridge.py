@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, parse_qs
 import writeback
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.3.0'
+VERSION = '1.3.1'
 TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
