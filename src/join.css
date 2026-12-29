@@ -3,6 +3,10 @@
 #joinDialog .heading{justify-content:space-between}
 #joinClose{padding:0 9px;margin:0}
 #joinSource{color:#ced4e2}
+#joinHint{padding:10px 12px;background:#28263a;border-left:3px solid var(--violet);border-radius:4px;line-height:1.5}
+#joinHint p{margin:4px 0 0;color:#ced4e2}
+#joinHint b{white-space:nowrap;color:#e2daff}
+#joinMissing{display:block;margin-top:7px;color:var(--yellow)}
 #joinPicker select{width:100%}
 #joinExample{background:#213530;color:#8aebce;border:1px solid #35584e}
 #joinMap,#joinActions{margin-top:16px}

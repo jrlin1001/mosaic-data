@@ -96,6 +96,12 @@ function createJoin({el,get,onJoin,onRemove,onDownload,example}){
   dialog.id='joinDialog';dialog.setAttribute('aria-labelledby','joinTitle');
   dialog.innerHTML=`
     <div class="line heading"><h2 id="joinTitle">Add data</h2><button id="joinClose">Done</button></div>
+    <div id="joinHint" hidden>
+      <strong>Link a precomputed map to the tissue</strong>
+      <p>Include one row per cell with its ID and two numeric columns named
+        <b>UMAP1, UMAP2</b> or <b>tSNE1, tSNE2</b>. You can include both pairs and a cluster or cell type column.</p>
+      <p id="joinReplace" hidden>Export the current data if needed, then remove it before adding a different file.</p>
+    </div>
     <p id="joinSource"></p>
     <div id="joinPicker">
       <div class="line"><input id="joinFile" type="file" accept=".csv,.tsv,.txt" hidden>
@@ -113,6 +119,7 @@ function createJoin({el,get,onJoin,onRemove,onDownload,example}){
         <button id="joinAll">All</button><button id="joinNone">None</button></div>
       <div id="joinColumns"></div>
       <small id="joinConflicts" hidden>Existing and reserved columns are skipped.</small>
+      <small id="joinMissing" role="status" hidden>Select both numeric coordinates for UMAP or t-SNE. For annotations alone, use Add data.</small>
     </div>
     <p id="joinError" class="error" role="alert"></p>
     <div class="line" id="joinActions">
@@ -135,10 +142,12 @@ function createJoin({el,get,onJoin,onRemove,onDownload,example}){
     revision++;file=null;clear();
     el('joinMap').hidden=true;dialog.close()
   }
-  function open(){
+  function open({embedding=false}={}){
     reset();
     const {base,joined,example:demo}=get();
-    el('joinTitle').textContent=joined?'Added data':'Add data';
+    el('joinTitle').textContent=embedding?'UMAP / t-SNE':joined?'Added data':'Add data';
+    el('joinHint').hidden=!embedding;
+    el('joinReplace').hidden=!joined;
     el('joinPicker').hidden=el('joinApply').hidden=!!joined;
     el('joinExport').hidden=el('joinRemove').hidden=!joined;
     el('joinExample').hidden=!demo;
@@ -154,9 +163,16 @@ function createJoin({el,get,onJoin,onRemove,onDownload,example}){
   const boxes=()=>el('joinColumns').querySelectorAll('input:enabled');
   const selection=()=>new Set([...boxes()].filter(b=>b.checked).map(b=>b.value));
   function count(){
-    const n=selection().size;
+    const chosen=selection(),n=chosen.size;
     el('joinCount').textContent=n+' of '+boxes().length+' new columns';
-    el('joinApply').disabled=!plan?.matched||!n
+    let missing=false;
+    if(!el('joinHint').hidden){
+      const numeric=plan.fields.filter(f=>f.range&&chosen.has(f.column)).map(f=>f.column);
+      const pairs=Embedding.pairs([...plan.base.numeric,...numeric]);
+      missing=!pairs.umap&&!pairs.tsne
+    }
+    el('joinMissing').hidden=!missing;
+    el('joinApply').disabled=!plan?.matched||!n||missing
   }
   function preview(){
     clear();

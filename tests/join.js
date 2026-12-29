@@ -5,9 +5,9 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {runInThisContext}=require('node:vm');
 const read=(dir,name)=>readFileSync(join(__dirname,'..',dir,name),'utf8');
-const code=['data','gate-math','gates','join'].map(k=>read('src',k+'.js')).join('\n');
-const {measurements,csvRows,GateData:G,DataJoin:J}=runInThisContext(
-  '(()=>{'+code+'\nreturn {measurements,csvRows,GateData,DataJoin}})()');
+const code=['data','gate-math','gates','embedding','join'].map(k=>read('src',k+'.js')).join('\n');
+const {measurements,csvRows,GateData:G,DataJoin:J,Embedding:E}=runInThisContext(
+  '(()=>{'+code+'\nreturn {measurements,csvRows,GateData,DataJoin,Embedding}})()');
 
 const base=G.source(measurements('CellID,CD3,X_centroid,Y_centroid\n9,10,17,23\n2,20,24,18\n7,30,15,16'));
 const table=G.derive(base,[{marker:'CD3',threshold:15}]);
@@ -53,6 +53,15 @@ assert.deepEqual(copy.rows.map(r=>r['Cell type']),['Two "words"','Cell, type',''
 const other=J.attach(J.preview(file,base,table,file.key,'B'),new Set(['UMAP_1']));
 assert.equal(other.matched,1);
 assert.equal(other.base.index.get(2).UMAP_1,50);
+
+assert.deepEqual(E.pairs(merged.numeric),{umap:['UMAP_1','UMAP_2'],tsne:null});
+assert.deepEqual(E.pairs(['UMAP1','tSNE2']),{umap:null,tsne:null});
+assert.deepEqual(E.pairs(['tSNE1','X_tsne_1','t-SNE2']),{umap:null,tsne:null});
+for(const columns of [['tSNE1','tSNE2'],['X_tsne_0','X_tsne_1'],['t-SNE X','t-SNE Y']]){
+  assert.deepEqual(E.pairs([...merged.numeric,...columns]),{umap:['UMAP_1','UMAP_2'],tsne:columns});
+  assert.equal(E.annotation(merged,[...columns,'UMAP_1','UMAP_2']),undefined);
+  assert.equal(E.annotation(merged,[...columns,'Cell type']),'Cell type')
+}
 
 const single=text=>J.preview(parse(text),base,table,'CellID','');
 for(const bad of ['CellID,A','CellID,,B\n2,1,3','CellID,C-d3,cd_3\n1,1,1',

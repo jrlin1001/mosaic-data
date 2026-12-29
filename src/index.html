@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 1.3.1</title>
+<title>Mosaic Data 1.4.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 <link href="contrast.css" rel="stylesheet"><link href="hover.css" rel="stylesheet"><link href="plot-nav.css" rel="stylesheet">
@@ -59,7 +59,7 @@
    <div id="tabs">
     <button id="gridTab" class="active" data-icon="table" aria-pressed="true">Cells <span id="count"></span></button>
     <button id="plotTab" data-icon="plot" aria-pressed="false">Scatter</button>
-    <button id="umapTab" data-icon="embedding" aria-pressed="false" title="Linked UMAP · linear coordinates" hidden>UMAP</button>
+    <button id="umapTab" data-icon="embedding" aria-pressed="false" title="UMAP / t-SNE" disabled>UMAP / t-SNE</button>
     <button id="gateTab" data-icon="gate" aria-pressed="false">Gates <span id="gateCount" hidden></span></button>
     <button id="gateCountMode" type="button" aria-label="Show counts first" aria-pressed="false" aria-controls="gates" title="Show counts first">
      <span>%</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg><span>#</span>
@@ -84,7 +84,8 @@
    <div id="plotPanel" hidden>
     <div id="plotTools"><label>X<select id="xCol"></select></label><label>Y<select id="yCol"></select></label>
      <label>Scale<select id="plotScale" title="Natural log. ln(1+x) retains zeros and reflects negative values. ln(x) plots positive values only."><option value="ln">ln(x) · x &gt; 0</option><option value="log1p">ln(1+x)</option><option value="raw">Linear</option></select></label>
-     <label id="umapPaint" hidden>Color<select id="umapColor" aria-label="UMAP and tissue color"></select></label>
+     <label id="mapPicker" hidden>Map<select id="mapKind" aria-label="Map coordinates"></select></label>
+     <label id="umapPaint" hidden>Color<select id="umapColor" aria-label="Map and tissue color"></select></label>
      <div id="umapInfo" hidden></div>
      <div id="plotOptions"><label title="Show original measurements on log axes in Scatter and Gates"><input id="plotRawTicks" type="checkbox">Raw ticks</label><button id="plotFit" hidden aria-pressed="true"></button></div>
      <small>Drag to select. Shift adds cells.</small>
@@ -100,7 +101,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m-4-16 4-4 4 4m-8 12 4 4 4-4M2 12h20M6 8l-4 4 4 4m12-8 4 4-4 4"/></svg><span>Pan</span>
        </button>
        <button id="plotMinus" data-icon="minus" title="Zoom out · Shift for X, Alt for Y" disabled></button>
-       <button id="plotReset" aria-label="Restore scatter range" disabled><span id="plotMag">1×</span>
+       <button id="plotReset" aria-label="Restore plot range" disabled><span id="plotMag">1×</span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1 6M4 5v6h6"/></svg>
        </button>
        <button id="plotPlus" data-icon="plus" title="Zoom in · Shift for X, Alt for Y"></button>
@@ -131,7 +132,11 @@
   </section>
   <section id="mixPanel">
     <div class="line heading"><h2 data-icon="tune">Channels</h2><span class="push"></span><button id="linkGroup" aria-pressed="true" data-icon="chain" title="Follow visible channels in Cells and Selection. Gates and Scatter always show all eligible measurements.">Link data</button><button id="reset" data-icon="reset" title="Restore channel settings">Reset</button></div>
-    <select id="group" aria-label="Channel group"></select>
+    <div class="line" id="channelPicker">
+      <select id="group" aria-label="Channel group"></select>
+      <button id="gateRGB" aria-pressed="false" hidden>Gate RGB</button>
+    </div>
+    <div id="gateRGBHint" hidden></div>
     <div id="linkHint" hidden></div>
     <div id="channels"></div>
     <details id="extra"><summary>Other channels</summary><div id="other"></div></details>
@@ -173,7 +178,7 @@
  <div id="help" hidden>
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p><strong>Add data</strong> matches CSV or TSV columns by cell ID. Choose a slide for multi-slide files. Check the match counts, then add the columns. Try <strong>Exemplar-001 UMAP</strong> with the bundled demo. Use <strong>Data → Export merged CSV</strong> to keep a copy. Remove the attachment to enable direct CSV updates again.</p>
- <p><strong>UMAP</strong> appears for numeric UMAP1 and UMAP2 columns. The viewer uses your precomputed coordinates on linear axes. Click or drag over points to select cells. Change Color to see the same groups or measurements on the tissue.</p>
+ <p><strong>UMAP / t-SNE</strong> opens precomputed coordinates in your table or prompts you to add them by cell ID. Use numeric UMAP1 and UMAP2 or tSNE1 and tSNE2 columns. If both pairs are present, switch between them with <strong>Map</strong>. Click or drag over points to select cells. Change <strong>Color</strong> to see the same groups or measurements on the tissue.</p>
  <p>Click <strong>ROI</strong> and place at least three corners on the tissue. Press Enter to finish, Backspace to undo a corner or Esc to cancel. The outline selects cells by centroid. Click its count to reselect the region or × to remove the outline. The CSV button exports the selected rows.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Switch to Gates to see and adjust cutoff lines. Click the selected count to filter rows.</p>
  <p>Hover over a cell or a point in Scatter or 2D Gates. Cyan rings mark the same cell across views. The floating card starts off. Click Inspector beside Image only to show or hide it. This tab remembers your choice across reloads. The inspector shows raw measurements, ln(x) and gate calls. A dot means no gate, a question mark means a missing call and a dash indicates an unavailable value.</p>
@@ -183,13 +188,14 @@
  <p>Gates and Scatter let you choose measurements from any channel group. Link data follows visible channels in Cells and Selection. Turn it off for all table columns. Select Group intensity or Group gates to mix values in the active channel colors.</p>
  <p>Use Sidebar (B) to give the image and plots more room. On wide screens, Gates and Scatter place the plot on the left. The overview opens above the plot by default. Press V to hide or restore it. Drag a divider to resize, or double-click to reset. Arrow keys adjust a focused divider and Enter resets it. Click or drag the overview to move the detail view, or scroll to zoom.</p>
  <p>In 2D Gates, set the X reference and click Auto to preview Y. Detect compares Y+ rates in X+ and X− cells. Choose Co-expression for a higher rate in X+ cells, Mutual exclusion for a lower rate or Independent peaks to estimate each editable axis separately. Review the tissue before applying.</p>
- <p>Choose Compare to see cutoff estimates, positive fractions and stability. Preview a method before applying it. Gaussian mixture fits two components. Negative reference uses the X group and percentile or MAD chosen in gate settings. Conditional peak estimates Y among X+ cells and checks the pair for the child population. OR is the odds ratio (++ × −−) / (+− × −+).</p>
+ <p>Choose Compare to see cutoff estimates, positive fractions and stability. Preview a method before applying it. Gaussian mixture fits two components. Negative reference uses the X group and percentile or MAD chosen in gate settings. Conditional peak estimates Y among X+ cells and reports the child fraction. OR is the odds ratio (++ × −−) / (+− × −+).</p>
  <p>Gates and Scatter start on ln(x). Enter natural logs in the cutoff fields. A cutoff of 7.31322 corresponds to an intensity of 1,500. The ln(x) plot shows only positive values, while counts include all finite measurements. Select ln(1+x) for signed log cutoffs and plots that include zeros. Raw ticks changes axis labels only.</p>
+ <p>In 2D Gates, <strong>Gate RGB</strong> automatically previews DNA in blue, X in green and Y in red in both panes. Swap axes to swap colors. Choose a story group or switch Gate RGB off to return to your own mix. The temporary group leaves story settings and linked columns intact.</p>
  <p>Use Focus (G) for a single grayscale channel in both panes. In 2D, X is the reference and Y is the visible marker. Masks, gate previews, filters, opacity and selections stay synchronized. Use M to hide the overlays, and G again to restore the channel group.</p>
  <p>Reset view in the header returns all dividers to their starting sizes, restores the opening waypoint and shows the sidebar and overview. It keeps selected cells, gate drafts and applied gates. Channels → Reset affects the current channel mix only.</p>
  <p>Use X ⇄ Y above Scatter or 2D Gates to swap axes. Clear Lock X first in Gates. Each marker keeps its cutoff, comparison and scale. Use % ⇄ # beside Gates to switch between percentages and counts as the larger number on each card.</p>
  <p>Scatter and 2D Gates color points by density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. On the tissue image, Density draws contour lines around concentrations of positive cells in 1D or double-positive cells in 2D. Under Segmentation, choose 5, 10, 15 or 20 contour levels. Opacity controls the lines in both views.</p>
- <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
+ <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. New marker columns go at the end of the table. Existing outputs update in place. Select Save ++ only if you want a separate double-positive column. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
  <p>In <strong>Gate manager → Record only</strong>, load a CSV or Excel gate table and select the slide and markers. Choose a fixed X reference for 2D or None for 1D. Check X to review it first. Enter records the current cutoff and advances. Skip keeps the previous value. Save the gate table before closing. To create calls later, switch to <strong>Apply gates → Apply selected</strong>.</p>
  <p>The gate manager reviews all markers and pairs, loads and saves thresholds, and protects imported calls until you enable replacement. Use Save CSV to update a local table with an automatic backup. Only applied rules are written. The bundled examples support Save As.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>

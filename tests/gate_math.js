@@ -58,7 +58,10 @@ const t=parse('CellID,CD3,CD8,X,Y,Area\n1,1,2,0,1,123\n2,0,4,1,1,2\n3,,1,3,4,6\n
 const rules=[pair,other,single];
 const derived=G.derive(t,rules);
 assert.deepEqual(derived.defs,rules);
-assert.deepEqual(derived.cols,['CellID','CD3','CD3p','CD8','CD8p','X','Y','Area','CD3pCD8p']);
+assert.deepEqual(derived.cols,[...t.cols,'CD3pCD8p','CD8p','CD3p']);
+const twoSingles=G.derive(t,[other,single]);
+assert.deepEqual(twoSingles.cols,[...t.cols,'CD8p','CD3p']);
+assert.deepEqual(parse(csvRows(twoSingles,[1,3])).cols,twoSingles.cols);
 assert.deepEqual(values(derived,'CD3p'),[1,0,null,1,1,0]);
 assert.deepEqual(values(derived,'CD8p'),[1,1,0,0,1,null]);
 assert.deepEqual(values(derived,'CD3pCD8p'),[1,0,null,0,1,null]);
@@ -133,7 +136,12 @@ const imported=parse('CellID,pERK,pERKp,CD8,CD8p\n1,1,true,4,1\n2,8,FALSE,4,1\n3
 const joined=G.derive(imported,[{pair:['pERK','CD8']}]);
 assert.deepEqual(values(joined,'pERKpCD8p'),[1,0,null]);
 assert.deepEqual(parse(csvRows(joined,joined.index.keys())).gateCounts,joined.gateCounts);
-const mixed=parse('CellID,CD3,CD3p,CD8\n1,7,false,5\n2,0,true,5');
+const mixed=parse('CD3,CellID,CD3p,CD8\n7,1,false,5\n0,2,true,5');
+const updated=G.derive(mixed,[other,{...single,replace:true}]);
+assert.equal(csvRows(updated,[2]),'"CD3","CellID","CD3p","CD8","CD8p"\r\n"0","2","0","5","1"');
+assert.equal(updated.cols[0],'CellID');
+assert.deepEqual(updated.cols,[...mixed.cols,'CD8p']);
+assert.deepEqual(values(updated,'CD3p'),[1,0]);
 assert.deepEqual(G.compatible(mixed,rules),[pair,other]);
 assert.deepEqual(G.select(G.derive(mixed,[pair,other]),'CD3pCD8p'),[2]);
 const blanks=parse('CellID,CD3,CD3p\n1,0,\n2,5,');

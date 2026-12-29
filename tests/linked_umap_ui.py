@@ -68,13 +68,17 @@ def demo(browser, story):
         p.goto(viewer.url)
         before = applied(viewer, pending)
         idle(p)
-        assert p.is_hidden('#umapTab')
+        assert p.is_visible('#umapTab') and p.inner_text('#umapTab').strip() == 'UMAP / t-SNE'
         p.click('#plotTab')
         p.select_option('#xCol', 'CD16')
-        p.click('#joinData')
+        p.click('#umapTab')
+        assert 'precomputed' in p.inner_text('#joinHint') and p.is_visible('#joinChoose')
         p.click('#joinExample')
         p.locator('#joinApply:enabled').wait_for()
         assert '10,991 matched' in p.inner_text('#joinInfo')
+        p.uncheck('#joinColumns input[value="UMAP2"]')
+        assert p.is_disabled('#joinApply') and p.is_visible('#joinMissing')
+        p.check('#joinColumns input[value="UMAP2"]')
         p.click('#joinApply')
         p.wait_for_function("document.querySelector('#umapInfo').textContent.includes('10,991')")
         until(lambda: viewer.state()['dataset'].get('joined'))
@@ -82,6 +86,7 @@ def demo(browser, story):
         assert state['ids'] == [1520] and state['gates'] == RULES
         assert state['dataset']['gateCounts'] == before['dataset']['gateCounts']
         assert state['dataset']['umap'] == ['UMAP1', 'UMAP2']
+        assert state['dataset']['tsne'] is None and p.input_value('#mapKind') == 'umap'
         assert state['colorBy'] == 'Cluster' and p.input_value('#umapColor') == 'Cluster'
         assert p.is_hidden('#plotScale') and p.input_value('#plotScale') == 'raw'
         assert p.get_attribute('#umapTab', 'aria-pressed') == 'true'
@@ -136,7 +141,8 @@ def demo(browser, story):
             assert (float(r['UMAP1']), float(r['UMAP2']), r['Cluster']) == EMBED[int(r['CellID'])]
         p.click('#joinRemove')
         until(lambda: not viewer.state()['dataset']['joined'])
-        assert p.is_hidden('#umapTab') and p.is_visible('#roiSummary')
+        assert p.is_visible('#umapTab') and p.is_visible('#roiSummary')
+        assert p.get_attribute('#umapTab', 'aria-pressed') == 'false'
         assert viewer.state()['dataset']['columns'] == before['dataset']['columns']
         assert len(viewer.get_selection()) == len(crop)
         assert not errors, errors
@@ -192,6 +198,38 @@ def partial(browser):
             assert viewer.state()['dataset']['joined'] is None
             assert p.input_value('#xCol') == 'X_umap_0' and p.input_value('#yCol') == 'X_umap_1'
             assert p.is_disabled('#roiButton')
+            # Add a second coordinate pair to existing UMAP data. The added pair
+            # opens first. Switching must retain IDs, annotation and linear axes.
+            p.click('#joinData')
+            p.set_input_files('#joinFile', dict(name='tsne.tsv', mimeType='text/tab-separated-values',
+                                                buffer=b'CellID\tt-SNE_1\tt-SNE_2\tCluster\n2\t2\t0\tB\n1\t-4\t-9\tA\n'))
+            p.click('#joinApply')
+            until(lambda: viewer.state()['dataset']['tsne'] == ['t-SNE_1', 't-SNE_2'])
+            assert viewer.state()['dataset']['umap'] == ['X_umap_0', 'X_umap_1']
+            assert p.input_value('#mapKind') == 'tsne' and p.is_enabled('#mapKind')
+            assert p.get_attribute('#plot', 'aria-label').startswith('t-SNE ')
+            assert p.input_value('#xCol') == 't-SNE_1' and p.input_value('#yCol') == 't-SNE_2'
+            applied(viewer, viewer.command(ids=[1]))
+            p.click('#plotPlus')
+            p.select_option('#mapKind', 'umap')
+            assert p.is_disabled('#plotReset') and p.input_value('#plotScale') == 'raw'
+            assert p.input_value('#umapColor') == 'Cluster' and viewer.get_selection() == [1]
+            assert p.input_value('#xCol') == 'X_umap_0' and p.input_value('#yCol') == 'X_umap_1'
+            p.select_option('#mapKind', 'tsne')
+            p.click('#plotTab')
+            p.click('#umapTab')
+            assert p.input_value('#mapKind') == 'tsne'
+            # The t-SNE-only case must never claim UMAP coordinates.
+            state = applied(viewer, viewer.update_table([dict(CellID=1, tSNE1=-2, tSNE2=3),
+                                                         dict(CellID=2, tSNE1=1, tSNE2=-1)]))
+            assert state['dataset']['tsne'] == ['tSNE1', 'tSNE2'] and state['dataset']['umap'] is None
+            assert p.get_attribute('#umapTab', 'aria-pressed') == 'false'
+            assert p.get_attribute('#gridTab', 'aria-pressed') == 'true'
+            p.set_viewport_size({'width': 710, 'height': 920})
+            p.click('#umapTab')
+            assert p.input_value('#mapKind') == 'tsne' and p.is_visible('#mapKind')
+            assert p.input_value('#xCol') == 'tSNE1' and p.input_value('#yCol') == 'tSNE2'
+            assert p.get_attribute('#plotNav', 'aria-label') == 't-SNE navigation'
             assert not errors, errors
             p.close()
         assert path.read_bytes() == ORIGINAL and list(path.parent.iterdir()) == [path]

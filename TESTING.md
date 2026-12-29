@@ -1,4 +1,10 @@
-# Mosaic Data 1.3.1 validation
+# Mosaic Data 1.4.0 validation
+
+## Check the v1.4 changes
+
+- Run `python tests/gate_channels_ui.py` for temporary DNA, X and Y colors on the full and 4× stories. Compare both rendered canvases before and after swapping, Focus, manual toggles and reset. Verify the fallback for Area and the handling of a DNA axis.
+- Run `python tests/relationship_ui.py` for the CD11B × CD16 preview and exported calls. Expect 1,598 double positives, two new columns at the end and no new intersection column. Confirm the previously applied CD45 × ECAD pair remains intact. `python tests/gating_v03.py` exercises explicit Save ++ and updates on a temporary copy.
+- Run `python tests/gates_browser.py` and `node tests/gate_math.js` for column positions. Run `python tests/linked_umap_ui.py` for the visible map button, ID-based joins, switching maps, t-SNE-only coordinates and API table replacement.
 
 ## Check 2D gate ranges
 
@@ -80,7 +86,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.3.1.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive join, ROI, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.4.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive join, ROI, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 

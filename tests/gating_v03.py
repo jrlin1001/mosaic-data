@@ -97,6 +97,8 @@ def workbench(p, v, full):
         p.click('#q'+q)
         until(lambda: set(v.get_selection()) == expected)
     p.click('#clear')
+    assert not p.is_checked('#gatePair')
+    p.check('#gatePair')  # Deliberately exercise legacy AND rules and replacement.
     p.click('#saveGate')
     until(lambda: v.state()['gates'] == RULES)
     assert v.state()['dataset']['gateCounts'][BOTH] == dict(positive=510, negative=10481, missing=0)
@@ -193,6 +195,7 @@ def direct(p, v, path):
     gate_button(p, X, 'Allow replacement')
     gate_button(p, BOTH, 'Allow replacement')
     gate_button(p, BOTH, 'Set')
+    p.check('#gatePair')
     p.fill('#cut', log_cut(1500))
     p.click('#saveGate')
     until(lambda: v.state()['dataset']['gateCounts'][X]['positive'] == 2198)
