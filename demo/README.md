@@ -26,11 +26,20 @@ Choose **Gate manager → Apply gates → Load gates** and select **Exemplar-001
 2. Check for **10,991 matched**, **0 unmatched cells** and **0 extra IDs**. Keep **UMAP1**, **UMAP2** and **Cluster** checked and click **Add columns**. The UMAP and tissue use the same cluster colors.
 3. Drag over part of the UMAP to select cells on the tissue. Click a cell on the tissue to select its point. For a spot check, CellID **2221** belongs to **Group 1** at (2.064687, −3.331013).
 4. Click **ROI** on the tissue, place three or more corners and press **Enter**. The selected points light up in UMAP. The summary reports the region's cell count, area, density and leading group. Set **Color** to **CD45** to see its mean in the same region.
-5. Click the ROI count, then **CSV** to download just those cells. Use **Data · 3 → Export merged CSV** for the whole slide. Choose **Remove data** to return to the original measurements.
+5. Click the ROI count, then **CSV** to download just those cells. Use **Data · 3 → Export merged CSV** for the whole slide. Keep the data attached for the next example.
+
+## Compare clusters and regions
+
+1. With the UMAP columns attached and all 10,991 cells in scope, open **Compare** and choose **Group by → Cluster**. Pick **Group 8** in the heatmap and **Rest of scope** as the reference. Group A contains 1,170 cells and group B contains 9,821.
+2. Select **ECAD** to inspect its two histograms. The median ECAD intensities are about **3,267** in Group 8 and **1,466** in the reference. The KS distance is **0.673**. Each distribution uses its own measured cell count.
+3. Click **Annotate**. Enter `Review` for both **Group 1** and **Group 8**. **Export CSV** saves the original and edited labels by cell ID. Click **Apply labels** and group by **ClusterAnnotation** to find **3,526** cells labeled `Review`. The eight original clusters remain in **Cluster**.
+4. Draw a second ROI overlapping the first. In **ROIs**, name the two regions, check both and click **Compare**. The heatmap counts a shared cell in each region. Return to **ROIs → Select union** to select each cell once. **Membership CSV** keeps a separate flag for each checked region.
+
+To compare only double positives, select the **+ +** quadrant in the [CD45 and ECAD example](#double-positive-example), then choose **Compare → Use selection**. Group by **Cluster** and compare **Group 8** against **Rest of scope**. Expect **229** and **281** cells and a KS distance of **0.718** for ECAD. The grouping and example labels have no biological calibration.
 
 ### How the demo embedding was made
 
-[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
+[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
 
 K-means independently divides the same nine standardized measurements into eight groups. **Group 1** through **Group 8** are examples for exploring linked selections. They carry no cell-type assignments. The viewer reads the supplied coordinates directly. To regenerate the CSV in a source checkout, run `python tools/demo_umap.py` with the package versions listed in the script.
 
@@ -81,7 +90,7 @@ Both image resolutions use the same measurements. Exclusion here means a lower Y
 ### Compare ECAD cutoffs
 
 1. Choose **Gates → 2D**, X = CD45, Y = ECAD, **All cells**, ln(x) and ≥. Start both at ln(1500) or load the included gates JSON. Leave the positive-only option off.
-2. Click **Compare**. Read the cutoff, total Y+ percentage, Y+ percentages in X+ and X−, odds ratio and stability. An unavailable method explains why it declined a cutoff.
+2. Click **Compare** beside **Gate manager** in the gate editor. Read the cutoff, total Y+ percentage, Y+ percentages in X+ and X−, odds ratio and stability. An unavailable method explains why it declined a cutoff.
 3. Preview **Conditional peak**. Of 2,198 CD45+ cells, 493 (22.4%) are also ECAD+ at the suggested cutoff. Check **Focus Y** and select **+ +**. The optional **Save ++** column is **CD45pECADp**. ECADp also records ECAD calls outside CD45+.
 4. Return to **Compare** and preview **Negative reference**. Here X+ is treated as an example negative reference for ECAD. The default 99th percentile leaves 22 double positives. The slider icon next to Auto opens the settings for the reference group, percentile or MAD multiplier.
 
@@ -116,7 +125,7 @@ To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -134,6 +143,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

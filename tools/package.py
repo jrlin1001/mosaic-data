@@ -56,6 +56,7 @@ def main():
                  'demo/synthetic/cells.csv', 'src/gates.js', 'src/overview.js', 'src/density.js', 'src/workbench.js', 'src/workbench.css',
                  'src/contrast.js', 'src/contrast.css', 'src/hover.js', 'src/hover.css', 'src/plot-nav.css',
                  'src/gate-ledger.js', 'src/gate-book.js', 'src/gate-records.js', 'src/manager.js', 'src/manager.css', 'src/join.js', 'src/join.css',
+                 'src/compare.js', 'src/compare-stats.js', 'src/compare.css', 'src/annotations.js', 'src/annotations.css',
                  'src/roi.js', 'src/roi.css', 'src/embedding.js', 'src/analysis.css', 'demo/Exemplar-001-umap.csv', 'src/gate-math.js',
                  'src/gate-mixture.js', 'src/gate-analysis.js', 'src/gate-compare.js', 'src/csv.js'):
         if name not in files:

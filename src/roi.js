@@ -1,7 +1,7 @@
-/* Keep a single polygon in story coordinates. Sample the original centroids
+/* Store polygons in story coordinates. Sample the original centroids
    through the same registration used for drawing masks and centering cells. */
 'use strict';
-function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
+function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onCompare=()=>{},onChange=()=>{}}){
   const stage=field.parentElement;
   el('toggleInspector').insertAdjacentHTML('beforebegin',`
     <button type="button" id="roiButton" aria-label="Draw a polygon ROI" aria-pressed="false" disabled>
@@ -20,12 +20,41 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
       </div>
       <div id="roiSummary" hidden>
         <div><button id="roiSelect" title="Select the cells in this ROI again. Hold Shift to add."></button>
-          <button id="roiClear" aria-label="Remove ROI outline" title="Remove ROI and keep the current cell selection">×</button></div>
+          <button id="roiClear" aria-label="Remove current ROI" title="Remove ROI and keep the current cell selection">×</button></div>
         <small id="roiArea"></small><small id="roiValue"></small>
+        <div class="roiTools">
+          <button id="roiManage" title="Name, select and export regions"></button>
+          <button id="roiCompare" title="Compare checked regions">Compare</button>
+        </div>
       </div>
     </div>`);
   const button=el('roiButton'),panel=el('roiPanel');
-  let shape=null,draft=null,cursor=null,add=false;
+  const dialog=document.createElement('dialog');
+  dialog.id='roiManager';dialog.setAttribute('aria-labelledby','roiTitle');
+  dialog.innerHTML=`
+    <div class="line heading"><h2 id="roiTitle">Regions of interest</h2><button id="roiDone">Done</button></div>
+    <p>Rename a region or click its count to select its cells. Check regions to compare them or select their combined cells.</p>
+    <div class="line"><label><input type="checkbox" id="roiAll"> All regions</label>
+      <small id="roiCheckedCount"></small></div>
+    <div id="roiList"></div>
+    <p id="roiNotice" role="status"></p>
+    <div class="line roiActions">
+      <button id="roiMembership" title="Export one membership column per checked region for all cells">Membership CSV</button>
+      <button id="roiUnion">Select union</button>
+      <button id="roiCompareChecked" class="primary">Compare</button>
+    </div>`;
+  document.body.append(dialog);
+  const regions=[];
+  const list=()=>regions.slice();
+  const chosen=()=>regions.filter(r=>r.checked);
+  const checked=()=>chosen().map(r=>r.key);
+  const union=()=>{
+    const ids=new Set();
+    for(const region of chosen())for(const id of region.ids)ids.add(id);
+    return ids
+  };
+  let sequence=0,shape=null,draft=null,cursor=null,add=false,registration=null;
+  let summaryShape=null,summaryTable=null,summaryColor=null;
   const format=value=>value.toLocaleString('en-US',{maximumSignificantDigits:4});
   const cross=([a,b],[c,d],[x,y])=>(c-a)*(y-b)-(d-b)*(x-a);
   const within=(x,a,b)=>x>=Math.min(a,b)&&x<=Math.max(a,b);
@@ -57,9 +86,22 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     }
     return Math.abs(twice)/2
   }
+  function members(points){
+    const {table,g}=get(),ids=[];
+    for(const row of table.rows){
+      const x=row[table.xi],y=row[table.yi];
+      if(Number.isFinite(x)&&Number.isFinite(y)&&g.contains(x+.5,y+.5)&&contains(points,...g.image(x+.5,y+.5)))
+        ids.push(row[table.key])
+    }
+    return ids
+  }
   function summarize(){
     const {table,color,image}=get(),{ids,area}=shape;
-    el('roiSelect').textContent='ROI · '+ids.length.toLocaleString('en-US')+(ids.length===1?' cell':' cells');
+    panel.style.setProperty('--roi',shape.color);
+    el('roiSelect').textContent=shape.name+' · '+ids.length.toLocaleString('en-US')+(ids.length===1?' cell':' cells');
+    el('roiSelect').title=shape.name+' · Select cells again. Hold Shift to add.';
+    el('roiManage').textContent='ROIs ('+regions.length+')';
+    el('roiCompare').disabled=!regions.some(r=>r.checked);
     const mm2=area*(image.mpp/1000)**2;
     el('roiArea').textContent=mm2>0?format(mm2)+' mm² · '+format(ids.length/mm2)+' cells/mm²':format(area)+' px²';
     const value=el('roiValue');
@@ -88,7 +130,13 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     }
   }
   function refresh(){
-    const {table,raw,color}=get();
+    const {table,raw,color,g}=get();
+    if(regions.length&&registration!==g){
+      registration=g;
+      for(const region of regions)region.ids=members(region.points);
+      if(dialog.open)renderList();
+      summaryShape=null;redraw(true);onChange()
+    }
     if(draft&&(raw||!table.xy)){draft=null;cursor=null}
     button.disabled=!table.xy;
     button.title=!table.xy?'ROI selection needs centroid columns':draft?'Cancel ROI (Esc)':
@@ -98,18 +146,20 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     el('roiEdit').hidden=!draft;
     el('roiSummary').hidden=!!draft||!shape;
     if(draft){
+      panel.style.removeProperty('--roi');
       el('roiUndo').disabled=!draft.length;
       el('roiFinish').disabled=draft.length<3;
       el('roiHint').textContent=draft.length<3?'Click to place ROI vertices':'Double-click or Enter to finish'
-    }else if(shape&&(shape.table!==table||shape.color!==color)){
-      summarize();shape.table=table;shape.color=color
+    }else if(shape&&(summaryShape!==shape||summaryTable!==table||summaryColor!==color)){
+      summarize();summaryShape=shape;summaryTable=table;summaryColor=color
     }
   }
   function cancel(){
-    draft=null;cursor=null;refresh();redraw()
+    draft=null;cursor=null;summaryShape=null;refresh();redraw()
   }
   function reset(){
-    shape=null;cancel();redraw(true)
+    dialog.close();el('roiList').replaceChildren();regions.length=0;sequence=0;
+    shape=registration=summaryShape=summaryTable=null;cancel();redraw(true)
   }
   function undo(){
     draft.pop();cursor=null;refresh();redraw()
@@ -118,19 +168,90 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     if(!draft||draft.length<3)return;
     const area=simpleArea(draft);
     if(!area){toast('Draw a polygon without crossing edges. Use Undo to move back.');return}
-    const {table,g}=get(),ids=[];
-    for(const row of table.rows){
-      const x=row[table.xi],y=row[table.yi];
-      if(Number.isFinite(x)&&Number.isFinite(y)&&g.contains(x+.5,y+.5)&&contains(draft,...g.image(x+.5,y+.5)))
-        ids.push(row[table.key])
-    }
-    shape={points:draft,area,ids};
-    cancel();onSelect(ids,add||shift);redraw(true)
+    do{sequence++}while(regions.some(r=>normal(r.name)==='roi'+sequence));
+    const name='ROI '+sequence,key='roi-'+sequence,ids=members(draft);
+    const color=sequence===1?'#ffe688':categoryColors[(sequence-2)%categoryColors.length];
+    registration=get().g;
+    shape={key,name,points:draft,area,ids,color,checked:true};
+    regions.push(shape);cancel();onSelect(ids,add||shift);redraw(true);onChange()
   }
   el('roiFinish').onclick=e=>finish(e.shiftKey);
   el('roiUndo').onclick=undo;el('roiCancel').onclick=cancel;
   el('roiSelect').onclick=e=>onSelect(shape.ids,e.shiftKey);
-  el('roiClear').onclick=reset;
+  function changed(){
+    summaryShape=null;refresh();redraw(true);onChange()
+  }
+  function remove(region){
+    regions.splice(regions.indexOf(region),1);
+    if(shape===region)shape=regions.at(-1)||null;
+    if(!shape){dialog.close();el('roiList').replaceChildren()}
+    changed();
+    if(dialog.open)renderList()
+  }
+  function checkSummary(){
+    const n=chosen().length,total=regions.length;
+    el('roiAll').checked=n===total;
+    el('roiAll').indeterminate=n>0&&n<total;
+    el('roiCheckedCount').textContent=n+' of '+total+' checked';
+    const distinct=union().size;
+    el('roiUnion').disabled=!distinct;
+    el('roiCompareChecked').disabled=el('roiMembership').disabled=!n;
+    el('roiNotice').textContent=n?distinct.toLocaleString('en-US')+
+      ' distinct cells across checked regions. Overlapping cells count once in the union.':'Choose one or more regions.'
+  }
+  function renderList(){
+    el('roiList').replaceChildren();
+    for(const r of regions){
+      const line=document.createElement('div');
+      line.className='roiItem';line.dataset.roi=r.key;line.style.setProperty('--roi',r.color);
+      const check=document.createElement('input'),name=document.createElement('input'),
+        select=document.createElement('button'),del=document.createElement('button');
+      check.type='checkbox';check.checked=r.checked;
+      check.onchange=()=>{r.checked=check.checked;changed();checkSummary()};
+      name.type='text';name.maxLength=64;name.value=r.name;name.title='Rename region';
+      select.textContent=r.ids.length.toLocaleString('en-US')+(r.ids.length===1?' cell':' cells');
+      select.title='Select these cells. Hold Shift to add.';
+      select.onclick=e=>{shape=r;dialog.close();onSelect(r.ids,e.shiftKey);redraw(true)};
+      del.textContent='×';del.title='Remove region and retain the current selection';
+      del.onclick=()=>remove(r);
+      function label(){
+        check.setAttribute('aria-label','Include '+r.name);
+        name.setAttribute('aria-label','Name of '+r.name);
+        select.setAttribute('aria-label','Select '+r.name);
+        del.setAttribute('aria-label','Remove '+r.name)
+      }
+      name.onchange=()=>{
+        const next=name.value.trim();
+        if(!next||regions.some(a=>a!==r&&normal(a.name)===normal(next))){
+          name.value=r.name;el('roiNotice').textContent='Choose a unique, nonempty region name.';return
+        }
+        name.value=r.name=next;label();changed();checkSummary()
+      };
+      name.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();name.blur()}};
+      label();line.append(check,name,select,del);el('roiList').append(line)
+    }
+    checkSummary()
+  }
+  el('roiAll').onchange=e=>{
+    for(const region of regions)region.checked=e.target.checked;
+    changed();renderList()
+  };
+  el('roiManage').onclick=()=>{renderList();dialog.showModal()};
+  el('roiDone').onclick=()=>dialog.close();
+  el('roiClear').onclick=()=>remove(shape);
+  el('roiUnion').onclick=()=>{dialog.close();onSelect([...union()],false)};
+  el('roiCompare').onclick=el('roiCompareChecked').onclick=()=>{dialog.close();onCompare()};
+  el('roiMembership').onclick=()=>{
+    // One row per cell ID allows the CSV to be joined again, including overlaps.
+    const selected=chosen(),sets=selected.map(r=>new Set(r.ids));
+    const headers=['CellID',...selected.map(r=>'"ROI_'+r.name.replaceAll('"','""')+'"')];
+    const rows=[headers.join(',')];
+    for(const id of get().table.index.keys())rows.push([id,...sets.map(ids=>+ids.has(id))].join(','));
+    const a=document.createElement('a');
+    a.download='Mosaic-Data-ROI-membership.csv';
+    a.href=URL.createObjectURL(new Blob([rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+  };
   button.onclick=e=>{
     if(draft){cancel();return}
     if(get().raw)el('raw').click();
@@ -169,8 +290,12 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     else undo()
   },true);
   function draw(ctx,view,miniature){
-    const editing=draft&&!miniature,points=editing?draft:shape?.points;
-    if(!points?.length)return;
+    for(const region of regions)if(region!==shape)outline(ctx,view,miniature,region);
+    if(shape)outline(ctx,view,miniature,shape);
+    if(draft?.length&&!miniature)outline(ctx,view,false,null)
+  }
+  function outline(ctx,view,miniature,region){
+    const editing=!region,points=editing?draft:region.points;
     const unit=1/view.scale;
     ctx.save();
     ctx.lineJoin='round';ctx.lineCap='round';
@@ -179,7 +304,10 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     if(editing&&cursor)ctx.lineTo(...cursor);
     if(!editing)ctx.closePath();
     ctx.strokeStyle='#0b0d18';ctx.lineWidth=unit*(miniature?3:4);ctx.stroke();
-    ctx.strokeStyle='#ffe688';ctx.lineWidth=unit*(miniature?1.4:2);ctx.stroke();
+    ctx.strokeStyle=region?.color||'#ffe688';
+    ctx.lineWidth=unit*(miniature?1.4:region===shape?2.6:2);
+    if(region&&!region.checked)ctx.setLineDash([4*unit,3*unit]);
+    ctx.stroke();
     if(editing){
       if(points.length>1){
         ctx.beginPath();ctx.moveTo(...(cursor||points.at(-1)));ctx.lineTo(...points[0]);
@@ -192,5 +320,5 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover}){
     }
     ctx.restore()
   }
-  return {draw,refresh,cancel,reset}
+  return {draw,refresh,cancel,reset,list,checked}
 }

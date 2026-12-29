@@ -1,12 +1,12 @@
-# Mosaic Data 1.4.0
+# Mosaic Data 1.5.0
 
-[**Interactive v1.4 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
+[**Interactive v1.5 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
 
-View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP and annotations to the tissue](#link-cell-data-and-umap) and [select a region](#select-a-tissue-region). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
+View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP to the tissue](#link-cell-data-and-umap), [select regions](#select-a-tissue-region) and [compare marker distributions across regions or clusters](#compare-regions-and-clusters). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.4.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.5.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -27,7 +27,24 @@ Click **ROI** on the tissue image. Click three or more corners without crossing 
 
 The polygon selects cells by their registered centroids. The summary shows the cell count, area and, when calibrated, cells/mm². Set **Color** in UMAP or **Color by** under Segmentation to see a mean, the percentage positive for a binary call, or the most frequent category. These summaries use measured values inside the polygon, even after the selection changes.
 
-Click the **ROI** count to reselect those cells, then use **CSV** beside the selected count to export their rows. **×** removes the outline and keeps the selection. The viewer keeps one polygon at a time in memory.
+Draw another polygon to keep both regions. Click **ROIs** on the image to rename regions or check the ones to compare. Click a region's cell count to reselect its cells. **×** removes a region and keeps the current selection.
+
+- **Compare** shows each checked region separately. A cell inside two regions contributes to both rows.
+- **Select union** selects each cell once across all checked regions. Use **CSV** beside the selected count to export their measurements.
+- **Membership CSV** saves all cell IDs with a 0/1 column for each checked region. Save this before replacing the table or closing the viewer. The outlines live only in the session.
+
+## Compare regions and clusters
+
+Open the **Compare** tab or click **Compare** on the ROI panel. **Group by** offers checked regions, a column such as **Cluster**, positive and negative gate calls, or **Selection vs rest**. Start with **All cells** or **Visible cells**. Use **Within** to restrict the analysis to an applied gate. To explore a brushed selection, choose a grouping column and click **Use selection**. This captures those IDs so you can select rows without changing the comparison.
+
+1. Click a heatmap value to select group A and its marker. The same cells are highlighted on the tissue and in UMAP. **Show** switches between marker medians, **Gate %** and all numeric measurements. Colors scale independently for each marker. Missing values drop out separately for each marker.
+2. Set **Reference** to another group or **Rest of scope** for group B. **Pin A as B** holds those IDs as the reference while you browse other rows. Click the A or B label to select its cells.
+3. Inspect the overlapping histograms. Each trace shows the percentage of its own measured cells per bin. Continuous values use signed ln(1+x). **Fit** spans both groups and **Full** spans the entire slide. Binary calls use 0 and 1.
+4. Click a marker in **Marker rank** to inspect its distribution. The Kolmogorov–Smirnov distance (KS D) measures the largest gap between the two cumulative distributions, from 0 for identical distributions to 1 for complete separation. The ranking is descriptive, especially when regions overlap. **Summary CSV** exports the heatmap and current A versus B statistics.
+
+**Annotate clusters.** Group by a discrete column with up to 256 distinct values, then click **Annotate**. Enter a cell type or label for each cluster. Reuse a name to combine clusters, or leave a field blank to keep its original name. **Apply labels** adds a categorical column, usually **ClusterAnnotation**, and keeps the original values. Reopen **Annotate** to edit or **Clear labels**. One mapping is active at a time. **Export CSV** in this dialog saves the current edits with the cell IDs and source groups for the entire slide. Direct gate write-back saves only gate calls.
+
+Try the [Exemplar-001 comparison](demo/README.md#compare-clusters-and-regions). The separate [Compare button in Gates](#compare-automatic-gates) reviews automatic cutoff suggestions.
 
 ## Gate Exemplar-001 in two minutes
 
@@ -63,7 +80,7 @@ To create binary calls later, check the desired markers in **Record only**, then
 
 **Navigate Scatter.** Scroll to zoom at the pointer, or use the **+** and **−** controls. Scroll over an axis for one-dimensional zoom. Holding **Shift** restricts zoom to X and **Alt** to Y. Right-drag to pan, or choose **Pan** and drag. Turn Pan off to brush a selection. Double-click the plot or click its reset icon to restore the current Fit or Full range. Plot zoom leaves the image viewport unchanged.
 
-**Compare regions.** Click **All cells** in the tab bar to switch to **Visible cells**. Move or zoom the tissue image. The cell table, scatter points, histograms, gate totals, percentages and Auto estimates now use cells whose centroids lie in the detail image. Cutoffs and the base axis ranges stay fixed. Clicking a gate card selects matching cells in the current view. The scope button requires centroid columns and appears as a frame icon in small windows.
+**Analyze the visible field.** Click **All cells** in the tab bar to switch to **Visible cells**. Move or zoom the tissue image. The cell table, scatter points, histograms, gate totals, percentages and Auto estimates now use cells whose centroids lie in the detail image. Cutoffs and the base axis ranges stay fixed. Clicking a gate card selects matching cells in the current view. The scope button requires centroid columns and appears as a frame icon in small windows.
 
 **Applying a gate still classifies every row.** The gate manager, tissue overlays, CSV write-back and **All cells** export cover the full dataset. Selected IDs persist as you move. To export a local population, click its gate card after positioning the image and use **CSV** in the tab bar. Click **Visible cells** to return to the entire dataset.
 

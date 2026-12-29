@@ -1,4 +1,11 @@
-# Mosaic Data 1.4.0 validation
+# Mosaic Data 1.5.0 validation
+
+## Check v1.5 comparisons, regions and cluster labels
+
+- Run `node tests/compare_stats.js` for missing values, ties, overlapping groups, binary calls, normalized histograms and marker ranking. The test also checks each KS distance against the cumulative fractions at every observed value in a 510-cell Exemplar-001 selection.
+- Run `node tests/annotations.js` for merged labels, empty groups, numeric cluster zero, column collisions, gate order and CSV round trips.
+- Run `python tests/multiple_roi_ui.py` to compare overlapping polygons against independently projected centroids in both stories. Check names, checkbox changes, union membership, per-cell CSV flags and cleanup on table replacement.
+- Run `python tests/compare_ui.py` for the linked heatmap, histogram, marker ranking and label controls. For a manual check, follow [Compare clusters and regions](demo/README.md#compare-clusters-and-regions). In the full table, expect 1,170 cells in Group 8 and 9,821 in the reference. The combined label for Groups 1 and 8 should include 3,526 cells.
 
 ## Check the v1.4 changes
 
@@ -86,7 +93,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.4.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive join, ROI, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.5.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -118,6 +125,8 @@ python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
 node tests/join.js
+node tests/compare_stats.js
+node tests/annotations.js
 node tests/gate_math.js
 node tests/gate_ledger.js
 node tests/mixture.js
@@ -129,6 +138,8 @@ python tests/reader.py
 python tests/sources.py
 python tests/integration.py
 python tests/roi_ui.py
+python tests/multiple_roi_ui.py
+python tests/compare_ui.py
 python tests/linked_umap_ui.py
 python tests/clients_browser.py
 python tests/gates_browser.py
