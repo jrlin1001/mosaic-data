@@ -2,18 +2,22 @@
 // The embedding is already computed. Keep both axes signed and use the same
 // distance per screen pixel on the initial view, regardless of pane shape.
 const Embedding=(()=>{
-  function axes(table){
+  const labels={umap:'UMAP',tsne:'t-SNE'};
+  function pairs(numeric){
     const names=new Map();
-    for(const key of table.numeric){
-      const n=normal(key).replace(/^xumap/,'umap');
-      if(!n.startsWith('umap'))continue;
+    for(const key of numeric){
+      const n=normal(key).replace(/^x(?=umap|tsne)/,'');
+      if(!/^(umap|tsne)[012xy]$/.test(n))continue;
       names.set(n,names.has(n)?null:key)
     }
-    for(const suffixes of [['1','2'],['0','1'],['x','y']]){
-      const pair=suffixes.map(n=>names.get('umap'+n));
-      if(pair.every(Boolean))return pair
+    function axes(method){
+      for(const suffixes of [['1','2'],['0','1'],['x','y']]){
+        const pair=suffixes.map(n=>names.get(method+n));
+        if(pair.every(Boolean))return pair
+      }
+      return null
     }
-    return null
+    return {umap:axes('umap'),tsne:axes('tsne')}
   }
   const cache=new WeakMap();
   function domain(table,x,y,width,height){
@@ -35,9 +39,9 @@ const Embedding=(()=>{
     return [range((x0+x1)/2,width),range((y0+y1)/2,height)]
   }
   function annotation(table,columns){
-    const fields=columns.filter(k=>!/^x?umap/i.test(normal(k)));
+    const fields=columns.filter(k=>!/^x?(umap|tsne)/.test(normal(k)));
     return fields.find(k=>/^(celltypes?|phenotypes?|clusters?|leiden|louvain|annotation)$/i.test(normal(k)))||
       fields.find(k=>!table.numeric.includes(k))||fields[0]
   }
-  return {axes,domain,annotation}
+  return {labels,pairs,domain,annotation}
 })();

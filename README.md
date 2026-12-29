@@ -1,24 +1,24 @@
-# Mosaic Data 1.3.1
+# Mosaic Data 1.4.0
 
-[**Interactive v1.3 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
+[**Interactive v1.4 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
 
 View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP and annotations to the tissue](#link-cell-data-and-umap) and [select a region](#select-a-tissue-region). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.3.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.4.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
 ## Link cell data and UMAP
 
-**Try the demo.** In the default 4× preview, choose **Add data → Exemplar-001 UMAP → Add columns**. All 10,991 cells match. Drag a box around points in **UMAP** to highlight the same cells on the tissue, or click a cell on the tissue to find its point. **Color** changes both views. Try the [Exemplar-001 walkthrough](demo/README.md#link-umap-to-a-tissue-region).
+**Try the demo.** In the default 4× preview, choose **UMAP / t-SNE → Exemplar-001 UMAP → Add columns**. All 10,991 cells match. Drag a box around points in **UMAP** to highlight the same cells on the tissue, or click a cell on the tissue to find its point. **Color** changes both views. Try the [Exemplar-001 walkthrough](demo/README.md#link-umap-to-a-tissue-region).
 
 **Use your own results.** Choose **Add data → Choose CSV / TSV** on the data toolbar. In compact windows, look for **+**. Match the ID column to the same segmentation run, choose the slide if your file includes `slideName`, and check the match counts. Select the columns and click **Add columns**. Attach one file to one active slide at a time. Finish any batch review and apply, record or revert pending gate edits before changing data.
 
 - Use a unique positive integer ID per cell within each slide. Row order can differ. Unmatched cells keep blank fields, extra IDs are ignored, and existing columns are protected.
-- To show **UMAP**, include two numeric columns such as `UMAP1` and `UMAP2` in the original or attached table. Compute the coordinates in your analysis software first. Both axes are linear, so negative values and zero are valid. Cells lacking either coordinate stay in the table.
+- Choose **UMAP / t-SNE** to open a map or add coordinates by cell ID. Include two numeric columns such as `UMAP1` and `UMAP2` or `tSNE1` and `tSNE2` in the original or attached table. Use **Map** to switch when both pairs are present. Compute the coordinates in your analysis software first. Both axes are linear, so negative values and zero are valid. Cells lacking either coordinate stay in the table.
 - Open **Data** (the number shows added columns) and choose **Export merged CSV** to keep all rows, added fields and applied gates. **Remove data** detaches the file. First remove any applied gates that require the added fields. While a file is attached, direct updates to the original CSV are disabled.
 
 ## Select a tissue region
@@ -35,7 +35,7 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 1. In **Gates → 1D**, choose **CD45**. Its cutoff is **ln(CD45) ≥ 7.31322**, equivalent to a CD45 intensity of 1,500. Click **Positive** to select 2,198 cells, then clear the selection to see the gate colors.
 2. Choose **Focus** or press **G**. Only CD45 appears in grayscale. Adjust **Gain** to inspect the signal and press **M** to hide the overlay. Press **M** and **G** again to restore the overlay and the full channel group.
-3. In **Gates → 2D**, choose **CD45** for X and **ECAD** for Y. Leave both scales on **ln(x)** and enter **7.31322** with **≥** on both axes. Keep **CD45pECADp** checked and click **Apply gates**.
+3. In **Gates → 2D**, choose **CD45** for X and **ECAD** for Y. Leave both scales on **ln(x)** and enter **7.31322** with **≥** on both axes. Click **Apply gates** to create or update **CD45p** and **ECADp**. New columns append at the end. Existing outputs keep their positions. Check **Save ++** only if you also want **CD45pECADp**.
 4. Choose **Focus Y** or press **G**. The tissue image now shows ECAD alone. X starts locked so CD45 stays fixed as the reference while you adjust the horizontal ECAD cutoff. Clear **Lock X** to move both lines.
 5. Choose **Segmentation → Show → Double positive**. At the original cutoffs, clicking **+ +** below the image selects 510 cells. Compare the [four quadrant counts](demo/README.md#double-positive-example) and switch between cell and nuclear masks to inspect the same IDs.
 
@@ -97,6 +97,8 @@ To create binary calls later, check the desired markers in **Record only**, then
 
 **Fit and Full.** When a sparse tail stretches either axis in **Gates → 2D**, **Fit** hides off-range points and reports how many are hidden. Choose **Full** below the plot to see them at their measured positions. The toggle also works during CyCIF batch review, where the axes use ln(x+5). Neither view changes the cutoffs, counts, odds ratio or exported calls. Histograms and Scatter still place outliers at the edges of fitted log axes.
 
+**Gate RGB.** In 2D Gates the viewer builds a temporary group automatically. DNA is blue, X is green and Y is red. **Image only** reveals the three channels without overlays. Both panes follow swaps and marker changes, including batch review. Turn **Gate RGB** off in Channels or choose a story group to restore your own mix. The story group still determines linked columns. If an axis has no separate image plane the viewer shows the story group. If only the DNA plane is unavailable the two markers remain visible.
+
 **Grayscale focus.** In Gates, **G** isolates X for 1D or Y for 2D. In 2D, entering focus from **All calls** shows Y+ cells, including double positives. Change **Show** to see other populations. Use the arrow keys to step through Y markers with X as the reference. Focus gain is independent of the channel group. Focus needs a matching, individually available image channel. A pre-rendered RGB composite cannot separate its markers.
 
 **Tissue overlay.** In the **Gates** image view, brighter contours and subdued negatives distinguish the gate populations. Use **Segmentation → Show** to switch between **All calls** and **Positive only** in 1D. In 2D, choose **All calls**, **Any positive**, the X+ or Y+ population, or **Double positive**. X+ and Y+ each include double-positive cells. This filters the overlay only. Existing selections, counts and exported calls stay unchanged. Click a quadrant or population to change the selection. After adjusting a cutoff, select again to refresh the selected IDs.
@@ -116,7 +118,7 @@ In **Gates**, choose **Compare** next to **Gate manager**. In 1D, compare cutoff
 | Density peak | Fits a smoothed density to the target, using the selected plot scale. The peak bound starts at 5%. |
 | Gaussian mixture | Fits two Gaussian components on the selected scale. Uses the crossing of their weighted densities between the two means. Weak or overlapping fits can give no suggestion. |
 | Negative reference | In 2D, choose a group expected to be negative for Y. The settings button beside Auto lets you choose X+ (default) or X−. Use the raw Y percentile (default 99th) or median of ln(Y) + k × 1.4826 × MAD of ln(Y) (default k = 3). MAD uses positive values. Use only with a suitable reference. |
-| Conditional peak | Fits the Y density peak **within the X+ parent**. The editor shows the Y+ fraction inside that parent and checks the pair output. For CD3 → CD8, use **CD3pCD8p** for the child population. **CD8p** still applies to the whole table. |
+| Conditional peak | Fits the Y density peak **within the X+ parent**. The editor shows the Y+ fraction inside that parent. For CD3 → CD8, select **Save ++** to include a **CD3pCD8p** column for the child population. **CD8p** still applies to the whole table. |
 | Co-expression and mutual exclusion | Seek a higher or lower fraction of Y+ in X+ than X−, respectively. Detect relationship chooses the stronger direction. |
 
 **Stability** is a repeatability check. Each method refits on 12 deterministic resamples with replacement, each using up to 2,500 observations from its estimation sample. The score counts refits that agree with the original cutoff on at least 98% of binary calls in a common target sample of up to 50,000 eligible cells. Failed fits count as misses. A rare positive population can yield high agreement even when the cutoff moves. Use the score alongside reference controls and tissue review.

@@ -104,18 +104,18 @@ def check_story(browser, story):
         assert page.is_visible('#gateAdvice.warning') and counts(page) == (nn, pn, np, pp)
         page.click('#cellScope')
         idle(page)
-        # Start without a pair rule. Auto must include the child even if
-        # the editor initially has only the single markers checked.
+        # Conditional estimates and counts do not opt into a child column.
         applied(viewer, viewer.command(gates=RULES[:2]))
         idle(page)
-        page.uncheck('#gatePair')
+        assert not page.is_checked('#gatePair')
         page.select_option('#gateMethod', 'conditional')
         page.click('#gateAuto')
-        assert page.is_checked('#gatePair')
+        assert not page.is_checked('#gatePair')
         check_cut(page, 1528.4954806731398, '#cutY')
         assert counts(page) == (3508, 1705, 5285, 493)
         assert '493 / 2,198' in page.inner_text('#gateAdvice') and odds.inner_text() == 'OR 0.192'
         assert viewer.get_selection() == [4278] and viewer.state()['gates'] == RULES[:2]
+        page.check('#gatePair')  # Explicit opt-in still works.
         page.click('#saveGate')
         until(lambda: viewer.state()['dataset']['gateCounts'].get('CD45pECADp', {}).get('positive') == 493)
         out = csv.DictReader(io.StringIO(download(page, '#exportAll').decode('utf-8-sig')))

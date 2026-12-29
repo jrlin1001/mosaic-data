@@ -48,16 +48,17 @@ v$command(group = "Epithelium")
 
 A script can also launch and own a session. Closing an attached handle detaches just that client. Closing the owner stops the session. Keep the URL private and local.
 
-## Linked data, UMAP and ROI selections
+## Linked data, UMAP, t-SNE and ROI selections
 
-The existing MATLAB, Python and R clients read polygon and UMAP selections through the same `ids` field and selection endpoint. Selecting IDs from a script also highlights those cells on the tissue and any plotted points. The polygon itself stays in the browser.
+The existing MATLAB, Python and R clients read polygon, UMAP and t-SNE selections through the same `ids` field and selection endpoint. Selecting IDs from a script also highlights those cells on the tissue and any plotted points. The polygon itself stays in the browser.
 
 | Read-only state field | Example after attaching the bundled UMAP |
 | --- | --- |
 | `state.dataset.joined` | `{"columns":["UMAP1","UMAP2","Cluster"],"matched":10991,"missing":0,"extra":0}` |
 | `state.dataset.umap` | `["UMAP1","UMAP2"]` |
+| `state.dataset.tsne` | `null` |
 
-The join summary counts matching IDs, base cells without a match and extra IDs in the chosen slide. It is `null` without an attachment. The UMAP field lists the detected numeric coordinate names even when another tab is active. It is `null` if the pair is unavailable. Accepted pairs include `UMAP1/UMAP2`, `UMAP0/UMAP1` and `UMAP_X/UMAP_Y`.
+The join summary counts matching IDs, base cells without a match and extra IDs in the chosen slide. It is `null` without an attachment. Each map field lists its detected numeric coordinates or `null` if the pair is unavailable, regardless of the active tab. Both methods support 1/2, 0/1 or X/Y suffixes, for example `UMAP1/UMAP2`, `t-SNE_0/t-SNE_1` and `X_tsne_X/X_tsne_Y`. Send precomputed coordinates.
 
 To provide an embedding from a script, include the coordinates and annotations in the full measurement table. The [Add data](README.md#link-cell-data-and-umap) join runs in the viewer. Use `colorBy` with the exact added field name, for example `Cluster`. Export a merged CSV before replacing the table or closing the session. A table replacement clears the attachment and polygon. Direct CSV updates are disabled while data is attached.
 
@@ -110,15 +111,15 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The v1.3.1 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+The v1.4.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
 
 The inspector toggle, contour level count, scatter zoom, visible-cell filter and contrast controls are browser display settings. Compare, resampling scores, odds ratios and automatic fitting run in the viewer. Conditional peak estimates Y inside X+ and uses the existing AND pair for the child population. A saved gate stores the resulting threshold. Changing X after estimation updates pair membership and leaves the Y cutoff fixed until another estimate or manual edit. The API receives the usual single-marker and optional pair rules only after Apply gates. The v1 schema and threshold units are unchanged. Hover leaves `ids` and `viewport` unchanged. The visible-cell filter uses the registered centroid and the actual rotated detail viewport. Applied rules, API gate counts and CSV writes cover the full table. Use `ids` to read a local population selected with a gate card.
 
 The browser reports `state.dataset.splitView` and `state.dataset.sidebarVisible` as booleans. Split view starts enabled. The API's `viewport` always refers to the detail view in original mask coordinates. Panning in the overview updates this same viewport. Changing the layout, grayscale focus or tissue filter preserves gates, counts and selected IDs.
 
-Each rule creates one output. All rows are classified, regardless of the viewport or selection. A missing input yields a blank call, excluded from positive and negative selections and all quadrants. `selectGate="CD45pECADp=0"` selects **all three** measured quadrants other than double-positive. To select only double-negatives, use the − − button in the 2D editor or send explicit IDs.
+Each rule creates one output. New columns append in definition order after the source columns. Replacements keep their existing positions. Defining two marker thresholds does not create an AND rule. Request the pair explicitly to use it with `selectGate`. All rows are classified, regardless of the viewport or selection. A missing input yields a blank call, excluded from positive and negative selections and all quadrants. `selectGate="CD45pECADp=0"` selects **all three** measured quadrants other than double-positive. To select only double-negatives, use the − − button in the 2D editor or send explicit IDs.
 
-Wait for the browser to apply the revision, then inspect `state.gates`, `state.dataset.binaryColumns` and `state.dataset.gateCounts`. Counts per output include `positive`, `negative` and `missing`. The browser also reports `group`, `linkGroup`, `dataset.groupColumns` and `dataset.unmatchedChannels`. While Focus is active, `state.dataset.focusChannel` reports the grayscale image channel (X in 1D or Y in 2D). Otherwise it is `null`. The `state.channels` array still describes the channel group. The selection endpoint returns IDs only.
+Wait for the browser to apply the revision, then inspect `state.gates`, `state.dataset.binaryColumns` and `state.dataset.gateCounts`. Counts per output include `positive`, `negative` and `missing`. The browser also reports `group`, `linkGroup`, `dataset.groupColumns` and `dataset.unmatchedChannels`. While Focus is active, `state.dataset.focusChannel` reports the grayscale image channel (X in 1D or Y in 2D). Otherwise it is `null`. During a 2D Gate RGB preview, `state.dataset.gateChannels` reports visible planes, for example `[{"name":"DNA_6","color":"#0000ff","role":"DNA"},{"name":"CD45","color":"#00ff00","role":"X"},{"name":"ECAD","color":"#ff0000","role":"Y"}]`. It returns `null` outside this preview, including in grayscale Focus. The `state.channels` array still describes the underlying story group. The selection endpoint returns IDs only.
 
 ### Persistence and limits
 
@@ -218,7 +219,7 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/mask-reader.js | Integer-label decoding. A reader supplies dimensions and an asynchronous read(x, y, width, height, step) returning row-major labels. |
 | src/data.js | Bounds and coordinate transforms, table parsing and palettes. |
 | src/join.js | Preview matches, choose fields and attach one table by slide and cell ID. |
-| src/embedding.js | Detect UMAP axes, set their linear range and choose an annotation. |
+| src/embedding.js | Detect UMAP and t-SNE axes, set their linear range and choose an annotation. |
 | src/roi.js | Draw a polygon, select registered centroids and summarize the region. |
 | src/overview.js | Synchronized whole-image view and detail locator. The two image panes share the same display settings and ID selection. |
 | src/hover.js | Linked cursor, spatial lookup of displayed scatter points and floating cell inspector. |

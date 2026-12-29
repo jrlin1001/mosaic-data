@@ -69,10 +69,10 @@ def check_export(page, rows, ids, labels=None):
         page.click('#export')
     with download.value.path().open(encoding='utf-8-sig', newline='') as f:
         reader = csv.DictReader(f)
-        columns = set(next(iter(rows.values())))
+        columns = list(next(iter(rows.values())))
         if labels is not None:
-            columns.add('CD3p')
-        assert set(reader.fieldnames) == columns and len(reader.fieldnames) == len(columns)
+            columns.append('CD3p')
+        assert reader.fieldnames == columns
         exported = list(reader)
     assert len(exported) == len(ids) and {int(r['CellID']) for r in exported} == ids
     for row in exported:
@@ -120,7 +120,7 @@ def check_gates(browser):
         st = applied(v, cmd)
         idle(page)
         assert st['gates'] == [GATE] and st['colorBy'] == 'CD3p'
-        assert st['dataset']['columns'].count('CD3p') == 1
+        assert st['dataset']['columns'] == [*next(iter(rows.values())), 'CD3p']
         assert st['dataset']['gateCounts']['CD3p']==dict(positive=164,negative=491,missing=1)
         assert st['dataset']['rows'] == len(rows)
         check_group(page, st, groups, 'T cells')
@@ -166,7 +166,8 @@ def check_gates(browser):
 
         # A pre-existing output belongs to the caller. Replacing the table
         # removes the incompatible rule. Explicitly retrying it must fail.
-        source = {i: dict(r, CD3p=str(100 + i)) for i, r in rows.items()}
+        # Keep CellID second on export even though it is pinned first on screen.
+        source = {i: {'CD3': r['CD3'], **r, 'CD3p': str(100 + i)} for i, r in rows.items()}
         st = applied(v, v.update_table(source.values()))
         assert st['gates'] == [] and st['dataset']['columns'].count('CD3p') == 1
         applied(v, v.select(list(rows)))

@@ -74,13 +74,17 @@ def check_story(browser, story):
         assert counts(page) == (6637, 371, 2385, 1598)
         assert viewer.state()['gates'] == RULES and viewer.get_selection() == [4278]
         assert download(page, '#exportAll') == saved
+        assert not page.is_checked('#gatePair')
         page.click('#saveGate')
-        until(lambda: viewer.state()['dataset']['gateCounts'].get('CD11BpCD16p', {}).get('positive') == 1598)
+        until(lambda: 'CD16p' in viewer.state()['dataset']['gateCounts'])
+        columns = list(ROWS[0]) + ['CD45p', 'ECADp', 'CD45pECADp', 'CD11Bp', 'CD16p']
+        assert viewer.state()['dataset']['columns'] == columns
+        assert counts(page)[3] == 1598
         output = csv.DictReader(io.StringIO(download(page, '#exportAll').decode('utf-8-sig')))
+        assert output.fieldnames == columns
         for cell, row in zip(ROWS, output, strict=True):
             x, y = float(cell['CD11B']) >= 1500, float(cell['CD16']) >= 615.6657525007474
             assert row['CD11Bp'] == str(int(x)) and row['CD16p'] == str(int(y))
-            assert row['CD11BpCD16p'] == str(int(x and y))
             assert all(float(row[key]) == float(value) for key, value in cell.items())
             assert row["CD45pECADp"] == str(int(float(cell["CD45"]) >= 1500 and float(cell["ECAD"]) >= 1500))
         assert not errors, errors

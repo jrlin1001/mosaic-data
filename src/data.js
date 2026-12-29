@@ -95,13 +95,19 @@ function measurements(text,idColumn='',filename=''){
     }
   }
   const xy=numeric.includes(xi)&&numeric.includes(yi);
-  return {cols,key,index,rows,numeric,ranges,xy,xi,yi};
+  return {cols,key,sourceKeyIndex:ki,index,rows,numeric,ranges,xy,xi,yi};
 }
 function csvRows(table,ids){
   const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';
-  return [table.cols.map(esc).join(','),...[...ids].map(id=>{
+  // Only the displayed table pins the ID first. Keep the source order in CSV.
+  let cols=table.cols;
+  if(table.sourceKeyIndex>0){
+    cols=cols.slice(1);
+    cols.splice(table.sourceKeyIndex,0,table.key)
+  }
+  return [cols.map(esc).join(','),...[...ids].map(id=>{
     const row=table.index.get(id);
-    return table.cols.map(k=>esc(k===table.key?id:row?.[k])).join(',');
+    return cols.map(k=>esc(k===table.key?id:row?.[k])).join(',');
   })].join('\r\n');
 }
 const categoryColors=['#8ecbff','#efab4a','#ff6aa6','#47eab4','#ad91ff','#ffeb70','#56b7c9','#e7a5e2','#bdde84','#ff725f','#a9ade2','#60c3a0'];

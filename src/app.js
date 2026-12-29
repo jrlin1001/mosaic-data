@@ -37,9 +37,11 @@ const slider=el=>el.style.setProperty('--p',el.value/el.max*100+'%');
 const field=$('field'),ctx=field.getContext('2d',{alpha:false}),plot=$('plot'),pc=plot.getContext('2d');
 let selected=new Set(),mask='cell',visible=true,raw=false,only=false,scatter=false,sort='',order=1;
 let z=1,cx=0,cy=0,angle=0,fx=1,fy=1,drag=null,brush=null,points=[],plotFrame=0,frame=0,activeRows=[],screenW=0,screenH=0;
+let storyGroup=0,autoRGB=true,gateMix=null;
 let image,g,overlay,overviewMask,openingView,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
 let baseTable=GateData.source(table,[]),linkGroup=true,matched={cols:[],links:[],unmatched:[]},shown=table.cols,gating=false;
-let joined=null,umap=false,embeddingAxes=null,scatterSettings=null;
+let joined=null,mapOpen=false,mapPairs={},scatterSettings=null;
+const mapKind=$('mapKind'),mapAxes=()=>mapPairs[mapKind.value];
 let revision=0,loading=false,stopped=false,lastError='',lastMissing='',toastTimer,reportTimer,clickCount=0,hoverCount=0;
 const missing=new Set(), one=()=>selected.size===1?table.index.get(selected.values().next().value):null;
 const valueAt=(row,k)=>row?.[k], idOf=r=>r[table.key], hasPoint=r=>table.xy&&Number.isFinite(r?.[table.xi])&&Number.isFinite(r?.[table.yi]);
@@ -57,7 +59,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.3.1');
+$('about').onclick=()=>show('help','Mosaic Data · 1.4.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -156,6 +158,7 @@ async function load(provider,initial=false){
     const preset=c.synthetic?{marker:'CD3',threshold:.5}:c.demoGate;
     const starter=preset&&GateData.allowed(source,preset.marker)?preset:null;
     const active=GateData.derive(source,starter?[starter]:[]);
+    autoRGB=true;gateMix=null;
     image=im;cfg=c;rasters={cell,nucleus};g=map;baseTable=source;table=active;
     linkGroup=true;gating=false;matched={cols:[],links:[],unmatched:[]};
     $('tryDemo').hidden=!!c.synthetic;mask=cell?'cell':nucleus?'nucleus':'cell';
@@ -230,33 +233,43 @@ function changeMask(k){
 }
 const contrast=createContrast({redraw,toast});
 function channelUI(){
+  channels=image.channels.map((c,i)=>({...c,...mix[i]}));
+  syncGateChannels(editor.axes(),true)
+}
+function channelRows(){
   contrast.connect(image);
   $('channels').replaceChildren();$('other').replaceChildren();
-  channels=image.channels.map((c,i)=>({...c,...mix[i]}));
-  channels.forEach((c,i)=>{
+  const layers=gateMix?.layers||mix;
+  const order=gateMix?.order||channels.map((_,i)=>i);
+  for(const i of order){
+    const c=gateMix?{...image.channels[i],...layers[i]}:channels[i];
     const el=uiTag('div',null,'ch'),eye=uiTag('button',null,'eye');
     const color=uiTag('input'),label=uiTag('span',c.name),gain=uiTag('input'),out=uiTag('output');
     el.append(eye,color,label,gain,out);label.title=c.name;eye.title='Toggle '+c.name;eye.setAttribute('aria-label',eye.title);
-    color.type='color';color.title='Color of '+c.name;color.disabled=c.rgb;gain.type='range';gain.min=0;gain.max=200;
+    color.type='color';color.title='Color of '+c.name;color.disabled=c.rgb||!!gateMix;gain.type='range';gain.min=0;gain.max=200;
     gain.setAttribute('aria-label',c.name+' gain');
     const update=()=>{
       el.classList.toggle('off',!c.on);setOn(eye,c.on);eye.innerHTML=icon(c.on?'eye':'hide');
       color.value=c.color;el.style.setProperty('--c',c.color);gain.value=c.gain;slider(gain);out.textContent=Math.round(c.gain)+'%';
-      mix[i]={on:c.on,gain:c.gain,color:c.color}
+      layers[i]={on:c.on,gain:c.gain,color:c.color}
     };
-    eye.onclick=()=>{c.on=!c.on;update();bindData()};
-    gain.oninput=()=>{const off=!c.on;c.gain=+gain.value;c.on=true;update();if(off)bindData();redraw();reportSoon()};
+    const onToggle=()=>{
+      if(gateMix){redraw();reportSoon()}else bindData()
+    };
+    eye.onclick=()=>{c.on=!c.on;update();onToggle()};
+    gain.oninput=()=>{const off=!c.on;c.gain=+gain.value;c.on=true;update();if(off)onToggle();redraw();reportSoon()};
     color.oninput=()=>{c.color=color.value;update();changeColor();redraw()};
     color.onchange=()=>bindData();
     contrast.attach(el,i);
-    $(c.on||channels.length<=4?'channels':'other').append(el);update()
-  });
+    $(gateMix||c.on||channels.length<=4?'channels':'other').append(el);update()
+  }
+  linkChannelLabels();
   $('extra').hidden=!$('other').children.length;$('extra').querySelector('summary').textContent='Other channels ('+$('other').children.length+')';
 }
 function visit(i){
   const way=image.waypoints[i];
   invariant(way||(!image.waypoints.length&&!i),'Unknown waypoint.');
-  $('waypoint').value=String(i);$('group').value=String(way?.group||0);
+  $('waypoint').value=String(i);storyGroup=way?.group||0;
   put('desc',way?.description||'');$('desc').hidden=!way?.description;
   mix=structuredClone(way?.mix||image.groups[0].mix);channelUI();
   angle=(way?.angle||0)*Math.PI/180;fx=way?.flipH?-1:1;fy=way?.flipV?-1:1;
@@ -273,7 +286,7 @@ function countMode(counts){
 $('gateCountMode').onclick=()=>countMode($('gates').dataset.primary!=='counts');
 function setTable(t,preferred=''){
   roi.reset();join.reset();joined=null;scatterSettings=null;
-  plotMode(false);
+  if(mapOpen)panel(false);
   $('joinData').disabled=!t.rows.length;
   resetPlotZoom();resetScope(t);
   countMode(false);
@@ -291,7 +304,7 @@ function setTable(t,preferred=''){
 const unique=a=>[...new Set(a)];
 const composite=GateData.composite,intensity=GateData.intensity;
 function groupData(){
-  return GateData.linked(table,channels,image.groups[+$('group').value]?.order)
+  return GateData.linked(table,channels,image.groups[storyGroup]?.order)
 }
 function brighten(name){
   $('color').value=name;
@@ -318,12 +331,13 @@ function attachData(result){
   const target=result?Embedding.annotation(candidate,result.columns):before;
   joined=result?{...result,source,color:before}:null;
   cellHover.clear();
-  if(umap)panel(false);
+  if(mapOpen)panel(false);
   baseTable=candidate;table=derived;manager.rebind();
   bindData(target??before,{rules:true});
   if(result){
-    const hasMap=embeddingAxes&&embeddingAxes.some(k=>result.columns.includes(k));
-    panel(!!hasMap,false,!!hasMap);
+    const added=Object.keys(mapPairs).find(method=>mapPairs[method]?.some(k=>result.columns.includes(k)));
+    if(added)mapKind.value=added;
+    panel(!!added,false,!!added);
     if(target)brighten(target);
     $('sheet').scrollLeft=0;
     toast(fmt(result.matched)+' cells matched · '+result.columns.length+' columns added',3200)
@@ -378,9 +392,51 @@ function planeFor(marker){
   if(!hits.length)hits=candidates.filter(({ch})=>normal(ch.name)===normal(marker));
   return hits.length===1&&!hits[0].ch.rgb?hits[0].i:-1
 }
+// A transient group shares the calibration of each plane, but owns its gains
+// and visibility. The story group, data links and API commands remain intact.
+function syncGateChannels(a,force=false){
+  const toggle=$('gateRGB'),picker=$('group'),hint=$('gateRGBHint');
+  const two=gating&&a.two;
+  const x=two?planeFor(a.x):-1,y=two?planeFor(a.y):-1;
+  const available=two&&x>=0&&y>=0&&x!==y;
+  const active=autoRGB&&available;
+  toggle.hidden=!two;toggle.disabled=!available;
+  setOn(toggle,active);
+  toggle.title=active?'Restore the story group':'Show DNA in blue, X in green and Y in red';
+  let message='';
+  if(two&&!available)message='Gate RGB needs separate image planes for X and Y. Showing the story group.';
+  if(force||!!gateMix!==active||active&&(gateMix.x!==x||gateMix.y!==y)){
+    picker.querySelector('[value="rgb"]')?.remove();
+    gateMix=null;
+    if(active){
+      // Prefer the current DNA cycle. A marker used as an axis keeps its axis color.
+      const nuclei=channels.map((c,i)=>i).filter(i=>i!==x&&i!==y&&!channels[i].rgb&&
+        /^(dna|dapi|hoechst)/.test(normal(channels[i].name)));
+      const dna=nuclei.find(i=>mix[i].on)??nuclei[0];
+      const layers=mix.map(()=>({on:false})),order=[];
+      const enable=(i,color)=>{
+        order.push(i);layers[i]={on:true,color,gain:mix[i].gain||100}
+      };
+      if(dna!=null)enable(dna,'#0000ff');
+      enable(x,'#00ff00');enable(y,'#ff0000');
+      const label=channels[x].name+' × '+channels[y].name;
+      gateMix={x,y,dna,layers,order,label};
+      picker.add(new Option(label,'rgb'))
+    }
+    picker.value=active?'rgb':String(storyGroup);
+    picker.hidden=!active&&image.groups.length<=1;
+    channelRows();reportSoon()
+  }
+  if(gateMix&&gateMix.dna==null)message='No separate DNA plane. Showing X and Y only.';
+  hint.hidden=!message;hint.textContent=message
+}
+$('gateRGB').onclick=()=>{
+  autoRGB=!autoRGB;updatePreview(editor.preview())
+};
 function focusControls(){
   const before=focused?focusIndex:-1;
   const a=editor.axes(),target=a.two?a.y:a.x;
+  syncGateChannels(a);
   focusIndex=planeFor(target);
   const button=$('gateFocus');
   button.disabled=focusIndex<0;
@@ -533,9 +589,15 @@ for(const btn of $('gateViews').querySelectorAll('[data-view]'))btn.onclick=()=>
 // Only a new table or a gate edit can change the plot inputs. Image controls
 // must leave the pending cutoffs, reference lock, scales and axes alone.
 function bindPlots(markers,reset){
-  embeddingAxes=Embedding.axes(table);
-  $('umapTab').hidden=!embeddingAxes;
-  if(umap&&!embeddingAxes)plotMode(false);
+  mapPairs=Embedding.pairs(table.numeric);
+  const previous=mapKind.value,available=Object.keys(mapPairs).filter(method=>mapPairs[method]);
+  mapKind.replaceChildren(...available.map(method=>new Option(Embedding.labels[method],method)));
+  if(!reset&&available.includes(previous))mapKind.value=previous;
+  mapKind.disabled=available.length<2;
+  $('umapTab').disabled=!table.rows.length;
+  $('umapTab').title=available.length?'View '+available.map(k=>Embedding.labels[k]).join(' or ')+' linked to tissue':
+    'Add precomputed UMAP or t-SNE coordinates by cell ID';
+  if(mapOpen&&!available.length)plotMode(false);
   const axes=table.numeric,standard=['ECAD','CD45'];
   const defaults=standard.every(k=>markers.includes(k))?standard:
     unique([...markers.filter(k=>!/^(DNA|DAPI|Hoechst)/i.test(k)),...markers,...axes]);
@@ -565,7 +627,8 @@ function bindData(preferred,{reset=false,rules=false}={}){
   const hint=$('linkHint');
   hint.hidden=!linkGroup||!table.rows.length||(!matched.unmatched.length&&follows);
   hint.textContent=matched.unmatched.length?(follows?'Unmatched · ':'All columns · no match for ')+matched.unmatched.join(', '):'All columns · no channels enabled';
-  shown=follows?unique([table.key,...(joined?.columns||[]),...matched.cols,...[table.xi,table.yi,'Area'].filter(k=>table.cols.includes(k))]):table.cols;
+  const visibleCols=new Set([table.key,...(joined?.columns||[]),...matched.cols,table.xi,table.yi,'Area']);
+  shown=follows?table.cols.filter(k=>visibleCols.has(k)):table.cols;
   if(!shown.includes(sort)){sort=table.key;order=1}
   const all=GateData.markers(baseTable);
   if(reset||rules)bindPlots(all,reset);
@@ -588,6 +651,11 @@ function bindData(preferred,{reset=false,rules=false}={}){
   $('color').value=color;
   if($('color').selectedIndex<0)$('color').value='';
   $('umapColor').replaceChildren(...[...$('color').options].map(o=>new Option(o.text,o.value)));
+  linkChannelLabels();
+  if((scatter&&$('plotTab').disabled)||(gating&&$('gateTab').disabled))panel(false);
+  changeColor();renderGrid();refresh()
+}
+function linkChannelLabels(){
   const channelNames=matched.links;
   for(const label of document.querySelectorAll('.ch span')){
     const item=channelNames.find(l=>l.ch.name===label.textContent);
@@ -597,16 +665,19 @@ function bindData(preferred,{reset=false,rules=false}={}){
     label.title='Color by '+label.dataset.linked;
     label.onclick=()=>{standardLayer();brighten(label.dataset.linked)}
   }
-  if((scatter&&$('plotTab').disabled)||(gating&&$('gateTab').disabled))panel(false);
-  changeColor();renderGrid();refresh()
 }
 $('linkGroup').onclick=()=>{linkGroup=!linkGroup;bindData()};
 function changeGroup(i){
-  $('group').value=String(i);mix=structuredClone(image.groups[i].mix);channelUI()
+  storyGroup=i;mix=structuredClone(image.groups[i].mix);channelUI()
 }
-$('group').onchange=()=>{changeGroup(+$('group').value);bindData()};
+$('group').onchange=()=>{
+  if($('group').value==='rgb')return;
+  if(gateMix)autoRGB=false;
+  changeGroup(+$('group').value);bindData()
+};
 $('reset').onclick=()=>{
-  const group=image.groups[+$('group').value];
+  if(gateMix){contrast.reset(gateMix.order);channelUI();redraw();return}
+  const group=image.groups[storyGroup];
   contrast.reset(mix.flatMap((v,i)=>v.on||group.mix[i].on||group.order?.includes(i)?[i]:[]));
   $('group').onchange()
 };
@@ -806,14 +877,14 @@ function paint(){
   if(updateRegion(matrix)){editor.setSubset(region);refreshRows()}
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=focused?'#080808':'#05060a';ctx.fillRect(0,0,field.width,field.height);
   ctx.setTransform(new DOMMatrix().scale(dpr).multiply(matrix));
-  const layers=contrast.layers(focused?focusMix():mix);
+  const layers=contrast.layers(focused?focusMix():gateMix?.layers||mix);
   if(focused){ctx.save();ctx.filter='grayscale(1)'}
   const result=image.draw(ctx,{...view,scale:view.scale*dpr},layers,redraw);
   if(focused)ctx.restore();
   if(result.missing&&lastMissing!==image.lastError){lastMissing=image.lastError;warn(Error(image.lastError||'Missing source tiles.'))}
   const pending=result.waiting+drawLayers(ctx,view,overlay);
   if(overview.visible()){
-    const label=focused?image.channels[focusIndex].name:image.groups[+$('group').value]?.name||'';
+    const label=focused?image.channels[focusIndex].name:gateMix?.label||image.groups[storyGroup]?.name||'';
     overview.draw(image,layers,label,matrix.inverse(),screenW,screenH,focused,raw)
   }
   $('busy').hidden=!pending&&!loading;
@@ -859,7 +930,7 @@ field.onpointerdown=e=>{
 let hoverFrame=0;
 const cellHover=createCellHover({
   el:$,pos,transform,hasPoint,
-  get:()=>({image,g,z,table,matched,scatter,gating,editor,points,umap}),
+  get:()=>({image,g,z,table,matched,scatter,gating,editor,points,umap:mapOpen}),
   cancelHit(){hoverCount++;cancelAnimationFrame(hoverFrame);$('cursor').hidden=true}
 });
 const roi=createRoi({
@@ -911,20 +982,20 @@ $('resetView').onclick=()=>{
   togglePanel(!!table.rows.length);layoutButtons();
   $('sidebar').scrollTop=0;$('extra').open=false;
   resize();
-  focused=false;focusGains.clear();gateView='gates';
+  autoRGB=true;focused=false;focusGains.clear();gateView='gates';
   autoY=false;$('gateFilter').value='all';
   visible=true;raw=false;linkGroup=true;
   setOn($('visible'),true);setOn($('raw'),false);
   countMode(false);resetScope(table);resetPlotZoom();editor.setSubset(null);
   if(mask!==openingView.mask)changeMask(openingView.mask);
   $('mode').value=openingView.mode;$('alpha').value=openingView.opacity;
-  $('plotScale').value=umap?'raw':'ln';plotFitted=true;plotCache=null;brush=null;
-  if(umap){[$('xCol').value,$('yCol').value]=embeddingAxes;scatterSettings.scale='ln';scatterSettings.ink='density'}
-  $('plotInk').value=umap?'table':'density';$('jetKey').hidden=umap;
+  $('plotScale').value=mapOpen?'raw':'ln';plotFitted=true;plotCache=null;brush=null;
+  if(mapOpen){[$('xCol').value,$('yCol').value]=mapAxes();scatterSettings.scale='ln';scatterSettings.ink='density'}
+  $('plotInk').value=mapOpen?'table':'density';$('jetKey').hidden=mapOpen;
   $('gateRawTicks').checked=$('plotRawTicks').checked=false;
   if(!$('gateTab').disabled)$('gateFit').click();
   visit(image.start||0);
-  bindData(umap&&joined?Embedding.annotation(table,joined.columns)||openingView.color:openingView.color);
+  bindData(mapOpen&&joined?Embedding.annotation(table,joined.columns)||openingView.color:openingView.color);
   updatePreview(gating?editor.preview():null);
   if(gating)editor.draw();
   schedulePlot();reportSoon()
@@ -1155,12 +1226,19 @@ function togglePanel(open){
  layoutPlots()
 }
 $('collapse').onclick=()=>togglePanel($('drawer').classList.contains('shut'));
+function configurePlot(){
+  const label=mapOpen?Embedding.labels[mapKind.value]:'Scatter';
+  if(mapOpen)[$('xCol').value,$('yCol').value]=mapAxes();
+  $('plotNav').setAttribute('aria-label',label+' navigation');
+  plot.setAttribute('aria-label',label+' plot of cells. Drag to select, scroll to zoom, right-drag to pan and double-click to reset.');
+  plotCache=null;points=[];resetPlotZoom()
+}
+mapKind.onchange=()=>{cellHover.clear();configurePlot()};
 function plotMode(next){
-  if(umap===next)return;
+  if(mapOpen===next)return;
   const x=$('xCol'),y=$('yCol'),scale=$('plotScale'),ink=$('plotInk');
   if(next){
     scatterSettings={x:x.value,y:y.value,scale:scale.value,ink:ink.value};
-    [x.value,y.value]=embeddingAxes;
     scale.value='raw';ink.value='table'
   }else if(scatterSettings){
     if(table.numeric.includes(scatterSettings.x)&&table.numeric.includes(scatterSettings.y)){
@@ -1168,14 +1246,12 @@ function plotMode(next){
     }
     scale.value=scatterSettings.scale;ink.value=scatterSettings.ink;scatterSettings=null
   }
-  umap=next;
-  $('plotPanel').classList.toggle('embedding',umap);
-  $('plotNav').setAttribute('aria-label',umap?'UMAP navigation':'Scatter navigation');
-  plot.setAttribute('aria-label',(umap?'UMAP':'Scatter')+' plot of cells. Drag to select, scroll to zoom, right-drag to pan and double-click to reset.');
-  $('umapPaint').hidden=$('umapInfo').hidden=!umap;
-  scale.parentElement.hidden=$('plotOptions').hidden=umap;
+  mapOpen=next;
+  $('plotPanel').classList.toggle('embedding',mapOpen);
+  $('mapPicker').hidden=$('umapPaint').hidden=$('umapInfo').hidden=!mapOpen;
+  x.parentElement.hidden=y.parentElement.hidden=scale.parentElement.hidden=$('plotOptions').hidden=mapOpen;
   $('jetKey').hidden=ink.value!=='density';
-  plotCache=null;points=[];resetPlotZoom()
+  configurePlot()
 }
 function panel(showPlot,showGates=false,showMap=false){
  plotMode(showMap);
@@ -1184,7 +1260,7 @@ function panel(showPlot,showGates=false,showMap=false){
  scatter=showPlot;gating=showGates;togglePanel(true);
  $('drawer').classList.toggle('editing',gating);
  $('sheet').hidden=scatter||gating;$('plotPanel').hidden=!scatter;$('gates').hidden=!gating;
- for(const [id,on] of [['plotTab',scatter&&!umap],['umapTab',umap],['gateTab',gating],['gridTab',!scatter&&!gating]]){
+ for(const [id,on] of [['plotTab',scatter&&!mapOpen],['umapTab',mapOpen],['gateTab',gating],['gridTab',!scatter&&!gating]]){
    $(id).classList.toggle('active',on);setOn($(id),on)
  }
  editor.setActive(gating);
@@ -1194,7 +1270,7 @@ function panel(showPlot,showGates=false,showMap=false){
 $('gridTab').onclick=()=>panel(false);$('plotTab').onclick=()=>panel(true);
 $('gateTab').onclick=()=>panel(false,true);
 $('umapTab').onclick=()=>{
-  if(!embeddingAxes)return;
+  if(!mapAxes())return join.open({embedding:true});
   panel(true,false,true);
   if(!$('color').value){
     const k=Embedding.annotation(table,joined?.columns||table.cols.filter(c=>c!==table.key&&!table.numeric.includes(c)));
@@ -1215,9 +1291,9 @@ function drawPlot(){
  if(W<=76||H<=36||!scatter||table.numeric.length<2)return;
  plot.width=Math.round(W*ratio);plot.height=Math.round(H*ratio);pc.scale(ratio,ratio);
  const k=$('xCol').value,l=$('yCol').value,scale=$('plotScale').value;
- put('plotXLabel',umap?k:'X · '+k);put('plotYLabel',umap?l:'Y · '+l);
+ put('plotXLabel',mapOpen?k:'X · '+k);put('plotYLabel',mapOpen?l:'Y · '+l);
  $('plotXLabel').title='X · '+k;$('plotYLabel').title='Y · '+l;
- const domain=umap?Embedding.domain(table,k,l,W-76,H-36):null;
+ const domain=mapOpen?Embedding.domain(table,k,l,W-76,H-36):null;
  const X=scatterScale(k,scale,clamp(Math.floor(W/110),3,9),plotX,domain?.[0]);
  const Y=scatterScale(l,scale,clamp(Math.floor((H-36)/38)+1,3,14),plotY,domain?.[1]);
  const px=f=>48+f*(W-76),py=f=>H-24-f*(H-36);
@@ -1237,7 +1313,7 @@ function drawPlot(){
  }
  // Keep individual point coordinates for click/brush selection. Only
  // recalculate density when the plotted rows or the mapping have changed.
- const mapping=JSON.stringify([k,l,scale,umap,plotFitted,plotX,plotY,W,H,ratio]);
+ const mapping=JSON.stringify([k,l,scale,mapOpen,plotFitted,plotX,plotY,W,H,ratio]);
  if(plotCache?.mapping!==mapping){
    plotCache={mapping,atEdge:0,missing:0};points=[];
    for(const r of activeRows){
@@ -1252,7 +1328,7 @@ function drawPlot(){
    }
  }
  const {atEdge}=plotCache;
- if(umap)put('umapInfo',fmt(points.length)+' plotted · linear axes'+
+ if(mapOpen)put('umapInfo',fmt(points.length)+' plotted · linear axes'+
    (plotCache.missing?' · '+fmt(plotCache.missing)+' missing coordinates':''));
  $('plotRawTicks').parentElement.hidden=scale==='raw';
  const hint=$('plotTools').querySelector('small');
@@ -1359,15 +1435,19 @@ $('swapPlot').onclick=()=>{
 };
 function stateReport(){
   const view={ids:[...selected],colorBy:$('color').value||'',mode:$('mode').value,mask,opacity:+$('alpha').value/100,
-    visible,imageOnly:raw,group:image?.groups[+$('group').value]?.name||'',linkGroup,gates:table.defs||[],channels:mix.flatMap((c,i)=>c.on?[image.channels[i].name]:[])};
+    visible,imageOnly:raw,group:image?.groups[storyGroup]?.name||'',linkGroup,gates:table.defs||[],channels:mix.flatMap((c,i)=>c.on?[image.channels[i].name]:[])};
   if(image){view.viewport=viewport();if(image.waypoints.length)view.waypoint=+$('waypoint').value}
   const dataset=image?{title:image.title,width:image.width,height:image.height,mpp:image.mpp,
     maskSize:overlay?[overlay.reader.width,overlay.reader.height]:null,bounds:g.bounds,
     scale:[g.kx,g.ky],alignment:g.source,rows:table.rows.length,idColumn:table.key,columns:table.cols,
     groupNames:image.groups.map(gr=>gr.name),groupColumns:matched.cols,unmatchedChannels:matched.unmatched,
+    gateChannels:gateMix&&!focused?gateMix.order.filter(i=>gateMix.layers[i].on).map(i=>({
+      name:image.channels[i].name,color:gateMix.layers[i].color,role:i===gateMix.x?'X':i===gateMix.y?'Y':'DNA'
+    })):null,
     focusChannel:focused?image.channels[focusIndex].name:null,splitView:overview.visible(),sidebarVisible:$('toggleSidebar').getAttribute('aria-expanded')==='true',
     joined:joined?{columns:joined.columns,matched:joined.matched,missing:joined.missing,extra:joined.extra}:null,
-    umap:embeddingAxes, written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
+    umap:mapPairs.umap,tsne:mapPairs.tsne,
+    written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
   return {seen:revision,view,dataset,ready:!!image,error:lastError}

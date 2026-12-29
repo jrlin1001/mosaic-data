@@ -114,6 +114,17 @@ class Writeback(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.post('compose', dict(payload, columns={'CD3ppERKp':[0,1]}))
 
+    def test_append_singles_in_requested_order_and_replace_in_place(self):
+        raw = 'CellID,CD3,CD3p,CD8,CD45,Area\n1,8,0,0,9,123\n2,0,1,6,7,456\n'
+        expected = 'CellID,CD3,CD3p,CD8,CD45,Area,CD45p,CD8p\n1,8,1,0,9,123,1,0\n2,0,0,6,7,456,1,1\n'
+        self.path.write_bytes(raw.encode())
+        session = bridge.Session(dict(story=STORY, table=self.path))
+        payload = dict(ids=[1,2], idColumn='CellID', replace=['CD3p'],
+                       columns={'CD45p':[1,1], 'CD3p':[1,0], 'CD8p':[0,1]})
+        self.assertEqual(session.post('compose', dict(payload, text=raw))['text'], expected)
+        session.post('writeback', dict(payload, revision=sha256(raw.encode()).hexdigest()))
+        self.assertEqual(self.path.read_bytes(), expected.encode())
+
     def test_invalid_request_preserves_original(self):
         with Viewer(STORY, table=self.path, open_browser=False) as v:
             rogue = self.folder / 'another.csv'

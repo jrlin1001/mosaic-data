@@ -1,0 +1,187 @@
+name: Mosaic Data v1.4.0 on Windows
+on:
+  pull_request:
+    branches: [main]
+    paths: [releases/v1.4.0.md]
+  push:
+    branches: [main]
+    paths: [releases/v1.4.0.md]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosaic-data-v1.4.0-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows x64 build and Exemplar-001
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: Preserve source bytes on Windows
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Assemble the verified full-resolution story
+        run: |
+          python -c "from bridge import VERSION; assert VERSION == '1.4.0'"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/prepare_demo.py
+      - name: Install compiler and test dependencies
+        run: |
+          python -m pip install --only-binary=:all: ziglang==0.13.0 numpy==2.2.6 pandas==2.2.3 pillow==11.3.0 tifffile==2025.6.11 playwright==1.55.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m playwright install chromium --only-shell
+      - name: Test single and paired gates on Exemplar-001
+        run: node tests/gate_math.js
+      - name: Test Gaussian components and weak-fit handling
+        run: node tests/mixture.js
+      - name: Test reference, parent, resampling and odds calculations
+        run: node tests/analysis.js
+      - name: Check cell joins, duplicate IDs, slides and columns
+        run: node tests/join.js
+      - name: Verify gate table cutoffs and edit history
+        run: node tests/gate_ledger.js
+      - name: Check contour paths, scatter colors, natural logs and row order
+        run: node tests/density.js
+      - name: Test clients, backups and CSV changes
+        run: python -m unittest discover -s tests -v
+      - name: Build x64 launcher and verify embedded CPython
+        run: python launcher/build.py output
+      - name: Verify the signing step rejects a missing certificate without modifying the launcher
+        run: |
+          $exe = '.\output\MosaicData.exe'
+          $before = (Get-FileHash -Algorithm SHA256 $exe).Hash
+          try {
+            .\launcher\sign.ps1 -Path $exe -Thumbprint ('0' * 40) -TimestampUrl 'https://timestamp.invalid/'
+            throw 'Unexpected signing success without a certificate.'
+          } catch {
+            if ($_.Exception.Message -ne 'No matching signing certificate in CurrentUser\My.') { throw }
+          }
+          if ((Get-FileHash -Algorithm SHA256 $exe).Hash -ne $before) { throw 'Launcher changed.' }
+      - name: Package Windows, source and standalone demo archives
+        run: python tools/package.py dist --windows output
+      - name: Extract the Windows ZIP
+        run: python -m zipfile -e dist/Mosaic-Data-1.4.0-Win64.zip extracted
+      - name: Check the extracted launcher matches the disclosed publisher status
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: |
+          $status = (Get-AuthenticodeSignature -LiteralPath .\MosaicData.exe).Status
+          Write-Output "Launcher Authenticode status $status"
+          if ($status -ne 'NotSigned') { throw 'Unexpected signing status for the unsigned v1.4.0 build.' }
+      - name: Launch MosaicData.exe and check demo API and mask reads
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: .\runtime\python.exe .\launcher\smoke.py
+      - name: Verify gate column order and exported cell IDs
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/gates_browser.py
+      - name: Verify automatic DNA and gate channels on both Exemplar resolutions
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/gate_channels_ui.py
+      - name: Verify UMAP and t-SNE, data integration, protected exports and API updates
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/linked_umap_ui.py
+      - name: Check tissue ROI selection, rotation, calibration and statistics on both stories
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/roi_ui.py
+      - name: Test Excel gate table round trips
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/gate_book_ui.py
+      - name: Test record-only batch gating on both Exemplar-001 stories
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/gate_batch_ui.py
+      - name: Verify new gate methods, comparison, default inspector and odds ratios on both stories
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/advanced_gates_ui.py
+      - name: Test interactive gating and CSV updates on full and 4x stories
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/gating_v03.py
+      - name: Check natural log input, boundary ties and protected gates
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/gates_ui.py
+      - name: Check 2D CyCIF Fit and Full, density, log axes and reference gates
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/focus_ui.py
+      - name: Check all tissue contour counts, overview and dividers at both Exemplar resolutions
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/overview_ui.py
+      - name: Test independent gating and scatter across channel groups
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/cross_group.py
+      - name: Check Scatter without cutoff lines and 2D Gates on both Exemplar stories
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/swap_axes.py
+      - name: Check compact 1D and 2D controls and percentage and count display
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/compact_ui.py
+      - name: Restore the opening view without losing selections or gate edits
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/reset_view.py
+      - name: Verify optional inspector, linked hover and rotated label hits
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/hover_ui.py
+      - name: Verify independent scatter zoom, pan and brushing
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/plot_zoom.py
+      - name: Compare visible cells to full-resolution centroids and verify all-row CSV
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/viewport_ui.py
+      - name: Verify manual levels, gamma, Auto and Focus in both panes
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/contrast_ui.py
+      - name: Verify co-expression and exclusion previews with locked X and both Exemplar stories
+        working-directory: extracted/Mosaic-Data-1.4.0
+        run: python -u tests/relationship_ui.py
+      - name: Generate checksums
+        working-directory: dist
+        run: |
+          Get-ChildItem -Filter *.zip | Sort-Object Name | ForEach-Object {
+            (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
+          } | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+      - name: Stage tested archives from main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tested-windows-release
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    name: Publish tested v1.4.0 archives
+    needs: windows
+    if: github.repository == 'jrlin1001/mosaic-data' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: releases
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: tested-windows-release
+          path: dist
+      - name: Check archive hashes
+        working-directory: dist
+        run: sha256sum --check SHA256SUMS.txt
+      - name: Publish binaries, source, Exemplar-001 and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.4.0 dist/Mosaic-Data-1.4.0-Win64.zip dist/Mosaic-Data-1.4.0-Source.zip dist/Mosaic-Data-1.4.0-Exemplar-001.zip dist/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Mosaic Data v1.4.0" --notes-file releases/v1.4.0.md
+          gh release view v1.4.0 --json url,tagName,assets --jq '{url, tagName, files: [.assets[] | {name, size, state}]}'

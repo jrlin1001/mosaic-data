@@ -130,12 +130,9 @@ const GateData=(()=>{
       }
       rows.push(row);index.set(row[t.key],row)
     }
-    // Existing outputs retain their positions and appear only once.
-    const original=new Set(t.cols),cols=t.cols.flatMap(k=>{
-      const out=k+'p';
-      return added.get(out)?.marker===k&&!original.has(out)?[k,out]:[k]
-    });
-    for(const [name] of pairs)if(!original.has(name))cols.push(name);
+    // Match direct CSV updates: keep replacements in place and append new
+    // gate columns in definition order, independent of evaluation order.
+    const cols=[...new Set([...t.cols,...added.keys()])];
     const ranges=new Map(t.ranges);
     for(const k of added.keys())ranges.set(k,[0,1]);
     return summarize({...t,cols,rows,index,binary,ranges,numeric:cols.filter(k=>ranges.has(k)),defs:[...added.values()]})

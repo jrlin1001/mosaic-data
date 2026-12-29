@@ -55,7 +55,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
       <div class="ge-scales">${scaleControl('X','')}${scaleControl('Y','Y')}</div>
       <div class="ge-pair-options">
         <label title="Keep X fixed as a reference while stepping through Y targets"><input id="gateLock" type="checkbox">Lock X reference</label>
-        <label title="Create a double-positive column from X and Y"><input id="gatePair" type="checkbox" checked><span id="pairName">Double positive</span></label>
+        <label title="Create a double-positive column from X and Y"><input id="gatePair" type="checkbox">Save ++<span id="pairName">Double positive</span></label>
       </div>
       <div class="ge-actions">
         <button class="primary" id="saveGate"></button>
@@ -108,7 +108,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
       <label hidden>Multiplier k<input id="gateMultiplier" type="number" min="0.01" max="10" step="any" required value="3"></label>
       <h3>Gate estimation</h3>
       <p><strong>2D Auto</strong> fixes X and estimates Y, except for Independent peaks. Detect compares Y+ rates in X+ and X− cells. Co-expression favors a higher rate in X+, Mutual exclusion a lower rate. These methods require 20 cells per group.</p>
-      <p><strong>Conditional peak</strong> fits Y in the X+ parent. The double-positive column records the child population. Y alone still classifies the full table. <strong>Gaussian mixture</strong> uses the crossing between two fitted components. Weak fits leave the cutoff unchanged.</p>
+      <p><strong>Conditional peak</strong> fits Y in the X+ parent. Select Save ++ to record the child population in an optional column. Y alone still classifies the full table. <strong>Gaussian mixture</strong> uses the crossing between two fitted components. Weak fits leave the cutoff unchanged.</p>
       <p><strong>Compare</strong> previews alternative target cutoffs with X fixed. OR is the odds ratio (++ × −−) / (+− × −+). A dash means undefined. No correction is added to empty quadrants.</p>
       <p><strong>1D and Independent peaks</strong> estimate a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Visible cells limits Auto and preview counts to the current field. Applying gates and saving calls always use the entire table.</p>
       <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
@@ -358,7 +358,8 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
       const allow=canReplace(pairKey())||pairRule?.replace;
       existingPair=base.binary.has(pairKey())&&!pairRule&&!allow;
       const canCreate=GateData.canPair(base,outputPair,!!allow);
-      pairBox.checked=!!pairRule||(canCreate&&(!swapping||pairBox.checked));
+      // Keep a deliberately chosen output through a swap, never across new pairs.
+      pairBox.checked=!!pairRule||(canCreate&&swapping&&pairBox.checked);
       pairBox.disabled=!!pairRule||!canCreate||isLocked(pairKey());
       if(rec){pairRule=null;pairBox.checked=false;pairBox.disabled=true}
       el('pairName').textContent=pairKey();
@@ -588,7 +589,6 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
   }
   const selectedMethod=()=>two?method:single;
   const target=()=>two?Y:X;
-  const blockedPair=()=>!recording()&&two&&!pairBox.checked&&pairBox.disabled;
   const groupName=()=>refGroup.value==='1'?'X+':'X−';
   const referenceLabel=()=>groupName()+' · '+(refMode.value==='mad'?multiplier.value+' × scaled MAD':'P'+quantile.value);
   function updateAuto(){
@@ -598,10 +598,9 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     const unavailable=rows().length<2||target().cut.disabled||(two&&!X.rule);
     el('gateCompare').disabled=unavailable;
     button.disabled=kind==='independent'?rows().length<2||axes().every(a=>a.cut.disabled):
-      unavailable||kind==='conditional'&&blockedPair();
+      unavailable;
     button.title=kind==='independent'?'Estimate each editable cutoff from its density peak':
       target().cut.disabled?'Choose an editable target.':two&&!X.rule?'Enter a valid X cutoff first.':
-      kind==='conditional'&&blockedPair()?'The parent–child output is protected.':
       methodNames[kind]+(two?' · Keep X fixed and suggest Y':' · Suggest X');
     if(subset)button.title+=' · Visible cells only'
   }
@@ -611,7 +610,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     advice.classList.remove('warning');
     advice.textContent='Within X+ · '+fmt(pp)+' / '+fmt(pp+pn)+' Y+ ('+pct(pp,pp+pn)+')';
     advice.title='Double-positive fraction among X+ cells with measured Y'+
-      (recording()?'':pairBox.checked?' · Child column '+pairKey():' · Check the pair to save the child column')
+      (recording()?'':pairBox.checked?' · Child column '+pairKey():pairBox.disabled?'':' · Select Save ++ to add the child column')
   }
   method.onchange=single.onchange=()=>{
     advice.hidden=true;updateAuto();
@@ -640,7 +639,6 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     let summary=reason,detail=reason?'No cutoffs changed.':fmt(n)+' cells used for estimation';
     if(!reason){
       selectedMethod().value=kind;
-      if(!recording()&&kind==='conditional'&&!pairBox.checked){pairBox.checked=true;pairTouched=true}
       a.suggestion=Number.isFinite(result.peak)?result:null;
       a.modified=true;showCut(a,result.threshold);
       autoText='Auto preview';update();
@@ -651,7 +649,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
         summary='Negative reference · '+referenceLabel()+' · '+fmt(n)+' cells'
       }else if(kind==='conditional'){
         summary=advice.textContent;
-        if(!recording())detail+=' · Child column '+pairKey()
+        if(!recording()&&pairBox.checked)detail+=' · Child column '+pairKey()
       }else if(kind==='mixture'){
         summary='Gaussian mixture · '+result.weights.map(w=>pct(w,1)).join(' / ');
         detail+=' · Low and high fitted weights · BIC gain '+result.bicGain.toFixed(1)
@@ -668,7 +666,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     comparison.open({engine:estimator(),two,context:(two?equation(X)+' fixed  ·  Y = ':'X = ')+key(a)+
       '  ·  '+(subset?'Visible cells':'All cells')+' ('+fmt(rows().length)+')',
       current:a.rule,scale:a.scale.value,op:a.op.value,units:a.scale.value==='log1p'?'ln(1+x)':'ln',
-      negative:referenceLabel(),blockedPair:blockedPair(),preview:previewEstimate})
+      negative:referenceLabel(),preview:previewEstimate})
   };
   function autoGate(){
     if(!validSettings())return;
@@ -883,7 +881,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     }
   }
   lock.onchange=()=>{restrict(X);update()};
-  pairBox.onchange=()=>{pairTouched=true;update()};
+  pairBox.onchange=()=>{pairTouched=pairBox.checked;update()};
   positive.onclick=()=>select(1);negative.onclick=()=>select(0);
   save.onclick=apply;remove.onclick=removeCurrent;
   el('gateRevert').onclick=revert;

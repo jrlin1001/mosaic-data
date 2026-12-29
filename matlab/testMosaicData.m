@@ -26,7 +26,7 @@ function testMosaicData(varargin)
     gate = struct('marker', 'CD45', 'threshold', 0.5);
     other.command('group', 'Tissue', 'linkGroup', true, 'gates', gate, 'selectGate', 'CD45p');
     state = v.state();
-    assert(strcmp(state.version, '1.3.1') && strcmp(state.group, 'Tissue') && state.linkGroup);
+    assert(strcmp(state.version, '1.4.0') && strcmp(state.group, 'Tissue') && state.linkGroup);
     assert(strcmp(state.gates(1).marker, 'CD45') && state.gates(1).threshold == 0.5);
     assert(~isfield(state, 'selectGate'));
     v.selectGate('CD45p=0');

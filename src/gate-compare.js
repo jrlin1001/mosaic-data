@@ -32,7 +32,7 @@ function createGateComparison(){
   };
   let run=0;
   function dismiss(){run++;if(panel.open)panel.close()}
-  function open({engine,two,context,current,scale,op,units,negative,blockedPair,preview}){
+  function open({engine,two,context,current,scale,op,units,negative,preview}){
     const id=++run;
     panel.querySelector('#compareContext').textContent=context;
     panel.dataset.axes=two?'2':'1';
@@ -89,7 +89,7 @@ function createGateComparison(){
     function next(){
       if(id!==run||!panel.open)return;
       const [kind,name,note]=methods.shift();
-      const result=kind==='conditional'&&blockedPair?{reason:'The parent–child output is protected.'}:engine.estimate(kind);
+      const result=engine.estimate(kind);
       row(kind,name,note,result);
       if(methods.length)setTimeout(next,0);
       else status.textContent='Preview updates the draft only. Use Apply gates to accept it.'

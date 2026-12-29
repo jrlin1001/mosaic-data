@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Data integration and gating · Mosaic Data v1.3 tutorial</title>
-  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive 1D and 2D gating, compare automatic cutoffs, review a batch and export calls in Mosaic Data v1.3.1.">
+  <title>Data integration and gating · Mosaic Data v1.4 tutorial</title>
+  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive 1D and 2D gating, compare automatic cutoffs, review a batch and export calls in Mosaic Data v1.4.0.">
   <link rel="icon" href="assets/mosaic.svg">
   <link rel="stylesheet" href="style.css?guide=2">
   <script src="tutorial.js?guide=2" defer></script>
@@ -21,7 +21,7 @@
   <a class="skip" href="#start">Skip to walkthrough</a>
   <header>
     <nav class="wrap" aria-label="Main navigation">
-      <a class="brand" href="#top"><img src="assets/mosaic.svg" alt="" width="34" height="34">Mosaic Data <span>v1.3</span></a>
+      <a class="brand" href="#top"><img src="assets/mosaic.svg" alt="" width="34" height="34">Mosaic Data <span>v1.4</span></a>
       <div class="links">
         <a href="#start">Start</a>
         <a href="#gate-1d">Gating</a>
@@ -38,12 +38,12 @@
     <div class="hero">
       <div class="wrap">
         <div class="intro">
-          <p class="eyebrow">Interactive tutorial · v1.3.1</p>
+          <p class="eyebrow">Interactive tutorial · v1.4.0</p>
           <h1>Data integration <span>and gating</span></h1>
           <p class="lede">Link cell measurements to tissue, set marker cutoffs and check which cells pass both gates. Try it here with 10,991 cells from MCMICRO Exemplar-001.</p>
           <div class="actions">
             <a href="#start" class="button primary">Start tutorial <svg aria-hidden="true" class="down"><use href="#right"/></svg></a>
-            <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.1/Mosaic-Data-1.3.1-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
+            <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.4.0/Mosaic-Data-1.4.0-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
           </div>
         </div>
         <div class="practice" role="group" aria-label="Practice a two-marker gate on Exemplar-001">
@@ -103,7 +103,7 @@
           <h2>Open the <span style="white-space:nowrap">Exemplar-001</span> demo</h2>
           <p>Start with the bundled demo to follow the same cells from image to table, gate and UMAP. The example cutoffs teach the software. Use your own controls to establish biological thresholds.</p>
           <ol>
-            <li><a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.1/Mosaic-Data-1.3.1-Win64.zip">Download Mosaic Data v1.3.1 for Windows x64</a> (41 MB). The ZIP includes Python, both image resolutions, masks, measurements and UMAP coordinates.</li>
+            <li><a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.4.0/Mosaic-Data-1.4.0-Win64.zip">Download Mosaic Data v1.4.0 for Windows x64</a> (41 MB). The ZIP includes Python, both image resolutions, masks, measurements and UMAP coordinates.</li>
             <li>Extract the entire ZIP. Double-click <code>MosaicData.exe</code> and keep the console open while you work. The viewer opens in your browser.</li>
             <li>Start with <strong>Exemplar-001 · 4× preview</strong>. If a different image is open, choose <strong>Files → 4× preview</strong>. Scroll to zoom and drag the tissue to pan.</li>
           </ol>
@@ -115,7 +115,7 @@
           <details>
             <summary>Windows warning or another operating system?</summary>
             <p>The Windows launcher is unsigned. If you see an unknown-publisher warning, keep your security settings enabled and check with your IT team on managed devices.</p>
-            <p>With Python 3.9 or newer, extract the <a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.1/Mosaic-Data-1.3.1-Source.zip">source package</a>. Run <code>python bridge.py</code> or <code>python3 bridge.py</code> from the folder containing that file. Keep the terminal open.</p>
+            <p>With Python 3.9 or newer, extract the <a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.4.0/Mosaic-Data-1.4.0-Source.zip">source package</a>. Run <code>python bridge.py</code> or <code>python3 bridge.py</code> from the folder containing that file. Keep the terminal open.</p>
           </details>
         </section>
 
@@ -125,10 +125,10 @@
           <p>Each segmented cell has a numeric label. Its number connects the mask to a row of measurements. The demo adds a second table with UMAP coordinates and a group label. Mosaic Data matches <code>CellID</code> values even if the row order differs.</p>
           <div class="join-row">
             <ol>
-              <li>Choose <strong>Add data</strong> in the toolbar, or <strong>+</strong> in a narrow window.</li>
+              <li>Click <strong>UMAP / t-SNE</strong> beside Scatter. The viewer offers to link coordinates when the table has none. You can also use <strong>Add data</strong>.</li>
               <li>Choose <strong>Exemplar-001 UMAP</strong>. Leave <strong>Cell ID column</strong> set to <code>CellID</code>.</li>
               <li>Check the match counts. Keep <code>UMAP1</code>, <code>UMAP2</code> and <code>Cluster</code> selected.</li>
-              <li>Click <strong>Add columns</strong>. The <strong>UMAP</strong> tab opens automatically.</li>
+              <li>Click <strong>Add columns</strong>. The linked map opens automatically.</li>
             </ol>
             <a class="shot" href="assets/join.png"><img src="assets/join.png" alt="Add data dialog with all three columns checked and no unmatched cells or extra IDs." width="1100" height="988" loading="lazy"></a>
           </div>
@@ -182,7 +182,8 @@
           <ol>
             <li>Choose <strong>Gates → 2D</strong>. Set X to <strong>CD45</strong> and Y to <strong>ECAD</strong>. Clear <strong>Lock X reference</strong> if you need to edit X.</li>
             <li>Use <strong>ln(x)</strong>, <strong>≥</strong> and <strong>7.31322</strong> on both axes. Check <strong>Lock X reference</strong>. Drag the horizontal line up to make ECAD more selective, then return Y to <strong>7.31322</strong>.</li>
-            <li>Check <strong>CD45pECADp</strong> and choose <strong>Apply gates</strong>. This creates the two single-marker calls and their intersection in memory. Click the <strong>+ +</strong> card to select the double positives.</li>
+            <li>Click <strong>+ +</strong> to select 510 double-positive cells. The counts, odds ratio and selection work with <strong>Save ++</strong> off.</li>
+            <li>Choose <strong>Apply gates</strong> to save just <code>CD45p</code> and <code>ECADp</code> in memory. For the optional Gate manager and UMAP exercises below, check <strong>Save ++</strong> and apply again to add <code>CD45pECADp</code>.</li>
           </ol>
           <figure>
             <div class="compare" hidden role="group" aria-label="Compare channel group and target">
@@ -191,6 +192,12 @@
             </div>
             <a class="shot" href="assets/ecad.jpg"><img loading="lazy" src="assets/ecad.jpg" width="1320" height="744" alt="The Gates workspace with X locked on CD45, Y on ECAD, the double-positive output checked and 510 cells in the upper right."></a>
             <figcaption>The vertical line separates CD45− from CD45+. The horizontal line separates ECAD− from ECAD+. Press V and B to give the plot more room, as shown. Click any screenshot to enlarge it.</figcaption>
+          </figure>
+          <h3>Check the two markers on the tissue</h3>
+          <p><strong>Gate RGB</strong> builds a temporary channel group automatically. DNA appears blue, CD45 on X appears green and ECAD on Y appears red. Choose <strong>Image only</strong> to hide masks. Unlock X and swap axes to see the marker colors exchange in both panes. Swap back before continuing.</p>
+          <figure>
+            <a class="shot" href="assets/gate-rgb.jpg"><img loading="lazy" src="assets/gate-rgb.jpg" width="1584" height="954" alt="Gate RGB in the Exemplar-001 preview with blue DNA_6, green CD45 and red ECAD. The Save ++ box is clear and the double-positive count is 510."></a>
+            <figcaption>Turn Gate RGB off under Channels or choose a story group to restore the original mix. If an axis is a table-only measurement such as Area, the viewer falls back to the story group. Turn Image only off to see masks again.</figcaption>
           </figure>
           <h3>Read the four cards in plot order</h3>
           <p>The first sign is X and the second is Y. Click any populated card to replace the selection. Use <strong>% ⇄ #</strong> beside Gates to emphasize counts or percentages.</p>
@@ -274,7 +281,7 @@
             <dt>Density peak</dt><dd>For a dominant background peak, estimate its width on the selected scale and place the cutoff on the high side. The dashed line marks the peak. Adjust <strong>Peak bound (%)</strong> in settings to change how the width is measured. The default is 5% of peak height.</dd>
             <dt>Gaussian mixture</dt><dd>For two visible populations, fit two Gaussian components and use the crossing of their weighted densities between the means. An overlapping or weak fit may give no suggestion.</dd>
             <dt>Independent peaks</dt><dd>Estimate a separate density cutoff for each editable axis. Lock X first if you want to preserve the reference.</dd>
-            <dt>Conditional peak</dt><dd>Estimate Y inside the X+ parent. For CD3 and CD8, the child population is <code>CD3pCD8p</code>. The single <code>CD8p</code> column still describes CD8 across the whole table.</dd>
+            <dt>Conditional peak</dt><dd>Estimate Y inside the X+ parent. For CD3 and CD8, select <strong>Save ++</strong> if you want the child population recorded as <code>CD3pCD8p</code>. The single <code>CD8p</code> column still describes CD8 across the whole table.</dd>
             <dt>Negative reference</dt><dd>Use an X group you have reason to expect is negative for Y. The default uses the 99th percentile of Y in X+. Set the reference and estimator under the sliders icon beside Auto.</dd>
             <dt>Detect relationship</dt><dd>Find the Y cutoff with the largest absolute gap between the two groups’ Y+ rates. Choose <strong>Co-expression</strong> to seek a higher Y+ rate in X+, or <strong>Mutual exclusion</strong> to seek a lower one.</dd>
           </dl>
@@ -397,7 +404,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           <p>Each UMAP point represents one cell. Nearby points tend to have similar marker profiles. To see whether those cells also sit near each other on the slide, select a group of points and inspect the tissue.</p>
           <ol>
             <li>Choose <strong>Gate manager → Apply gates → With calls</strong>. Click <strong>Edit</strong> beside <code>CD45pECADp</code> and select the <strong>+ +</strong> card. Confirm <strong>510 selected</strong> in the toolbar.</li>
-            <li>Switch to <strong>UMAP</strong>. Choose <strong>Color → CD45pECADp</strong> to see the applied call. Switch to <strong>Cluster</strong> to see how the selected cells are distributed across groups.</li>
+            <li>Switch to <strong>UMAP / t-SNE</strong>. Choose <strong>Color → CD45pECADp</strong> to see the applied call. Switch to <strong>Cluster</strong> to see how the selected cells are distributed across groups.</li>
           </ol>
           <figure>
             <div class="compare" hidden role="group" aria-label="Compare coloring for the same selection">
@@ -448,7 +455,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           </figure>
           <details>
             <summary>What do the eight groups mean?</summary>
-            <p>The demo uses nine non-DNA markers. UMAP maps the marker profiles into two dimensions. A separate k-means analysis assigned the eight example groups. Tissue position was excluded from both analyses. The groups have no assigned cell types. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/demo/README.md#how-the-demo-embedding-was-made">See the method</a>.</p>
+            <p>The demo uses nine non-DNA markers. UMAP maps the marker profiles into two dimensions. A separate k-means analysis assigned the eight example groups. Tissue position was excluded from both analyses. The groups have no assigned cell types. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/demo/README.md#how-the-demo-embedding-was-made">See the method</a>.</p>
           </details>
         </section>
 
@@ -477,7 +484,8 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           <p class="eyebrow">12 · Output files</p>
           <h2>Save thresholds or export cell calls</h2>
           <p><strong>For repeatable gates</strong>, choose <strong>Gate manager → Apply gates → Save gates.json</strong>. To share a record-only review, use <strong>Record only → Save gateTable.csv</strong> or <strong>Save gateTable.xlsx</strong>. These files contain thresholds. Cell-level results need a separate export.</p>
-          <p><strong>For a gated population</strong>, apply the rules and click the matching quadrant. Choose <strong>CSV</strong> beside the selected count. The CD45 × ECAD example gives 510 data rows with <code>CD45pECADp</code> equal to 1. Selection can follow a preview, so apply any new cutoffs and reselect the quadrant before exporting.</p>
+          <p>New gate columns appear at the end of the table. Updating a gate keeps its column in place. Existing pair rules remain available. Leave <strong>Save ++</strong> clear to avoid creating a new combined column.</p>
+          <p><strong>For a gated population</strong>, apply the rules and click the matching quadrant. Choose <strong>CSV</strong> beside the selected count. The CD45 × ECAD example gives 510 data rows. If you enabled <strong>Save ++</strong>, <code>CD45pECADp</code> equals 1 for those rows. Selection can follow a preview, so apply any new cutoffs and reselect the quadrant before exporting.</p>
           <p><strong>For the region only</strong>, click the cell count in the ROI panel to reselect its cells. Click <strong>CSV</strong> beside the selected count in the toolbar. Check that the number of data rows matches the count in the polygon.</p>
           <p><strong>For the whole slide</strong>, choose <strong>Data · 3 → Export merged CSV</strong>. The file contains all 10,991 rows, including the added coordinates, cluster labels and applied gate calls.</p>
           <figure class="small">
@@ -487,7 +495,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           <details>
             <summary>How do I write calls back to my quantification CSV?</summary>
             <p>Use a writable local table without an attachment. In <strong>Apply gates</strong> mode, apply your rules, then click <strong>Save CSV</strong> or press <kbd>Ctrl</kbd> + <kbd>S</kbd>. Review the Add, Replace and Keep on disk lists. <strong>Save As</strong> or the download button labeled <strong>All cells</strong> makes a separate copy. The bundled demos use copies.</p>
-            <p>If you opened a local file via Files in Chrome or Edge, choose <strong>Choose folder &amp; update</strong> and select its containing folder. If you launched with a writable table path, choose <strong>Update CSV</strong>. The viewer checks the table and creates a <code>.bak</code> backup beside the original. Reapply dependent pairs after changing their inputs. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/README.md#save-calls-to-your-csv">Try this on a working copy</a>.</p>
+            <p>If you opened a local file via Files in Chrome or Edge, choose <strong>Choose folder &amp; update</strong> and select its containing folder. If you launched with a writable table path, choose <strong>Update CSV</strong>. The viewer checks the table and creates a <code>.bak</code> backup beside the original. Reapply dependent pairs after changing their inputs. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/README.md#save-calls-to-your-csv">Try this on a working copy</a>.</p>
             <p>In <strong>Record only</strong>, Ctrl + S downloads the gate table instead. Always check the active mode before saving.</p>
           </details>
         </section>
@@ -498,7 +506,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           <ol>
             <li>Open <strong>Files</strong>. Choose your Mosaic story or image, cell labels, optional nuclear labels and measurements. Click <strong>Open files</strong>. Use masks and measurements from the same segmentation run.</li>
             <li>Include a unique positive integer <code>CellID</code> per cell and <code>X_centroid</code> and <code>Y_centroid</code> in the measurement table for ROI selection. Use the original mask’s pixel coordinates.</li>
-            <li>Compute UMAP in your analysis software. Save the coordinates as two numeric columns in the measurements or in a separate CSV or TSV. The example below shows three rows from the demo.</li>
+            <li>Compute UMAP or t-SNE in your analysis software. Save the coordinates as two numeric columns in the measurements or in a separate CSV or TSV. The example below shows three rows from the demo.</li>
           </ol>
           <details>
             <summary>Which files and coordinate systems can I use?</summary>
@@ -507,14 +515,14 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
             <p>A 4× preview can use the original masks and measurements. The demo pairs a 628 × 785 image with 2,511 × 3,139 labels. To compare the same gate on the full story, save its JSON, open <strong>Files → Exemplar-001</strong>, then load the rules.</p>
           </details>
           <div class="sample">
-            <div><strong>Exemplar-001-umap.csv</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/demo/Exemplar-001-umap.csv">View full table <svg aria-hidden="true"><use href="#external"/></svg></a></div>
+            <div><strong>Exemplar-001-umap.csv</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/demo/Exemplar-001-umap.csv">View full table <svg aria-hidden="true"><use href="#external"/></svg></a></div>
             <pre>CellID,UMAP1,UMAP2,Cluster
 1,-3.031552,-1.579097,Group 8
 2,-9.733261,-1.950500,Group 4
 3,-6.820908,1.689315,Group 2</pre>
           </div>
           <p>For a separate file, choose <strong>Add data → Choose CSV / TSV</strong>. Select the matching slide if the table contains <code>slideName</code>. Check the ID matches and add your columns. You can attach one table to one slide at a time.</p>
-          <p>For a lower-resolution image of the same field, leave <strong>Mask bounds</strong> empty. For a crop, enter <code>x y width height</code> in full-resolution mask pixels. Check alignment at several distant boundaries. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/README.md#open-your-own-files">See supported files and alignment</a>.</p>
+          <p>For a lower-resolution image of the same field, leave <strong>Mask bounds</strong> empty. For a crop, enter <code>x y width height</code> in full-resolution mask pixels. Check alignment at several distant boundaries. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/README.md#open-your-own-files">See supported files and alignment</a>.</p>
         </section>
 
         <section id="help">
@@ -529,7 +537,8 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
             <p>Open <strong>Scatter</strong>. Drag a rectangle to select points. Scroll to zoom at the pointer, hold Shift for X or Alt for Y, and right-drag to pan. Double-click to reset the range. Scatter keeps threshold lines hidden. Switch to Gates to edit cutoffs.</p>
           </details>
           <details>
-            <summary>Why is the UMAP tab missing?</summary>
+            <summary>Why does UMAP / t-SNE ask me to add data?</summary>
+            <p>The tab opens a linked plot when it finds a coordinate pair. For t-SNE, add <code>tSNE1</code> and <code>tSNE2</code> by cell ID. When both pairs are loaded, use <strong>Map</strong> to switch between them and follow the same selection.</p>
             <p>Check that you added both numeric columns, <code>UMAP1</code> and <code>UMAP2</code>. The viewer also recognizes <code>UMAP0</code> with <code>UMAP1</code>, or <code>UMAP_X</code> with <code>UMAP_Y</code>. Negative values and zero are valid. Cells missing either coordinate remain in the table but do not appear on the plot. The viewer reads precomputed coordinates.</p>
           </details>
           <details>
@@ -542,14 +551,14 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           </details>
           <details>
             <summary>Can I retrieve gated cells in MATLAB, Python or R?</summary>
-            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/R/README.md">R</a>.</p>
+            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/R/README.md">R</a>.</p>
             <p>Choose a quadrant, a UMAP group or a tissue region. The connected client reads the same selected cell IDs. Match these to <code>CellID</code> in your analysis table.</p>
             <dl class="terms">
               <dt>MATLAB</dt><dd><code>ids = viewSession.getSelection()</code></dd>
               <dt>Python</dt><dd><code>ids = v.get_selection()</code></dd>
               <dt>R</dt><dd><code>ids &lt;- v$getSelection()</code></dd>
             </dl>
-            <p>When defining a gate from code, check the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/API.md#single-and-paired-gates">API rule format</a>. A standard API rule uses the raw intensity <strong>1500</strong> for the CD45 example. The viewer displays <strong>7.31322</strong>. The CyCIF API rule takes a natural log and uses strict comparison.</p>
+            <p>When defining a gate from code, check the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/API.md#single-and-paired-gates">API rule format</a>. A standard API rule uses the raw intensity <strong>1500</strong> for the CD45 example. The viewer displays <strong>7.31322</strong>. The CyCIF API rule takes a natural log and uses strict comparison.</p>
           </details>
           <details>
             <summary>Which keyboard shortcuts are useful?</summary>
@@ -571,7 +580,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
   </main>
   <footer>
     <div class="wrap">
-      <div><a href="https://github.com/jrlin1001/mosaic-data/releases/tag/v1.3.1">Mosaic Data v1.3.1</a> <span>·</span> <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/demo/README.md#sources-and-method">MCMICRO Exemplar-001 data &amp; methods</a></div>
+      <div><a href="https://github.com/jrlin1001/mosaic-data/releases/tag/v1.4.0">Mosaic Data v1.4.0</a> <span>·</span> <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/demo/README.md#sources-and-method">MCMICRO Exemplar-001 data &amp; methods</a></div>
       <a href="#top">Back to top ↑</a>
     </div>
   </footer>
