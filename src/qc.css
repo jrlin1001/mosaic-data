@@ -74,11 +74,13 @@
  #tabs button:is(#gateTab,#gridTab,#plotTab,#qcTab,#galleryButton,#compareTab,#umapTab){padding-inline:4px;gap:4px}
 }
 @container tabs (max-width:1180px){
- #tabs .query,#tabs #export span{display:none}
+ #tabs #export span{display:none}
+ #tabs .query input{width:54px}
+ #tabs #joinData span{display:none}
  #tabs :is(#qcTab,#galleryButton){font-size:12px}
 }
 @container tabs (max-width:1040px){
- #tabs #jetKey,#tabs #joinData span,#tabs #gateCount{display:none}
+ #tabs #jetKey,#tabs #gateCount{display:none}
  #tabs #joinData{padding-inline:5px}
 }
 @container tabs (max-width:940px){
@@ -108,4 +110,24 @@
  #tabs .push{display:none}
  #tabs #cellScope.roi-scope{width:25px;padding:0}
  #tabs #cellScope.roi-scope span{display:none}
+}
+/* Leave the Cell ID input reachable on common laptop screens. When a QC
+   filter is present, reclaim space from duplicate icons ahead of search. */
+@container tabs (max-width:1210px){
+ #tabs:has(#qcFilter:not([hidden])) button:is(#gridTab,#plotTab,#gateTab,#umapTab)>svg{display:none}
+ #tabs:has(#qcFilter:not([hidden])) #gateCount{display:none}
+ #tabs:has(#qcFilter:not([hidden])) button:is(#qcTab,#galleryButton,#gridTab,#plotTab,#gateTab,#compareTab,#umapTab){padding-inline:2px;font-size:12px}
+ #tabs:has(#qcFilter:not([hidden])) #only{max-width:65px;white-space:normal;line-height:1.05;font-size:11px}
+}
+@container tabs (max-width:1090px){
+ #tabs:has(#qcFilter:not([hidden])) #jetKey{display:none!important}
+ #tabs:has(#qcFilter:not([hidden])) #count{display:none}
+}
+@container tabs (max-width:690px){
+ #tabs:has(#qcFilter:not([hidden]))>button{margin-inline:-1px}
+}
+@container tabs (max-width:620px){
+ #tabs:has(#qcFilter:not([hidden])) button:is(#qcTab,#galleryButton,#gridTab,#plotTab,#gateTab,#compareTab,#umapTab){padding-inline:1px;font-size:10px}
+ #tabs:has(#qcFilter:not([hidden])) #only{max-width:44px;font-size:10px}
+ #tabs #qcFilter{width:62px}
 }

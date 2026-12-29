@@ -47,6 +47,10 @@ def test_slide(browser, story, extended):
         p.click('#qcTab')
         assert p.is_hidden('#qcFilter') and p.is_disabled('#qcCsv')
         p.check('#qcEnable-cycle')
+        # The QC status selector must leave Cell ID search available on a laptop.
+        p.set_viewport_size({'width': 1366, 'height': 768})
+        assert p.is_visible('#search')
+        assert p.locator('#tabs').evaluate('bar=>bar.scrollWidth<=bar.clientWidth+1')
         assert p.input_value('#qcColumn') == 'DNA_6'
         assert p.input_value('#qcTarget') == '*'
         assert p.inner_text('#qc-pass b') == '10,795'
