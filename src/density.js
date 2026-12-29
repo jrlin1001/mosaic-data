@@ -1,5 +1,5 @@
-/* Shared 2D scatter rendering. Inputs are normalized plot coordinates after
-   applying each axis transform. Cell IDs, gates and picking stay upstream. */
+/* Point density on transformed scatter coordinates, and isolines on the
+   smoothed tissue grid. Cell IDs, gates and picking stay upstream. */
 'use strict';
 const Density=(()=>{
   const unit=x=>Math.max(0,Math.min(1,x));
@@ -79,5 +79,80 @@ const Density=(()=>{
     ctx.putImageData(image,0,0);
     return canvas
   }
-  return {render,estimate}
+  // Marching squares on samples at bin centers. Join crossings shared by
+  // adjacent cells before smoothing so each ridge has a continuous stroke.
+  // Coordinates stay in story units so camera changes only need a repaint.
+  const contourLevels=Object.freeze([.12,.27,.46,.68,.88]);
+  function contours(values,w,h,width,height,levels=contourLevels){
+    const path=new Path2D();
+    let peak=0;
+    for(const v of values)if(Number.isFinite(v))peak=Math.max(peak,v);
+    if(!peak||w<2||h<2)return path;
+    const first=new Int32Array(2*w*h),second=new Int32Array(first.length);
+    function link(a,b){
+      if(first[a]<0)first[a]=b;else second[a]=b;
+      if(first[b]<0)first[b]=a;else second[b]=a
+    }
+    for(const fraction of levels){
+      const level=fraction*peak;
+      first.fill(-1);second.fill(-1);
+      for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+        const i=x+y*w;
+        const a=values[i]-level,b=values[i+1]-level,c=values[i+w+1]-level,d=values[i+w]-level;
+        if(!Number.isFinite(a+b+c+d))continue;
+        // Edge 2*i extends right, 2*i+1 down. Each crossing has at most
+        // two neighbors, one per adjacent square. Never close the image rim.
+        const top=2*i,right=top+3,bottom=top+2*w,left=top+1;
+        const code=(a>=0?1:0)|(b>=0?2:0)|(c>=0?4:0)|(d>=0?8:0);
+        switch(code){
+          case 1:case 14:link(top,left);break;
+          case 2:case 13:link(top,right);break;
+          case 3:case 12:link(left,right);break;
+          case 4:case 11:link(right,bottom);break;
+          case 6:case 9:link(top,bottom);break;
+          case 7:case 8:link(left,bottom);break;
+          case 5:case 10:{
+            // Asymptotic decider for bilinear saddles. In a perfect tie
+            // keep the two high islands separate in either orientation.
+            const det=a*c-b*d;
+            if(det>0||det===0&&code===10){link(top,right);link(bottom,left)}
+            else {link(top,left);link(right,bottom)}
+          }
+        }
+      }
+      // Trace open paths first, then the remaining closed loops.
+      for(const open of [true,false])for(let start=0;start<first.length;start++){
+        if(first[start]<0||open&&second[start]>=0)continue;
+        const points=[];
+        let prev=-1,edge=start;
+        while(edge>=0&&first[edge]>=0){
+          const i=edge>>1,down=edge&1,j=i+(down?w:1);
+          const f=(level-values[i])/(values[j]-values[i]);
+          const x=(i%w+.5+(down?0:f))*width/w,y=(Math.floor(i/w)+.5+(down?f:0))*height/h;
+          const last=points.at(-1);
+          if(!last||last.x!==x||last.y!==y)points.push({x,y});
+          const next=first[edge]===prev?second[edge]:first[edge];
+          first[edge]=-1;prev=edge;edge=next
+        }
+        if(points.length<(open?2:3))continue;
+        const a=points[0],b=points.at(-1);
+        if(open)path.moveTo(a.x,a.y);
+        else path.moveTo((a.x+b.x)/2,(a.y+b.y)/2);
+        for(let k=open?1:0;k<points.length-(open?1:0);k++){
+          const p=points[k],q=points[(k+1)%points.length];
+          path.quadraticCurveTo(p.x,p.y,(p.x+q.x)/2,(p.y+q.y)/2)
+        }
+        if(open)path.lineTo(b.x,b.y);else path.closePath()
+      }
+    }
+    return path
+  }
+  function stroke(ctx,path,scale){
+    ctx.save();
+    ctx.lineJoin=ctx.lineCap='round';
+    ctx.lineWidth=3/scale;ctx.strokeStyle='rgba(12,12,12,.85)';ctx.stroke(path);
+    ctx.lineWidth=1.3/scale;ctx.strokeStyle='#fff';ctx.stroke(path);
+    ctx.restore()
+  }
+  return {render,estimate,contours,stroke,contourLevels}
 })();

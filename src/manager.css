@@ -29,7 +29,8 @@
 #previewKey span{display:flex;align-items:center;gap:5px}
 #previewKey:not([hidden])~:is(#gradient,#categories){display:none}
 #previewKey .heatbar{flex:1;border-radius:4px;height:6px;background:linear-gradient(90deg,#5167ce,#2ddba4,#fff279)}
-#previewKey .density{background:linear-gradient(90deg,#0032fa00,#bf8e9c,#ffeb3e)}
+#previewKey .contourKey{grid-column:1/-1;color:#d8dfeb;gap:7px;font-size:11px}
+#previewKey .contourKey svg{width:24px;height:20px;stroke-width:1.3}
 /* Gate controls and temporary single-channel rendering. */
 #gateViews{white-space:nowrap}
 #gateViews #gateFocus{gap:5px;padding:0 9px;color:#e8ebf4}
@@ -75,6 +76,19 @@
 /* This legend describes the current pair of measurements, independent of
    the spatial density overlay on the tissue. */
 #tabs{container:tabs / inline-size}
+#drawer:not(.editing) #gateCountMode,#drawer.shut #gateCountMode{display:none}
+#tabs #gateCountMode{
+  height:25px;gap:4px;padding:0 7px;flex:none;
+  background:#252434;border-color:#49465e;color:#a4a7b7;font-size:11px;font-weight:700
+}
+#tabs #gateCountMode:hover{background:#38344e}
+#gateCountMode svg{width:13px;height:13px;stroke-width:2}
+#gateCountMode[aria-pressed=false] span:first-child,#gateCountMode[aria-pressed=true] span:last-child{color:#e5d9ff}
+@container tabs (max-width:710px){#tabs #gateCountMode{gap:3px;padding-inline:4px}}
+@container tabs (max-width:510px){
+  #tabs #gateCountMode{width:25px}
+  #gateCountMode[aria-pressed=false] span:last-child,#gateCountMode[aria-pressed=true] span:first-child,#tabs #gateCountMode svg{display:none}
+}
 #plotKey,#jetKey{display:flex;align-items:center;gap:7px}
 #plotKey{margin-left:8px;font-size:11px;white-space:nowrap;color:#c2cad9}
 #plotKey #plotInk{height:27px;padding:0 5px;width:104px;font-size:12px}

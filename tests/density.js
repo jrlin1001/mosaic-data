@@ -72,4 +72,50 @@ for(const scale of ['raw','log1p','ln']){
   assert.equal(levels.size,10);
   console.log('Exemplar-001',scale,rows.length,'points, all ten density bands')
 }
-console.log('Passed density, Jet colors, overlap, scaling, edges and missing data checks.');
+// Inspect the vector paths in story coordinates without requiring a browser.
+globalThis.Path2D=class {
+  paths=[];
+  moveTo(x,y){this.paths.push({points:[[x,y]],closed:false})}
+  lineTo(x,y){this.paths.at(-1).points.push([x,y])}
+  quadraticCurveTo(x,y,u,v){this.lineTo(x,y);this.lineTo(u,v)}
+  closePath(){this.paths.at(-1).closed=true}
+};
+const field=(values,w,h,levels=[.5])=>Density.contours(values,w,h,w*10,h*20,levels).paths;
+for(const empty of [[0,0,0,0],[3,3,3,3],[1,NaN,0,0],[1,Infinity,0,0]]){
+  assert.deepEqual(field(empty,2,2),[])
+}
+// A slope across an anisotropic image crosses all five levels exactly
+// once. Lines end at the outer sample row with no artificial closing edge.
+const ramp=Density.contours([0,1,0,1],2,2,20,40).paths;
+assert.equal(ramp.length,5);
+for(const [i,f] of [.12,.27,.46,.68,.88].entries()){
+  const {points,closed}=ramp[i];
+  assert.equal(closed,false);
+  assert.deepEqual(points.map(p=>p[1]),[10,30]);
+  for(const [x] of points)near(x,5+10*f)
+}
+const island=field([0,0,0,0,1,0,0,0,0],3,3);
+assert.equal(island.length,1);
+assert.ok(island[0].closed);
+assert.deepEqual(island[0].points[0],island[0].points.at(-1));
+for(const [x,y] of island[0].points)assert.ok(x>=10&&x<=20&&y>=20&&y<=40);
+// Resolve ambiguous saddles without crossing strokes. The top edge's
+// second endpoint switches sides as the bilinear saddle crosses the level.
+const branch=v=>field(v,2,2).map(p=>p.points[1][0]);
+assert.deepEqual(branch([1,0,0,1]),[5,10]);
+assert.deepEqual(branch([0,1,1,0]),[15,10]);
+assert.equal(branch([1,.1,.1,1])[0],15);
+assert.equal(branch([1,0,0,.9])[0],5);
+const plateau=field([0,.5,1,0,.5,1,0,.5,1],3,3);
+assert.equal(plateau.length,1);
+for(const [x] of plateau[0].points)near(x,15);
+const widths=[];
+const ctx={globalAlpha:.7,save(){},restore(){},stroke(path){
+  assert.equal(path,island);widths.push(this.lineWidth)
+}};
+Density.stroke(ctx,island,1);
+Density.stroke(ctx,island,4);
+assert.equal(ctx.globalAlpha,.7);
+assert.ok(widths[0]>widths[1]);
+for(const i of [0,1])near(widths[i],widths[i+2]*4);
+console.log('Passed Jet scatter density and spatial contour checks.');

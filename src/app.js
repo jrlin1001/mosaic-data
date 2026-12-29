@@ -18,6 +18,7 @@ const iconPaths={
  search:'M10 3a7 7 0 1 1 0 14 7 7 0 1 1 0-14Zm5 12 6 6',
  download:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
  down:'M5 9l7 7 7-7',tune:'M3 6h3m5 0h10M3 18h10m5 0h3M6 4h5v4H6zM13 16h5v4h-5z',
+ contour:'M2 13C2 4 13 3 19 6S21 20 12 20S2 18 2 13ZM6 13C6 6 18 6 18 12S6 19 6 13ZM10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
  reset:'M4 11a8 8 0 1 1 1 6M4 5v6h6',
  cross:'M12 4a8 8 0 1 1 0 16 8 8 0 1 1 0-16ZM12 1v5m0 12v5M1 12h5m12 0h5M11 12h2',
  pointer:'M4 3l16 9-7 1-3 7Z',close:'M6 6l12 12M6 18 18 6',
@@ -35,7 +36,7 @@ const slider=el=>el.style.setProperty('--p',el.value/el.max*100+'%');
 const field=$('field'),ctx=field.getContext('2d',{alpha:false}),plot=$('plot'),pc=plot.getContext('2d');
 let selected=new Set(),mask='cell',visible=true,raw=false,only=false,scatter=false,sort='',order=1;
 let z=1,cx=0,cy=0,angle=0,fx=1,fy=1,drag=null,brush=null,points=[],plotFrame=0,frame=0,activeRows=[],screenW=0,screenH=0;
-let image,g,overlay,overviewMask,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
+let image,g,overlay,overviewMask,openingView,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
 let baseTable=GateData.source(table,[]),linkGroup=true,matched={cols:[],links:[],unmatched:[]},shown=table.cols,gating=false;
 let revision=0,loading=false,stopped=false,lastError='',lastMissing='',toastTimer,reportTimer,clickCount=0,hoverCount=0;
 const missing=new Set(), one=()=>selected.size===1?table.index.get(selected.values().next().value):null;
@@ -54,7 +55,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.7.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.8.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -181,6 +182,8 @@ async function load(provider,initial=false){
     if(c.colorBy&&$('color').value!==c.colorBy){
       lastError='Unknown table column '+c.colorBy;toast(lastError,9000)
     }
+    openingView={mask,mode:$('mode').value,opacity:$('alpha').value,color:$('color').value};
+    $('resetView').disabled=false;
     resize();syncAlignment();
     if(g.source.startsWith('Inferred'))toast('Assuming both images show the same full field. Check alignment in the header.',7500);
     if(!t.rows.length&&overlay)toast('Click a label to select its ID. Add a table in Files for measurements.');
@@ -256,11 +259,19 @@ function visit(i){
   if(way&&!way.fit){cx=way.x;cy=way.y;z=way.scale*screenW}else fit();
   redraw();reportSoon()
 }
+function countMode(counts){
+  const button=$('gateCountMode');
+  setOn(button,counts);
+  button.title=counts?'Show percentages first':'Show counts first';
+  $('gates').dataset.primary=counts?'counts':'percentages'
+}
+$('gateCountMode').onclick=()=>countMode($('gates').dataset.primary!=='counts');
 function setTable(t,preferred=''){
+  countMode(false);
   focused=false;reference=null;focusGains.clear();focusIndex=-1;
   filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='ln';plotFitted=true;
   $('plotInk').value='density';$('jetKey').hidden=false;plotCache=null;
-  manager.reset();writer.reset();gateView='gates';previewLayer=null;heat=null;
+  manager.reset();writer.reset();gateView='gates';previewLayer=null;contours=null;
   table=t;sort=t.key;order=1;only=false;missing.clear();syncAlignment();$('search').value='';
   $('mode').querySelector('[value="center"]').disabled=!t.xy;
   if(!t.xy&&$('mode').value==='center'&&overlay)$('mode').value='outline';
@@ -305,7 +316,7 @@ const editor=gateEditor({el:$,markerColor,onApply:({defs,colorBy})=>manager.appl
   onPreview:updatePreview,onExport:exportAll,onManage:manager.open,onWrite:saveCsv,onError:warn,
   isLocked:manager.isLocked,canReplace:manager.canReplace});
 $('manageGates').onclick=manager.open;
-let gateView='gates',previewLayer=null,heat=null;
+let gateView='gates',previewLayer=null,contours=null;
 // Focus can use any individual plane, including one outside the current mix.
 // The underlying channel group still drives linked table columns and API state.
 let focused=false,focusIndex=-1,reference=null;
@@ -393,7 +404,7 @@ function updatePreview(p,standard=false){
   key.replaceChildren();key.hidden=true;
   $('filterRow').hidden=true;put('colorLabel','Color by');
   bar.hidden=!gating||!table.rows.length;
-  previewLayer=null;heat=null;legend.hidden=true;
+  previewLayer=null;contours=null;legend.hidden=true;
   if(!bar.hidden){
     for(const btn of bar.querySelectorAll('[data-view]')){
       setOn(btn,btn.dataset.view===gateView&&!standard);
@@ -414,8 +425,12 @@ function updatePreview(p,standard=false){
       }
       const title=x.marker+(y?' × '+y.marker:'');
       if(gateView==='density'&&table.xy){
-        heat=gateHeat(table.rows,r=>hasPoint(r)&&category(r)===(y?3:1),pos,image);
-        legend.textContent=title+' · '+(y?'double-positive':'positive')+' density · relative'
+        contours=gateContours(table.rows,r=>hasPoint(r)&&category(r)===(y?3:1),pos,image);
+        legend.textContent=title+' · '+(y?'Double-positive':'Positive')+' density contours';
+        const levels=uiTag('span',null,'contourKey');
+        levels.innerHTML=icon('contour');
+        levels.append(Density.contourLevels.map(t=>Math.round(t*100)+'%').join(', ')+' of peak density');
+        key.append(levels)
       }else if(gateView==='intensity'){
         const marker=(focused&&y?y:x).marker;
         previewLayer=paletteFor(table,marker);
@@ -440,8 +455,8 @@ function updatePreview(p,standard=false){
           label.classList.toggle('muted',!included(i));key.append(label)
         })
       }
-      if(gateView!=='gates'){
-        const bar=uiTag('i',null,'heatbar '+gateView);key.append('Low',bar,'High')
+      if(gateView==='intensity'){
+        const bar=uiTag('i',null,'heatbar');key.append('Low',bar,'High')
       }
       key.hidden=false;legend.hidden=false
     }else if(gateView!=='gates'){
@@ -629,13 +644,17 @@ function drawLayers(ctx,view,labels,miniature=false){
   let pending=0;
   if(!raw){
     const before=missing.size,opacity=+$('alpha').value/100;
-    const gateStyle=!!colors.category&&gating&&!heat,positiveOnly=!!colors.positiveOnly;
+    const gateStyle=!!colors.category&&gating&&!contours,positiveOnly=!!colors.positiveOnly;
     if(gateStyle&&visible&&opacity){
       ctx.save();ctx.fillStyle='#000';ctx.globalAlpha=opacity*(focused ? .14 : .42);
       ctx.fillRect(0,0,image.width,image.height);ctx.restore()
     }
-    if(visible&&heat){ctx.save();ctx.globalAlpha=+$('alpha').value/100;ctx.drawImage(heat,0,0,image.width,image.height);ctx.restore()}
-    if(labels)pending+=labels.draw(ctx,view,g,{mode,visible:visible&&!heat,opacity,gateStyle,positiveOnly,palette:colors,matched:table.index,missing,selected});
+    if(visible&&contours&&opacity){
+      ctx.save();ctx.globalAlpha=opacity;
+      Density.stroke(ctx,contours,view.scale);
+      ctx.restore()
+    }
+    if(labels)pending+=labels.draw(ctx,view,g,{mode,visible:visible&&!contours,opacity,gateStyle,positiveOnly,palette:colors,matched:table.index,missing,selected});
     if(missing.size!==before){
       if(!before){
         syncAlignment();
@@ -648,7 +667,7 @@ function drawLayers(ctx,view,labels,miniature=false){
       const unit=(miniature?clamp(view.scale/g.kx,.32,1):1)/view.scale;
       for(const row of table.rows){
         if(!hasPoint(row))continue;
-        const id=idOf(row),pick=selected.has(id);if((!visible||heat)&&!pick)continue;
+        const id=idOf(row),pick=selected.has(id);if((!visible||contours)&&!pick)continue;
         const [x,y]=pos(row);if(x<view.x||x>view.x+view.w||y<view.y||y>view.y+view.h)continue;
         const code=gateStyle?colors.category(id):1,positive=code>0&&code<4;
         if(positiveOnly&&!positive&&!pick)continue;
@@ -747,6 +766,33 @@ field.onlostpointercapture=field.onpointercancel=()=>{drag=null;field.style.curs
 field.onpointerleave=()=>{hoverCount++;$('cursor').hidden=true};
 $('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);$('fit').onclick=fit;
 $('home').onclick=()=>{if(image)$('waypoint').onchange()};
+// Reset presentation only. Reopening the table would discard drafts, locks,
+// review history and CSV write-back state.
+$('resetView').onclick=()=>{
+  if(!image||loading)return;
+  document.body.classList.remove('max');
+  $('sidebar').hidden=false;
+  overview.reset();
+  togglePanel(!!table.rows.length);layoutButtons();
+  $('sidebar').scrollTop=0;$('extra').open=false;
+  resize();
+  focused=false;focusGains.clear();gateView='gates';
+  autoY=false;$('gateFilter').value='all';
+  visible=true;raw=false;linkGroup=true;
+  setOn($('visible'),true);setOn($('raw'),false);
+  countMode(false);
+  if(mask!==openingView.mask)changeMask(openingView.mask);
+  $('mode').value=openingView.mode;$('alpha').value=openingView.opacity;
+  $('plotScale').value='ln';plotFitted=true;plotCache=null;brush=null;
+  $('plotInk').value='density';$('jetKey').hidden=false;
+  $('gateRawTicks').checked=$('plotRawTicks').checked=false;
+  if(!$('gateTab').disabled)$('gateFit').click();
+  visit(image.start||0);
+  bindData(openingView.color);
+  updatePreview(gating?editor.preview():null);
+  if(gating)editor.draw();
+  schedulePlot();reportSoon()
+};
 function inspect(){
   const n=selected.size,r=one(),area=$('selection');
   $('clear').disabled=$('export').disabled=$('only').disabled=!n;

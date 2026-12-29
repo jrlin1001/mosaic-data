@@ -1,9 +1,11 @@
-# Mosaic Data 0.7.0 validation
+# Mosaic Data 0.8.0 validation
 
-## Check the v0.7.0 layout and marker choices
+## Check the v0.8.0 layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
+- `tests/compact_ui.py` checks the height and contents of the 1D and 2D panels, switches between percentages and counts, and verifies the selected double-positive IDs.
+- `tests/reset_view.py` restores the opening image, overlays, sidebar and dividers while retaining the active analysis, draft gates, locks, selected IDs and CSV results.
 - `tests/overview_ui.py` checks that the overview fills its pane behind floating labels. It verifies pointer, arrow key and reset behavior for all eight divider types across wide and compact layouts. The camera, selection, masks and cutoffs should persist.
 - `tests/swap_axes.py` checks the swap button in Scatter and 2D Gates. Check mixed scales, cutoffs, comparisons, quadrant counts, focus and Lock X. Confirm that swapping preserves the 510 selected IDs and the applied CD45pECADp column. Swapping back in Scatter should restore identical pixels.
 - `tests/cross_group.py` checks the 13 available measurements and all 12 alternatives to a locked X. Under Myeloid, enter ln(1200) for CD11B and ln(1500) for ECAD with inclusive comparisons. Expect 2,752 neither, 2,332 X only, 3,507 Y only and 2,400 both. Compare selected IDs against the source CSV. Change the group, waypoint and link state and check the axes, draft, focus and manager.
@@ -20,6 +22,8 @@ Run `python tests/focus_ui.py` and `python tests/overview_ui.py` with the depend
 | Press **B** while gating | The sidebar collapses. Both image and gate plot gain width. Press B again to restore the controls. |
 | Press **V** twice to hide and restore the overview | Drag or scroll in the overview. Both panes follow the same focus, mask, gate and selection settings. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
 | Toggle cell and nuclear labels, adjust opacity and edit ECAD | At equal image scale the two canvases match within one channel level, excluding the viewport border. Centroid sizes adjust for the overview. |
+| Enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.441417 | Expect 1,546 (−−), 4,384 (+−), 2,997 (−+) and 2,064 (++) with 18.8% double positive. Toggle **% ⇄ #** to emphasize the counts. |
+| Show **Density** in Focus Y | The white contours match across both tissue views. Opacity zero or an empty gate removes all lines. The grayscale channel stays neutral. |
 | Inspect the color ramp in 2D Gates and Scatter | Sparse and dense points span blue to red. Switching Scatter to Table color and back keeps the selection. |
 | Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 appears at 7.314 on this shifted scale and 7.313 on the default ln scale. |
 | Choose **ln(x)** for CD45 and ECAD in Scatter | 10,976 pairs plot. The 15 ECAD zeros still participate in gating. |
@@ -34,8 +38,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 | Check | Observed result |
 | --- | --- |
-| `node tests/gate_math.js
-node tests/density.js` | Passed strict and inclusive boundaries, zeros, missing values, scale inversions, CyCIF `x > exp(gate)`, supplied booleans, conflicting output names, pair dependencies, reload and deterministic sampling. |
+| `node tests/gate_math.js` | Passed strict and inclusive boundaries, zeros, missing values, scale inversions, CyCIF `x > exp(gate)`, supplied booleans, conflicting output names, pair dependencies, reload and deterministic sampling. |
 | Exemplar-001 | At CD45 ≥ 1,500 and ECAD ≥ 1,500, 2,198 of 10,991 cells were CD45 positive and 5,907 were ECAD positive. Counts in X/Y order were 3,396 −/−, 5,397 −/+, 1,688 +/− and 510 +/+. |
 | Automatic estimates | With the zero filter and a 5% peak bound, 10,967 cells contributed to CD45 estimation. CyCIF suggestions were about 6.56634 in 1D and 6.57169 in 2D. Each uses the corresponding shifted log scale. This checks the JavaScript approximation, without asserting exact MATLAB kernel-density parity. |
 | `tests/test_writeback.py` | Passed direct writes, replacements, quoted CSV, TSV, stale-file rejection and rollback checks. Reopened all 10,991 Exemplar rows, checked all three output columns and all pre-existing fields, and compared the backup with the original bytes. |
@@ -47,7 +50,7 @@ node tests/density.js` | Passed strict and inclusive boundaries, zeros, missing 
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.7.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.8.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -91,6 +94,8 @@ python tests/gates_ui.py
 python tests/gating_v03.py
 python tests/focus_ui.py
 python tests/overview_ui.py
+python tests/compact_ui.py
+python tests/reset_view.py
 python tests/swap_axes.py
 python tests/cross_group.py
 python tests/gating_pixels.py

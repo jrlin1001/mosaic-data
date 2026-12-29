@@ -275,3 +275,14 @@ dialog button{background:#313746}button.primary{background:#c7b6ff;color:#1e182f
   #api svg,#openFiles svg{display:block}
   .brand svg{display:none}
 }
+#resetView{flex:none}
+@media(max-width:1320px){
+  #resetView{width:32px;padding:0}
+  #resetView span{display:none}
+  #resetView svg{display:block}
+}
+@media(max-width:500px){#resetView{width:27px}}
+@media(max-width:380px){
+  #alignment{min-width:26px;padding:0 2px}
+  .brand{font-size:0;gap:0}.brand svg{display:block}
+}

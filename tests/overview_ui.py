@@ -176,6 +176,19 @@ def check_layers(page, viewer, ids):
     page.click('[data-view="density"]')
     density = sample()
     assert len({s['hash'] for s in [gray,partial,intensity,density]}) == 4
+    # On a grayscale image, both panes must have neutral, gate-dependent contours.
+    assert density['color'] == 0
+    assert page.locator('#previewKey .contourKey').is_visible()
+    assert page.locator('#previewKey .heatbar').count() == 0
+    assert 'Double-positive density contours' in page.inner_text('#gateLegend')
+    slider('#alpha', 0)
+    assert sample() == gray
+    slider('#alpha', 70)
+    assert sample() == density
+    page.fill('#cutY', '30')
+    assert sample() == gray
+    page.fill('#cutY', cutoff)
+    assert sample() == density
     page.click('[data-view="gates"]')
     page.select_option('#gateFilter', 'y')
     page.select_option('#mode', 'center')

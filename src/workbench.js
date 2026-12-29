@@ -62,8 +62,8 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     </div>
     <div class="ge-right">
       <div class="ge-singles">
-        <button id="positive"><i></i>Positive <b></b></button>
-        <button id="negative"><i></i>Negative <b></b></button>
+        <button id="positive"><span><i></i>Positive</span><b></b><small></small></button>
+        <button id="negative"><span><i></i>Negative</span><b></b><small></small></button>
       </div>
       <div class="ge-quads">
         ${[1,3,0,2].map(i=>'<button id="q'+['NN','NP','PN','PP'][i]+'"><span><i></i>'+['− −','− +','+ −','+ +'][i]+'</span><b></b><small></small></button>').join('')}
@@ -428,20 +428,15 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     }
     hint.textContent=details.join(' · ');
     hint.title=hint.textContent;
-    if(!two){
-      for(const [i,b] of [negative,positive].entries()){
-        b.disabled=!applied||!counts[i];
-        b.querySelector('b').textContent=valid?fmt(counts[i]):'—';
-        b.title=applied?'Select '+fmt(counts[i])+' cells':'Apply the gate before selecting cells'
-      }
-    }else {
-      quadrants.forEach((b,i)=>{
-        b.disabled=!valid||!counts[i];
-        b.querySelector('b').textContent=valid?fmt(counts[i]):'—';
-        b.querySelector('small').textContent=valid?pct(counts[i],total):'';
-        b.title='Select '+key(X)+(i&2?'+':'−')+' / '+key(Y)+(i&1?'+':'−')+' cells'
-      })
-    }
+    // Both summaries use measured cells as the denominator. The display
+    // preference only moves the two values and never changes selection.
+    (two?quadrants:[negative,positive]).forEach((b,i)=>{
+      b.disabled=!(two?valid:applied)||!counts[i];
+      b.querySelector('b').textContent=valid?fmt(counts[i]):'—';
+      b.querySelector('small').textContent=valid?pct(counts[i],total):'—';
+      b.title=two?'Select '+key(X)+(i&2?'+':'−')+' / '+key(Y)+(i&1?'+':'−')+' cells':
+        applied?'Select '+fmt(counts[i])+' cells':'Apply the gate before selecting cells'
+    });
     save.disabled=!valid;
     save.textContent=two?(applied?(pairRule?'Show double positives':'Show X gate'):'Apply gates'):
       (applied?'Show ':X.saved?'Update ':'Create ')+X.output;
