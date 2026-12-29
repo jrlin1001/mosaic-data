@@ -93,16 +93,20 @@ def check_layers(page, viewer, ids):
     idle(page)
     page.click('#fit')
 
-    def sample(centroids=False):
+    def sample(centroids=False, *, contours=False):
         idle(page)
         page.locator('#overview[aria-busy="false"]').wait_for(state='visible')
-        difference, detail, overview = page.evaluate("""()=>{
+        difference, edge_fraction, detail, overview = page.evaluate("""()=>{
           const [a,b]=['field','overview'].map(id=>{
             const c=document.getElementById(id);
             return c.getContext('2d').getImageData(8,8,c.width-16,c.height-16).data
           });
-          let difference=0;
-          for(let i=0;i<a.length;i++)difference=Math.max(difference,Math.abs(a[i]-b[i]));
+          let difference=0, edges=0;
+          for(let i=0;i<a.length;i+=4){
+            const delta=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+            difference=Math.max(difference,delta);
+            if(delta>1)edges++;
+          }
           function stats(data){
             let hash=2166136261, color=0, light=0, both=0, yOnly=0;
             for(let i=0;i<data.length;i+=4){
@@ -115,14 +119,19 @@ def check_layers(page, viewer, ids):
             }
             return {hash,color,light,both,yOnly}
           }
-          return [difference,stats(a),stats(b)]
+          return [difference,4*edges/a.length,stats(a),stats(b)]
         }""")
         if centroids:
             # Marker radii adapt to the size of the overview.
             assert detail['color'] > 100 and overview['color'] > 100
         else:
-            # Allow one level of browser rounding when resampling the composite.
-            assert difference <= 1, (difference, detail, overview)
+            # The two antialiased strokes (halo and line) can each round
+            # separately on the cached canvas. Bound both error and area.
+            if contours:
+                assert difference <= 3 and edge_fraction < .0002, (difference, edge_fraction)
+                assert detail['color'] == overview['color'] == 0
+            else:
+                assert difference <= 1, (difference, detail, overview)
             assert (detail['both'], detail['yOnly']) == (overview['both'], overview['yOnly'])
         return overview
 
@@ -174,8 +183,20 @@ def check_layers(page, viewer, ids):
     page.click('[data-view="intensity"]')
     intensity = sample()
     page.click('[data-view="density"]')
-    density = sample()
+    density = sample(contours=True)
     assert len({s['hash'] for s in [gray,partial,intensity,density]}) == 4
+    # On a grayscale image, both panes must have neutral, gate-dependent contours.
+    assert page.locator('#previewKey .contourKey').is_visible()
+    assert page.locator('#previewKey .heatbar').count() == 0
+    assert 'Double-positive density contours' in page.inner_text('#gateLegend')
+    slider('#alpha', 0)
+    assert sample() == gray
+    slider('#alpha', 70)
+    assert sample(contours=True) == density
+    page.fill('#cutY', '30')
+    assert sample() == gray
+    page.fill('#cutY', cutoff)
+    assert sample(contours=True) == density
     page.click('[data-view="gates"]')
     page.select_option('#gateFilter', 'y')
     page.select_option('#mode', 'center')

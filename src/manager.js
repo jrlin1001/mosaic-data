@@ -1,9 +1,9 @@
 'use strict';
-// Rasterize the current positive population once in story space. Camera
-// changes reuse the same relative density map for either mask resolution.
-function gateHeat(rows,test,pos,image){
-  const c=document.createElement('canvas'),s=160/Math.max(image.width,image.height);
-  const w=c.width=Math.max(1,Math.round(image.width*s)),h=c.height=Math.max(1,Math.round(image.height*s));
+// Smooth positive cell centroids on a fixed story-space grid. Both image
+// panes reuse the path across zoom levels and mask resolutions.
+function gateContours(rows,test,pos,image){
+  const s=160/Math.max(image.width,image.height);
+  const w=Math.max(2,Math.round(image.width*s)),h=Math.max(2,Math.round(image.height*s));
   const counts=new Float32Array(w*h),a=new Float32Array(w*h),b=new Float32Array(w*h);
   for(const row of rows)if(test(row)){
     const [x,y]=pos(row),u=Math.floor(x*w/image.width),v=Math.floor(y*h/image.height);
@@ -14,12 +14,7 @@ function gateHeat(rows,test,pos,image){
     if(i%w+j>=0&&i%w+j<w)a[i]+=counts[i+j]*kernel[j+7]
   }
   for(let i=0;i<b.length;i++)for(let j=-7;j<=7;j++)b[i]+=(a[i+j*w]||0)*kernel[j+7];
-  const max=Math.max(...b)||1,ctx=c.getContext('2d'),img=ctx.createImageData(w,h);
-  b.forEach((n,i)=>{
-    const f=Math.sqrt(n/max);
-    img.data.set([Math.min(255,f*380),50+185*f,250-188*f,255*Math.min(1,f*1.6)],i*4)
-  });
-  ctx.putImageData(img,0,0);return c
+  return Density.contours(b,w,h,image.width,image.height)
 }
 function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
   const $=id=>document.getElementById(id);

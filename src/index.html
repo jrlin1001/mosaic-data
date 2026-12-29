@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 0.7.0</title>
+<title>Mosaic Data 0.8.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 </head><body>
@@ -11,6 +11,7 @@
  <button id="tryDemo" title="Explore channel groups and CD3 gates on a synthetic field">Synthetic demo</button>
  <button id="alignment" title="Show resolution and alignment">Starting…</button>
  <button id="splitView" data-icon="split" title="Toggle the overview (V)" aria-pressed="true" aria-controls="overviewPanel"><span>Split view</span></button>
+ <button id="resetView" aria-label="Reset view" data-icon="reset" title="Reset view and layout. Keep gates and selected cells." disabled><span>Reset view</span></button>
  <button id="manageGates" title="Review gates, locks and thresholds" aria-label="Gate manager" data-icon="tune" disabled><span>Gate manager</span></button>
  <button id="openFiles" data-icon="layers">Files</button>
  <button id="api" data-icon="terminal">API</button>
@@ -38,7 +39,7 @@
     <button id="gateFocus" data-icon="cross" aria-pressed="false" title="Show the active marker in grayscale (G)"><span id="focusButton">Focus</span></button><i class="pipe"></i>
     <button data-view="gates" aria-pressed="true">Gates</button>
     <button data-view="intensity" aria-pressed="false" title="Color labels by the active marker measurement">Intensity</button>
-    <button data-view="density" aria-pressed="false" title="Relative spatial density of positive cells">Density</button>
+    <button data-view="density" aria-pressed="false" title="Show spatial density contours for positive cells">Density</button>
    </div>
    <div id="gateLegend" hidden></div>
    <div id="scale"><span></span><i></i></div>
@@ -51,11 +52,14 @@
     <button id="gridTab" class="active" data-icon="table" aria-pressed="true">Cells <span id="count"></span></button>
     <button id="plotTab" data-icon="plot" aria-pressed="false">Scatter</button>
     <button id="gateTab" data-icon="gate" aria-pressed="false">Gates <span id="gateCount" hidden></span></button>
+    <button id="gateCountMode" type="button" aria-label="Show counts first" aria-pressed="false" aria-controls="gates" title="Show counts first">
+     <span>%</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg><span>#</span>
+    </button>
     <div id="plotKey">
      <select id="plotInk" aria-label="Scatter point color" title="Color points by nearby cells or the active table color">
       <option value="density">Density</option><option value="table">Table color</option>
      </select>
-     <span id="gateKeyTitle">Density</span>
+     <span id="gateKeyTitle">Plot density</span>
      <span id="jetKey" title="Relative point density in this plot. Blue is sparse and red is dense.">Low<i></i>High</span>
     </div>
     <span class="push"></span>
@@ -150,7 +154,9 @@
  <p>Use Sidebar (B) to give the image and plots more room. On wide screens, Gates and Scatter place the plot on the left. The overview opens above the plot by default. Press V to hide or restore it. Drag a divider to resize, or double-click to reset. Arrow keys adjust a focused divider and Enter resets it. Click or drag the overview to move the detail view, or scroll to zoom.</p>
  <p>Gates and Scatter start on ln(x). Enter natural logs in the cutoff fields. A cutoff of 7.31322 corresponds to an intensity of 1,500. The ln(x) plot shows only positive values, while counts include all finite measurements. Select ln(1+x) for signed log cutoffs and plots that include zeros. Raw ticks changes axis labels only.</p>
  <p>Use Focus (G) for a single grayscale channel in both panes. In 2D, X is the reference and Y is the visible marker. Masks, gate previews, filters, opacity and selections stay synchronized. Use M to hide the overlays, and G again to restore the channel group.</p>
- <p>Use X ⇄ Y above Scatter or 2D Gates to swap axes. Clear Lock X first in Gates. Each marker keeps its cutoff, comparison and scale. Scatter and 2D Gates use point density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. The Density button over the image shows spatial density of positive cells in the tissue.</p>
+ <p>Reset view in the header returns all dividers to their starting sizes, restores the opening waypoint and shows the sidebar and overview. It keeps selected cells, gate drafts and applied gates. Channels → Reset affects the current channel mix only.</p>
+ <p>Use X ⇄ Y above Scatter or 2D Gates to swap axes. Clear Lock X first in Gates. Each marker keeps its cutoff, comparison and scale. Use % ⇄ # beside Gates to switch between percentages and counts as the larger number on each card.</p>
+ <p>Scatter and 2D Gates color points by density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. On the tissue image, Density draws contour lines around concentrations of positive cells in 1D or double-positive cells in 2D. Opacity controls the lines in both views.</p>
  <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
  <p>The gate manager reviews all markers and pairs, loads and saves thresholds, and protects imported calls until you enable replacement. Use Save CSV to update a local table with an automatic backup. Only applied rules are written. The bundled examples support Save As.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>

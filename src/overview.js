@@ -94,7 +94,13 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose
     onMove(step[0]*width*f,step[1]*height*f,true)
   };
 
-  return {draw,invalidate,layout:createPaneLayout(el),visible:()=>!panel.hidden}
+  const panes=createPaneLayout(el);
+  return {draw,invalidate,layout:panes.layout,visible:()=>!panel.hidden,
+    reset(){
+      if(panel.hidden)toggle();
+      panes.reset()
+    }
+  }
 }
 
 // Each separator sizes one pane. Store the requested dimensions separately
@@ -191,18 +197,20 @@ function createPaneLayout(el){
       const detail=w*(1-width/100)-9,area=h-el('tabs').offsetHeight;
       overview('overviewHeight','y',20,36,Math.min(66,100*(area-225)/area),100/area);
       controls('tallControls','x',238,detail*5/9,detail-184);
-      drawer(tab+'Tools','y',two?208:gate?176:94,two?clamp(.27*innerHeight,220,290):gate?196:116,area-180,-1);
+      // Keep the gate controls compact and give the remaining height to the tissue.
+      const height=two?clamp(.205*innerHeight,166,184):gate?134:116;
+      drawer(tab+'Tools','y',two?160:gate?128:94,height,area-180,-1);
       return
     }
     left('overview','x',Math.max(15,6600/w),23,40,100/w);
     // Separate minima keep the field, the plot and the controls usable.
     let min=tab==='scatter'?208:106,initial=clamp(.26*innerHeight,178,275);
     if(gate&&stacked){
-      min=two?390:344;
-      initial=two?clamp(.66*innerHeight,440,525):390
+      min=two?350:314;
+      initial=two?clamp(.59*innerHeight,392,472):346
     }else if(gate){
-      min=two?274:226;
-      initial=two?clamp(.38*innerHeight,282,390):clamp(.32*innerHeight,242,315)
+      min=two?224:198;
+      initial=two?clamp(.34*innerHeight,250,335):clamp(.29*innerHeight,224,292)
     }
     const size=drawer(tab+(stacked?'Stack':'Drawer'),'y',min,Math.min(initial,h-158),h-136,-1);
     if(tab==='scatter')tools('scatterWidth','x',mobile?110:150,mobile?134:178,Math.min(w-184,410));
@@ -212,7 +220,7 @@ function createPaneLayout(el){
     const room=w-2*parseFloat(css.paddingLeft)-(stacked?1:2)*gap;
     if(stacked){
       controls('stackControls','x',w<=405?198:208,room*1.3/2.3,room-(w<=405?136:156));
-      chart(tab+'Height','y',two?194:157,two?205:165,size-el('tabs').offsetHeight-150,-1)
+      chart(tab+'Height','y',two?148:116,two?156:126,size-el('tabs').offsetHeight-150,-1)
     }else{
       const small=innerWidth<=1000,limit=room-154;
       const width=controls('gateControls','x',212,small?220:clamp(.21*innerWidth,240,288),limit-158);
@@ -222,5 +230,9 @@ function createPaneLayout(el){
   // A new tab or a 1D/2D switch can change the controls without resizing #work.
   const observer=new MutationObserver(()=>{if(narrow.matches)sizeSidebar();layout(tall)});
   for(const node of [gates,el('plotPanel')])observer.observe(node,{attributeFilter:['hidden','data-dim']});
-  return layout
+  return {layout,reset(){
+    preferences.clear();
+    sizeSidebar();
+    layout(tall)
+  }}
 }
