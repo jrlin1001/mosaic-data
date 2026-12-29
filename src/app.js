@@ -55,7 +55,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.8.0');
+$('about').onclick=()=>show('help','Mosaic Data · 0.8.1');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -1037,25 +1037,6 @@ function drawPlot(){
      pc.beginPath();pc.arc(p.x,p.y,3.6,0,Math.PI*2);pc.fill();pc.stroke()
    }
    pc.restore()
- }
- // Lines and brush targets share the exact mapping used for the points.
- pc.save();pc.setLineDash([5,3]);pc.lineWidth=1.6;
- for(const rule of table.defs){
-   if(rule.pair)continue;
-   const value=GateMath.rawCut(rule);
-   if(rule.marker===k){
-     const t=X.fraction(value);pc.strokeStyle='#39d9a0';
-     if(t>=0&&t<=1)gateLine(px(t),py(0),px(t),py(1))
-   }
-   if(rule.marker===l){
-     const t=Y.fraction(value);pc.strokeStyle='#ff6985';
-     if(t>=0&&t<=1)gateLine(px(0),py(t),px(1),py(t))
-   }
- }
- pc.restore();
- function gateLine(...args){
-   pc.save();pc.strokeStyle='#030712df';pc.lineWidth=4;line(...args);pc.restore();
-   line(...args)
  }
  if(brush){
   const box=[brush.a,brush.b,brush.x-brush.a,brush.y-brush.b];pc.fillStyle='#ffea7d22';pc.fillRect(...box);pc.strokeStyle='#ffe688';pc.strokeRect(...box)

@@ -73,6 +73,21 @@ def check_scatter(page, viewer):
 
     before = pixels(page, '#plot')
     assert swap('ECAD', 'CD45') != before
+    # Fixed measurement colors isolate threshold lines from gate-based point colors.
+    # Compare the same scatter pixels with both axis cutoffs, CD45 alone and no gates.
+    def scatter_pixels(rules):
+        state = applied(viewer, viewer.command(gates=rules, colorBy='CD45'))
+        assert state['gates'] == rules and set(viewer.get_selection()) == SELECTED
+        result = []
+        for mode in ('table', 'density'):
+            page.select_option('#plotInk', mode)
+            result.append(pixels(page, '#plot'))
+        assert result[0] != result[1]
+        return result
+
+    baseline = scatter_pixels([])
+    assert scatter_pixels(RULES[:1]) == baseline
+    assert scatter_pixels(RULES) == baseline
     assert swap('CD45', 'ECAD') == before
     page.set_viewport_size({'width': 900, 'height': 720})
     idle(page)
@@ -99,7 +114,7 @@ def check_story(browser, story):
         assert viewer.state()['gates'] == RULES and set(viewer.get_selection()) == SELECTED
         assert not errors, errors
         page.close()
-        print(story.name, 'passed Scatter and 2D gate swaps, lock, drafts, selections and CSV stability')
+        print(story.name, 'passed Scatter without cutoff lines, axis swaps, 2D gates, lock, drafts, selections and CSV stability')
 
 
 if __name__ == '__main__':

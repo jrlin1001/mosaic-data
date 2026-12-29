@@ -1,13 +1,13 @@
-# Mosaic Data 0.8.0 validation
+# Mosaic Data 0.8.1 validation
 
-## Check the v0.8.0 layout and marker choices
+## Check the v0.8.1 layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
 - `tests/compact_ui.py` checks the height and contents of the 1D and 2D panels, switches between percentages and counts, and verifies the selected double-positive IDs.
 - `tests/reset_view.py` restores the opening image, overlays, sidebar and dividers while retaining the active analysis, draft gates, locks, selected IDs and CSV results.
 - `tests/overview_ui.py` checks that the overview fills its pane behind floating labels. It verifies pointer, arrow key and reset behavior for all eight divider types across wide and compact layouts. The camera, selection, masks and cutoffs should persist.
-- `tests/swap_axes.py` checks the swap button in Scatter and 2D Gates. Check mixed scales, cutoffs, comparisons, quadrant counts, focus and Lock X. Confirm that swapping preserves the 510 selected IDs and the applied CD45pECADp column. Swapping back in Scatter should restore identical pixels.
+- `tests/swap_axes.py` checks the swap button in Scatter and 2D Gates. Check mixed scales, cutoffs, comparisons, quadrant counts, focus and Lock X. Confirm that swapping preserves the 510 selected IDs and the applied CD45pECADp column. Swapping back in Scatter should restore identical pixels. With X = ECAD and Y = CD45, check that the scatter pixels stay identical with no gates, the CD45 gate alone and both gates applied. Test Density and Table color with a fixed CD45 palette.
 - `tests/cross_group.py` checks the 13 available measurements and all 12 alternatives to a locked X. Under Myeloid, enter ln(1200) for CD11B and ln(1500) for ECAD with inclusive comparisons. Expect 2,752 neither, 2,332 X only, 3,507 Y only and 2,400 both. Compare selected IDs against the source CSV. Change the group, waypoint and link state and check the axes, draft, focus and manager.
 - `tests/gates_ui.py` checks that hiding a channel removes its linked table columns while keeping its gate and plot axes available.
 - `tests/gating_v03.py` checks inclusive log CSV round trips, legacy measurement CSV import and v1 JSON compatibility. `tests/gates_ui.py` checks an exact comparison at CD3 intensity 0.5. The inclusive rule counts 164 positives and the strict rule excludes the boundary cell.
@@ -50,7 +50,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.8.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.8.1.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
