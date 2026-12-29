@@ -57,7 +57,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.3.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.3.1');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';

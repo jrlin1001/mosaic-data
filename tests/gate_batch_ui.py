@@ -70,6 +70,14 @@ def review(page):
     page.fill('#cut', '7.125')
     page.click('#saveGate')
     check_target(page, 'ECAD', 7.1)
+    # The reference and target belong to the same review step in both views.
+    assert page.inner_text('#gateEdges') == '30 hidden'
+    page.click('#gateFull')
+    assert page.inner_text('#gateEdges') == ''
+    check_target(page, 'ECAD', 7.1)
+    page.click('#gateFit')
+    assert page.inner_text('#gateEdges') == '30 hidden'
+    check_target(page, 'ECAD', 7.1)
 
     expected = csv_rows(GATES)
     expected[1][3] = '7.125'

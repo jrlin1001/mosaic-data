@@ -1,4 +1,10 @@
-# Mosaic Data 1.3.0 validation
+# Mosaic Data 1.3.1 validation
+
+## Check 2D gate ranges
+
+Run `python tests/focus_ui.py` and `python tests/gate_batch_ui.py` against both Exemplar-001 stories. For a manual check, select CD45 × FOXP3, choose CyCIF for both axes, enter X = 6.964 and Y = 5.445 and lock X. With all cells in scope, Fit plots 10,955 cells and hides 36 below the fitted FOXP3 range. Full shows all 10,991 cells. Both modes report 3,967 double positives (36.1%) and an odds ratio of 7.43. Switching back to Fit must preserve the cutoffs, selection and CSV.
+
+The sparse-tail test runs independently on each transformed axis. It looks for fewer than 0.5% of measured values in the outer 35% of the range. An outlier outside both axes is counted once.
 
 ## Check v1.3.0 data integration, ROI and linked UMAP
 
@@ -74,7 +80,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.3.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive join, ROI, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.3.1.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive join, ROI, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 

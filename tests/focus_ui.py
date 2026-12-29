@@ -34,6 +34,50 @@ def counts(page):
     return tuple(int(page.inner_text('#q'+q+' b').replace(',','')) for q in ('NN','PN','NP','PP'))
 
 
+def check_cycif_fit(page):
+    """FOXP3 has a sparse low tail that stretches the CyCIF axis down to ln(5)."""
+    page.click('#gateTab')
+    page.uncheck('#gateLock')
+    page.select_option('#markerY', 'FOXP3')
+    page.select_option('#gateScale', 'cycif')
+    page.select_option('#gateScaleY', 'cycif')
+    page.fill('#cut', '6.964')
+    page.fill('#cutY', '5.445')
+    page.check('#gateLock')
+    assert 'CyCIF ticks ln(x+5)' in page.inner_text('#gateUnits')
+    assert page.is_visible('#gateFit') and page.is_visible('#gateFull')
+    assert page.inner_text('#gateEdges') == '36 hidden'
+    # Capture the Y tick labels actually drawn on the canvas, independently
+    # of the range calculation. X labels are centered, Y labels right-aligned.
+    page.locator('#gateScatter').evaluate("""c=>{
+      const ctx=c.getContext('2d'), draw=ctx.fillText;
+      ctx.fillText=function(label,...args){
+        if(this.textAlign==='right') c.yTicks.push(+label);
+        else c.yTicks=[];
+        return draw.call(this,label,...args)
+      }
+    }""")
+    saved = download(page, '#exportAll')
+
+    def check(fitted):
+        assert page.get_attribute('#gateFit', 'aria-pressed') == str(fitted).lower()
+        assert page.get_attribute('#gateFull', 'aria-pressed') == str(not fitted).lower()
+        assert page.inner_text('#gateEdges') == ('36 hidden' if fitted else '')
+        assert ('10,955 plotted' in page.inner_text('#gateHint')) == fitted
+        assert page.is_checked('#gateLock') and page.is_disabled('#cut')
+        assert page.input_value('#cut') == '6.964' and page.input_value('#cutY') == '5.445'
+        assert counts(page) == (129, 10, 6885, 3967)
+        assert download(page, '#exportAll') == saved
+        return page.locator('#gateScatter').evaluate('c=>c.yTicks')
+
+    assert page.get_attribute('#gateFit', 'aria-pressed') == 'true'
+    page.click('#gateFull')
+    full = check(False)
+    page.click('#gateFit')
+    fit = check(True)
+    assert min(full) < 2 and min(fit) > 4, (full, fit)
+
+
 def check_density(page, selector):
     idle(page)
     assert page.is_visible('#jetKey')
@@ -111,6 +155,7 @@ def test_story(browser, small):
         page.click('#raw')
         assert counts(page)==(3396,1688,5397,510)
         assert page.is_visible('#gateFit')
+        assert page.get_attribute('#gateFit', 'aria-pressed') == 'true'
         page.click('#gateFull')
         assert counts(page)==(3396,1688,5397,510)
         page.click('#gateFit')
@@ -177,6 +222,9 @@ def test_story(browser, small):
         state=v.state()
         assert state['gates']==RULES and state['channels']==original['channels']
         assert state['dataset']['gateCounts'][BOTH]['positive']==510
+        check_cycif_fit(page)
+        assert v.state()['gates'] == RULES and len(v.get_selection()) == 510 and not errors, errors
+        print(story.name,'passed CD45 × FOXP3 CyCIF Fit / Full with 36 hidden outliers and 10,991 cells counted')
         page.close()
         print(story.name,'passed Jet density, log axes, fit, grayscale X/Y, locked reference, filters and restored mix')
 

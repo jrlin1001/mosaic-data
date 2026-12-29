@@ -73,7 +73,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
       <div class="ge-hints">
         <div id="gateRange" hidden>
           <div class="ge-switch">
-            <button id="gateFit" aria-pressed="true" title="Fit the main distribution and keep outliers at the edges">Fit</button>
+            <button id="gateFit" aria-pressed="true" title="Fit the main distribution without changing gate counts">Fit</button>
             <button id="gateFull" aria-pressed="false" title="Show the entire measured range">Full</button>
           </div>
           <span id="gateEdges"></span>
@@ -257,7 +257,10 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
       if(lo===Infinity){lo=0;hi=1}
       if(lo===hi){const pad=Math.abs(lo)*.05||.5;lo-=pad;hi+=pad}
       a.full={lo,hi};
-      a.fit=natural(a)&&scale!=='cycif'?GateMath.fitRange(v,lo,hi):null
+      // Fit in display coordinates, including ln(x+5) in 2D CyCIF review.
+      // Keep the histogram's existing ln and signed-log behavior.
+      const canFit=two||scale==='ln'||scale==='log1p';
+      a.fit=canFit?GateMath.fitRange(v,lo,hi):null
     }
     setRange();
   }
@@ -308,15 +311,18 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     for(let i=0;i<X.numbers.length;i++){
       const x=X.numbers[i],y=two?Y.numbers[i]:NaN;
       if(!Number.isFinite(x)||(two&&!Number.isFinite(y)))continue;
+      if(x<X.lo||x>X.hi||two&&(y<Y.lo||y>Y.hi)){
+        edges++;
+        if(two)continue
+      }
       plotted++;
-      if(x<X.lo||x>X.hi||two&&(y<Y.lo||y>Y.hi))edges++;
-      bins[clamp(Math.floor((x-X.lo)/(X.hi-X.lo)*bins.length),0,bins.length-1)]++
+      if(!two)bins[clamp(Math.floor((x-X.lo)/(X.hi-X.lo)*bins.length),0,bins.length-1)]++
     }
     X.plotted=plotted;density=null;
     el('gateRange').hidden=!axes().some(a=>a.fit);
     el('gateFit').setAttribute('aria-pressed',String(fitPlots));
     el('gateFull').setAttribute('aria-pressed',String(!fitPlots));
-    el('gateEdges').textContent=edges?fmt(edges)+' at edges':'';
+    el('gateEdges').textContent=edges?fmt(edges)+(two?' hidden':' at edges'):'';
     el('gateEdges').title=edges?'Full shows all '+fmt(edges)+' outliers at their measured positions. Counts include all measured cells.':''
   }
   const exportButton=el('exportAll'),writeButton=el('gateWrite');
@@ -687,6 +693,12 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
   // Canvas geometry is expressed in CSS pixels so hit testing works at any
   // Windows display scale. Only the cached density map depends on the data.
   const fit=(n,a)=>(n-a.lo)/(a.hi-a.lo);
+  // Skip out-of-range pairs in both the density and the hover lookup.
+  // Clamping them to the frame would create a false band along the edge.
+  function plotFraction(a,i){
+    const n=a.numbers[i];
+    return n>=a.lo&&n<=a.hi?fit(n,a):NaN
+  }
   const pos=a=>a.rule&&!a.imported?
     fit(GateMath.transform(GateMath.rawCut(a.rule),a.scale.value,dim),a):NaN;
   function region(canvas){
@@ -701,16 +713,16 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     if(hoverCache?.w===w&&hoverCache.h===h)return hoverCache.points;
     const points=[],data=rows();
     for(let i=0;i<data.length;i++){
-      const u=fit(X.numbers[i],X),v=fit(Y.numbers[i],Y);
+      const u=plotFraction(X,i),v=plotFraction(Y,i);
       if(Number.isFinite(u)&&Number.isFinite(v))
-        points.push({id:data[i][table.key],x:l+pw*clamp(u,0,1),y:t+ph*(1-clamp(v,0,1))})
+        points.push({id:data[i][table.key],x:l+pw*u,y:t+ph*(1-v)})
     }
     hoverCache={w,h,points};
     return points
   }
   function renderDensity(w,h,ratio){
     if(density?.width===Math.round(w*ratio)&&density.height===Math.round(h*ratio))return density;
-    density=Density.render(w,h,X.numbers.length,i=>fit(X.numbers[i],X),i=>1-fit(Y.numbers[i],Y),ratio);
+    density=Density.render(w,h,X.numbers.length,i=>plotFraction(X,i),i=>1-plotFraction(Y,i),ratio);
     return density
   }
   function draw(){

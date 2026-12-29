@@ -1,4 +1,4 @@
-# Mosaic Data 1.3.0
+# Mosaic Data 1.3.1
 
 [**Interactive v1.3 tutorial**](https://jrlin1001.github.io/mosaic-data/) · Follow Exemplar-001 from tissue to UMAP, select a region and export its cells.
 
@@ -6,7 +6,7 @@ View multiplex images, segmentation masks and single-cell measurements together.
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.3.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.3.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -95,7 +95,7 @@ To create binary calls later, check the desired markers in **Record only**, then
 
 **Zero and negative values.** The ln(x) plot includes positive measurements only. All finite measurements in the current analysis scope participate in gate counts. For example, 15 ECAD zeros are absent from the CD45 × ECAD ln plot but included in the quadrant counts. Select **ln(1+x)** to use a signed natural log, `sign(x) × ln(1 + |x|)`, in the plot and its cutoff field. The compact label **ln+** identifies that field.
 
-**Fit and Full.** If fewer than 0.5% of measurements span over 35% of a log axis at one end, **Fit** places those outliers at the plot edge and reports their count. Choose **Full** in Gates or click the **Fit** button in Scatter to see their exact positions. Both views include all measured cells in gate counts.
+**Fit and Full.** When a sparse tail stretches either axis in **Gates → 2D**, **Fit** hides off-range points and reports how many are hidden. Choose **Full** below the plot to see them at their measured positions. The toggle also works during CyCIF batch review, where the axes use ln(x+5). Neither view changes the cutoffs, counts, odds ratio or exported calls. Histograms and Scatter still place outliers at the edges of fitted log axes.
 
 **Grayscale focus.** In Gates, **G** isolates X for 1D or Y for 2D. In 2D, entering focus from **All calls** shows Y+ cells, including double positives. Change **Show** to see other populations. Use the arrow keys to step through Y markers with X as the reference. Focus gain is independent of the channel group. Focus needs a matching, individually available image channel. A pre-rendered RGB composite cannot separate its markers.
 
