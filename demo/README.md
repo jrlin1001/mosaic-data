@@ -35,6 +35,17 @@ In **Gates → 2D**, set X to CD45 and Y to ECAD. Leave both axes on **ln(x)**, 
 | Positive | 1,688 | 510 | 2,198 |
 | Total | 5,084 | 5,907 | 10,991 |
 
+### Try 2D Auto
+
+Choose **All cells**, leave the positive-only filter off and open **Gates → 2D**. Start from the CD45 × ECAD example above. Keep X fixed at ln(1500), choose **Detect relationship** beside **Auto** and click **Auto**. Compare the Y+ percentages above the plot and check the result in **Focus Y** before applying. To try the second pair, discard the preview, clear **Lock X**, choose CD11B and CD16 and set X to **7.313220387090301** with **≥**.
+
+| X reference | Y target | Suggested pattern | ln(Y) cutoff | Y+ among X+ | Y+ among X− | Both positive |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| CD45 | ECAD | Mutual exclusion | 7.212045 | 28.6% | 69.1% | 628 |
+| CD11B | CD16 | Co-expression | 6.422704 | 81.2% | 26.4% | 1,598 |
+
+Both image resolutions use the same measurements. Exclusion here means a lower Y+ rate in X+ cells. Some cells still express both markers at the suggested cutoffs. These examples illustrate the estimator and require independent review before biological interpretation.
+
 ### Compare a region with the full tissue
 
 1. In **Scatter**, choose ECAD on X and CD45 on Y. Hover over a point to see its cell ID, raw and natural-log values and any applied calls. Follow the cyan rings to the tissue and overview. Scroll over the Y axis to expand CD45, then double-click the plot to reset.
@@ -51,11 +62,11 @@ In **Gates → 2D**, set X to CD45 and Y to ECAD. Leave both axes on **ln(x)**, 
 3. Drag the horizontal line to preview different ECAD cutoffs. Clear **Lock X** only if you want to move the CD45 cutoff too.
 4. Restore both ln(x) cutoffs to **7.31322**. Click **+ +** to select the 510 double-positive cells. Switch to the nuclear mask to inspect those same IDs. Press **G** to leave Focus.
 
-To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.441417. The **+ +** card reads **18.8%**. Click **% ⇄ #** to emphasize the count of **2,064**. Choose **Density** above the image. White contours show where these cells cluster. Zoom in and use **Reset view** to restore the opening layout and camera while keeping the cutoffs and selection.
+To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.441417. The **+ +** card reads **18.8%**. Click **% ⇄ #** to emphasize the count of **2,064**. Choose **Density** above the image. White contours show where these cells cluster. Try **Segmentation → Contours → 20** to see finer spacing in both tissue panes. Zoom in and use **Reset view** to restore the opening layout and camera while keeping the cutoffs and selection.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v0.9.0/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.0.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -73,6 +84,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.9.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.9.0/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.0.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.0.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

@@ -84,15 +84,23 @@ const field=(values,w,h,levels=[.5])=>Density.contours(values,w,h,w*10,h*20,leve
 for(const empty of [[0,0,0,0],[3,3,3,3],[1,NaN,0,0],[1,Infinity,0,0]]){
   assert.deepEqual(field(empty,2,2),[])
 }
-// A slope across an anisotropic image crosses all five levels exactly
-// once. Lines end at the outer sample row with no artificial closing edge.
-const ramp=Density.contours([0,1,0,1],2,2,20,40).paths;
-assert.equal(ramp.length,5);
-for(const [i,f] of [.12,.27,.46,.68,.88].entries()){
-  const {points,closed}=ramp[i];
-  assert.equal(closed,false);
-  assert.deepEqual(points.map(p=>p[1]),[10,30]);
-  for(const [x] of points)near(x,5+10*f)
+// An anisotropic ramp crosses each requested level once. Relative density
+// positions must stay fixed when scaling the signal or adding detail.
+assert.equal(Density.contours([0,1,0,1],2,2,20,40).paths.length,10);
+assert.deepEqual(Density.contourLevels(5),[.12,.27,.46,.68,.88]);
+for(const n of [5,10,15,20]){
+  const levels=Density.contourLevels(n);
+  assert.equal(levels.length,n);
+  assert.ok(levels.every((f,i)=>f>0&&f<1&&(!i||f>levels[i-1])));
+  assert.ok(Density.contourLevels(5).every(f=>levels.includes(f)));
+  const ramp=field([0,9,0,9],2,2,levels);
+  assert.equal(ramp.length,n);
+  for(const [i,f] of levels.entries()){
+    const {points,closed}=ramp[i];
+    assert.equal(closed,false);
+    assert.deepEqual(points.map(p=>p[1]),[10,30]);
+    for(const [x] of points)near(x,5+10*f)
+  }
 }
 const island=field([0,0,0,0,1,0,0,0,0],3,3);
 assert.equal(island.length,1);

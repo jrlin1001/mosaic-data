@@ -133,7 +133,7 @@ const GateMath=(()=>{
     }
     return positive
   }
-  function sample(table,marker,removeZero=false){
+  function sample(table,marker,removeZero=false,reference=null){
     const samples=[];
     let columns=[];
     if(removeZero){
@@ -150,15 +150,59 @@ const GateMath=(()=>{
     for(const row of table.rows){
       const value=row[marker];
       if(!finite(value)||!positiveProduct(row,columns))continue;
+      // Keep X membership and Y together throughout reservoir sampling.
+      const group=reference?reference(row):null;
+      if(reference&&group!==0&&group!==1)continue;
+      const item=reference?{group,value}:value;
       seen++;
-      if(seen<=limit)samples.push(value);
+      if(seen<=limit)samples.push(item);
       else {
         seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
         const i=Math.floor((seed>>>0)/4294967296*seen);
-        if(i<limit)samples[i]=value
+        if(i<limit)samples[i]=item
       }
     }
     return samples
+  }
+
+  // Hold the X calls fixed and compare the two conditional Y distributions.
+  // At every distinct Y split, the signed difference of positive fractions
+  // is P(Y+ | X+) - P(Y+ | X-). Weight each group equally, even for rare X+.
+  function suggestPair(table,{x,y,reference,mode='detect',scale='ln',removeZero=false}){
+    const pairs=sample(table,y,removeZero,r=>{
+      if(!finite(r[x])||removeZero&&(r[x]<=0||r[y]<=0))return null;
+      return reference(r)
+    });
+    const n=pairs.length,positive=pairs.reduce((s,r)=>s+r.group,0),negative=n-positive;
+    const support={positive,negative,n};
+    if(Math.min(positive,negative)<20)
+      return {...support,reason:'Need at least 20 X+ and 20 X− cells with paired measurements.'};
+    pairs.sort((a,b)=>a.value-b.value);
+    let yes=positive,no=negative,best=null;
+    for(let i=0;i<n-1;i++){
+      const {group,value:lower}=pairs[i],upper=pairs[i+1].value;
+      if(group)yes--;else no--;
+      if(lower===upper)continue; // Never split ties, even with a strict gate.
+      const delta=yes/positive-no/negative;
+      const score=mode==='coexpress'?delta:mode==='exclusive'?-delta:Math.abs(delta);
+      if(score<=0||best&&score<=best.score)continue;
+      // Choose an interior boundary so > and ≥ give identical sample calls.
+      // Use a log midpoint between positive observations and retain the
+      // editor's raw versus CyCIF storage convention on every plot scale.
+      let cut=lower>0?Math.sqrt(lower)*Math.sqrt(upper):lower/2+upper/2;
+      if(cut<=0&&upper>0)cut=upper/2;
+      if((scale==='ln'||scale==='cycif')&&cut<=0)continue;
+      const threshold=scale==='cycif'?Math.log(cut):cut;
+      const raw=rawCut({scale,threshold});
+      if(!(lower<raw&&raw<upper))continue;
+      best={threshold,score,delta,yes,no,mode:delta>0?'coexpress':'exclusive'}
+    }
+    // Conservative screening heuristic, not a significance test. A weak or
+    // contradictory pattern must never force the requested classification.
+    const minimum=Math.max(.05,1.36*Math.sqrt(1/positive+1/negative));
+    if(!best||best.score<minimum)return {...support,minimum,
+      reason:'Weak or unsupported pattern. Check X or choose Independent.'};
+    return {...support,...best,minimum}
   }
 
   function quantile(sorted,q){
@@ -210,5 +254,5 @@ const GateMath=(()=>{
     return {threshold,peak:xi(peak),low:xi(Math.max(0,left-1)),
       high:Math.max(xi(right),quantile(a,.99)),n,bandwidth:h}
   }
-  return {scales,name,displayScale,transform,inverse,rawCut,cutoffUnits,logCut,fromLogCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest}
+  return {scales,name,displayScale,transform,inverse,rawCut,cutoffUnits,logCut,fromLogCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest,suggestPair}
 })();

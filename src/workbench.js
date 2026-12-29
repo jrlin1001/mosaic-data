@@ -27,6 +27,15 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
         <button id="gatePrev" aria-label="Previous marker" title="Previous marker (←)">${icon('M15 5l-7 7 7 7')}</button>
         <button id="gateNext" aria-label="Next marker" title="Next marker (→)">${icon('M9 5l7 7-7 7')}</button>
         <span class="ge-gap"></span>
+        <label class="ge-method" title="Choose how 2D Auto estimates cutoffs">
+          <span id="methodLabel">Detect</span>${icon('M6 9l6 6 6-6')}
+          <select id="gateMethod" aria-label="2D Auto method">
+            <option value="detect">Detect relationship</option>
+            <option value="coexpress">Co-expression</option>
+            <option value="exclusive">Mutual exclusion</option>
+            <option value="independent">Independent peaks</option>
+          </select>
+        </label>
         <button id="gateAuto" title="Suggest a cutoff from the dominant density peak">Auto</button>
         <button id="gateOptions" title="Gate and plot settings" aria-label="Gate and plot settings">${icon('M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z')}</button>
       </div>
@@ -45,6 +54,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     </div>
     <div class="ge-center">
       <div class="ge-heading"><strong id="formula"></strong><span id="frequency"></span></div>
+      <div id="gateAdvice" role="status" hidden></div>
       <div class="ge-chart">
         <canvas id="hist" aria-label="Distribution of marker values. Drag the threshold line or edit the cutoff."></canvas>
         <canvas id="gateScatter" aria-label="Two-marker density. Drag a line to move one cutoff, or the intersection to move both."></canvas>
@@ -76,7 +86,9 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     </div>
     <dialog id="gateEditorOptions" aria-labelledby="gateSettingsTitle">
       <div class="line"><h2 id="gateSettingsTitle">Gate and plot settings</h2><button id="gateOptionsClose" aria-label="Close gate settings">Done</button></div>
-      <p>Auto estimates a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Visible cells limits Auto and preview counts to the current field. Applying gates and saving calls always use the entire table.</p>
+      <p><strong>2D Auto</strong> keeps the current X gate as the reference. Check X first. Detect compares how often Y is positive among X+ and X− cells. Co-expression looks for a higher rate in X+, and Mutual exclusion looks for a lower rate. Neither forces a particular cell to be positive or negative. Review the suggested Y cutoff before applying.</p>
+      <p>Auto uses up to 50,000 paired measurements. It leaves both cutoffs unchanged if either X group has fewer than 20 cells or the requested pattern is weak. Use Independent peaks to estimate each unlocked axis separately.</p>
+      <p><strong>1D and Independent peaks</strong> estimate a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Visible cells limits Auto and preview counts to the current field. Applying gates and saving calls always use the entire table.</p>
       <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
       <label class="ge-check"><input type="checkbox" id="gateZero">Estimate from rows with positive marker values only</label>
       <p><strong>Plot scales</strong></p>
@@ -96,6 +108,8 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   const save=el('saveGate'),remove=el('removeGate'),hist=el('hist'),scatter=el('gateScatter'),
         lock=el('gateLock'),pairBox=el('gatePair'),hint=el('gateHint'),settings=el('gateEditorOptions');
   const positive=el('positive'),negative=el('negative');
+  const method=el('gateMethod'),advice=el('gateAdvice');
+  const methodNames={detect:'Detect',coexpress:'Co-express',exclusive:'Exclusive',independent:'Independent'};
   const quadrants=['NN','NP','PN','PP'].map((suffix,i)=>{
     const button=el('q'+suffix);
     button.style.setProperty('--quad',qColors[i]);
@@ -302,7 +316,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     const fresh=base!==src;
     const x=fresh?t.defs.find(d=>!d.pair)?.marker||defaults[0]:key(X);
     const y=fresh?defaults.find(k=>k!==x):key(Y);
-    if(fresh){viewScales.clear();fitPlots=true}
+    if(fresh){viewScales.clear();fitPlots=true;method.value='detect'}
     base=src;table=t;names=markers;
     if(fresh||names.length<2)two=false;
     if(!two||!names.includes(key(X)))lock.checked=false;
@@ -351,7 +365,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       a.units=d.units;a.label=d.label;a.exact=d.exact;
       a.modified=d.modified;a.suggestion=d.suggestion;a.seedCut=false
     }
-    resetPlot(true)
+    autoText='';resetPlot(true)
   };
   function step(direction){
     if(names.length<=dim)return;
@@ -380,7 +394,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   function setReference(enabled){
     if(!two||lock.checked===!!enabled)return;
     lock.checked=!!enabled;restrict(X);
-    el('gateAuto').disabled=rows().length<2||axes().every(a=>a.cut.disabled);
+    updateAuto()
     draw()
   }
   function equation(a){
@@ -395,6 +409,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     return y==null?null:2*x+y
   }
   function update(repaintImage=true){
+    advice.hidden=true;
     for(const a of axes())a.rule=rule(a);
     updateUnits();
     const valid=axes().every(a=>a.rule);
@@ -457,8 +472,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     save.textContent=two?(applied?(pairRule?'Show double positives':'Show X gate'):'Apply gates'):
       (applied?'Show ':X.saved?'Update ':'Create ')+X.output;
     save.title=applied?'Color by the applied gate':'Apply to all '+fmt(table.rows.length)+' cells. Save CSV writes the applied gates to disk.';
-    el('gateAuto').title=subset?'Suggest a cutoff from cells in view':'Suggest a cutoff from the dominant density peak';
-    el('gateAuto').disabled=rows().length<2||axes().every(a=>a.cut.disabled);
+    updateAuto()
     remove.hidden=two?!pairRule:!X.saved;
     remove.disabled=two?isLocked(pairKey()):locked(X);
     remove.title=two?'Remove '+pairKey():'Remove '+X.output+' and its dependent double gates';
@@ -496,7 +510,39 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     for(const r of rows())if(classify(r)===index)ids.push(r[table.key]);
     onSelect(ids)
   }
+  function paired(){return two&&method.value!=='independent'}
+  function updateAuto(){
+    const button=el('gateAuto'),label=methodNames[method.value];
+    el('methodLabel').textContent=label;
+    method.parentElement.title=method.selectedOptions[0].text+' · Choose 2D Auto method';
+    button.disabled=rows().length<2||(paired()?Y.cut.disabled||!X.rule:axes().every(a=>a.cut.disabled));
+    button.title=paired()?(Y.cut.disabled?'Y is protected. Choose an editable target.':
+      !X.rule?'Enter a valid X cutoff first.':label+' · Keep X fixed and suggest Y'):
+      'Estimate each editable cutoff from its density peak';
+    if(subset)button.title+=' · Visible cells only'
+  }
+  method.onchange=()=>{advice.hidden=true;updateAuto()};
+  function suggestY(){
+    const result=GateMath.suggestPair({...base,rows:rows()},{
+      x:key(X),y:key(Y),reference:r=>call(r,X),mode:method.value,
+      scale:Y.scale.value,removeZero:el('gateZero').checked
+    });
+    const {positive,negative,n,yes,no,reason}=result;
+    if(!reason){
+      // Y is the only editable axis in a relationship preview. Keep X,
+      // its lock, imported calls, comparison and precision intact.
+      Y.suggestion=null;Y.modified=true;showCut(Y,result.threshold);
+      autoText='Auto preview';update()
+    }
+    const summary=reason||methodNames[result.mode]+' · Y+ in X+ '+pct(yes,positive)+' vs X− '+pct(no,negative);
+    advice.textContent=summary;
+    advice.title=summary+' · '+fmt(n)+' paired cells ('+fmt(positive)+' X+, '+fmt(negative)+' X−)'+
+      (reason?' · No cutoffs changed.':' · X fixed. Review Y before applying.');
+    advice.classList.toggle('warning',!!reason);
+    advice.hidden=false
+  }
   function autoGate(){
+    if(paired()){suggestY();return}
     const bound=el('gateBound');
     if(!bound.value||!bound.checkValidity()){settings.showModal();bound.focus();bound.reportValidity();return}
     const failed=[];

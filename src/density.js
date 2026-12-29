@@ -79,11 +79,20 @@ const Density=(()=>{
     ctx.putImageData(image,0,0);
     return canvas
   }
+  // Densify each interval without moving the five original contour levels.
+  // Doubling the count overlays one extra line between each existing pair.
+  const contourCounts=Object.freeze([5,10,15,20]);
+  function contourLevels(count=10){
+    const anchors=[0,.12,.27,.46,.68,.88], steps=count/5;
+    return Array.from({length:count},(_,index)=>{
+      const i=Math.floor(index/steps),f=(index%steps+1)/steps;
+      return (1-f)*anchors[i]+f*anchors[i+1]
+    })
+  }
   // Marching squares on samples at bin centers. Join crossings shared by
   // adjacent cells before smoothing so each ridge has a continuous stroke.
   // Coordinates stay in story units so camera changes only need a repaint.
-  const contourLevels=Object.freeze([.12,.27,.46,.68,.88]);
-  function contours(values,w,h,width,height,levels=contourLevels){
+  function contours(values,w,h,width,height,levels=contourLevels()){
     const path=new Path2D();
     let peak=0;
     for(const v of values)if(Number.isFinite(v))peak=Math.max(peak,v);
@@ -154,5 +163,5 @@ const Density=(()=>{
     ctx.lineWidth=1.3/scale;ctx.strokeStyle='#fff';ctx.stroke(path);
     ctx.restore()
   }
-  return {render,estimate,contours,stroke,contourLevels}
+  return {render,estimate,contours,stroke,contourLevels,contourCounts}
 })();

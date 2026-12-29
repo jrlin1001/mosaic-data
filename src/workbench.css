@@ -254,3 +254,42 @@
 .tall #controlDivider{right:0;transform:none}
 .tall :is(#countDivider,#plotDivider),.stacked #countDivider{display:none}
 @media(max-width:735px){#plotPanel{--gutter:10px}}
+
+/* A native selector keeps keyboard support and the compact gate toolbar. */
+#gates[data-dim="1"] .ge-method{display:none}
+.ge-method{
+  position:relative;display:inline-flex;align-items:center;gap:4px;height:24px;
+  border:1px solid #3a4650;border-radius:5px;padding:0 6px;background:#1c242e;
+  color:#c9d8e2;font-size:11px;white-space:nowrap;cursor:pointer
+}
+.ge-method:focus-within{outline:2px solid var(--violet)}
+.ge-method:hover{border-color:#668782}
+.ge-method svg{width:12px;height:12px}
+.ge-method select{position:absolute;inset:0;opacity:0;cursor:pointer}
+#gateAdvice{
+  flex:none;font-size:11px;padding:3px 6px;color:#9be9d2;
+  background:#182d2d;border-radius:4px;line-height:1.35;text-align:center
+}
+#gateAdvice.warning{background:#332b20;color:#ffda8b}
+@container controls (max-width:330px){
+  .ge-top{gap:2px}
+  .ge-top #gateAuto{padding-inline:6px}
+  .ge-top .ge-switch button{padding-inline:7px}
+  .ge-top :is(#gateNext,#gatePrev){padding-inline:3px}
+}
+@container controls (max-width:290px){
+  .ge-top .ge-switch button{padding-inline:5px}
+  .ge-top :is(#gateNext,#gatePrev,#gateOptions){padding-inline:2px}
+  .ge-method{padding-inline:3px;gap:1px}
+}
+@container controls (max-width:265px){
+  .ge-top{gap:1px}
+  .ge-top .ge-switch{margin-right:0}
+  .ge-top :is(#gateNext,#gatePrev){padding-inline:0}
+  .ge-top #gateAuto{padding-inline:4px}
+  .ge-method{font-size:10px}
+}
+@container controls (max-width:235px){
+  .ge-method #methodLabel{display:none}
+  .ge-method svg{width:14px}
+}

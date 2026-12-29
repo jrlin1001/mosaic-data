@@ -55,7 +55,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.9.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.0.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -275,7 +275,7 @@ function setTable(t,preferred=''){
   focused=false;reference=null;focusGains.clear();focusIndex=-1;
   filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='ln';plotFitted=true;
   $('plotInk').value='density';$('jetKey').hidden=false;plotCache=null;
-  manager.reset();writer.reset();gateView='gates';previewLayer=null;contours=null;
+  contourCount=10;manager.reset();writer.reset();gateView='gates';previewLayer=null;contours=null;
   table=t;sort=t.key;order=1;only=false;missing.clear();syncAlignment();$('search').value='';
   $('mode').querySelector('[value="center"]').disabled=!t.xy;
   if(!t.xy&&$('mode').value==='center'&&overlay)$('mode').value='outline';
@@ -320,7 +320,7 @@ const editor=gateEditor({el:$,markerColor,onApply:({defs,colorBy})=>manager.appl
   onPreview:updatePreview,onExport:exportAll,onManage:manager.open,onWrite:saveCsv,onError:warn,
   isLocked:manager.isLocked,canReplace:manager.canReplace});
 $('manageGates').onclick=manager.open;
-let gateView='gates',previewLayer=null,contours=null;
+let gateView='gates',previewLayer=null,contours=null,contourCount=10;
 // Focus can use any individual plane, including one outside the current mix.
 // The underlying channel group still drives linked table columns and API state.
 let focused=false,focusIndex=-1,reference=null;
@@ -430,12 +430,23 @@ function updatePreview(p,standard=false){
       }
       const title=x.marker+(y?' × '+y.marker:'');
       if(gateView==='density'&&table.xy){
-        contours=gateContours(table.rows,r=>hasPoint(r)&&category(r)===(y?3:1),pos,image);
         legend.textContent=title+' · '+(y?'Double-positive':'Positive')+' density contours';
-        const levels=uiTag('span',null,'contourKey');
-        levels.innerHTML=icon('contour');
-        levels.append(Density.contourLevels.map(t=>Math.round(t*100)+'%').join(', ')+' of peak density');
-        key.append(levels)
+        const control=uiTag('label',null,'contourKey');
+        control.innerHTML=icon('contour')+'Contours';
+        const select=uiTag('select'),range=uiTag('small');
+        select.id='contourCount';select.setAttribute('aria-label','Tissue contour levels');
+        select.append(...Density.contourCounts.map(n=>new Option(n,n)));
+        select.value=String(contourCount);
+        control.append(select,range);key.append(control);
+        function trace(){
+          const levels=Density.contourLevels(contourCount);
+          contours=gateContours(table.rows,r=>hasPoint(r)&&category(r)===(y?3:1),pos,image,levels);
+          const pct=levels.map(t=>Math.round(t*1000)/10);
+          range.textContent=pct[0]+'–'+pct.at(-1)+'% of peak';
+          control.title=pct.join('%, ')+'% of peak density'
+        }
+        select.onchange=()=>{contourCount=+select.value;trace();invalidateLayers()};
+        trace()
       }else if(gateView==='intensity'){
         const marker=(focused&&y?y:x).marker;
         previewLayer=paletteFor(table,marker);
@@ -822,7 +833,7 @@ $('home').onclick=()=>{if(image)$('waypoint').onchange()};
 // review history and CSV write-back state.
 $('resetView').onclick=()=>{
   if(!image||loading)return;
-  contrast.reset();
+  contrast.reset();contourCount=10;
   document.body.classList.remove('max');
   $('sidebar').hidden=false;
   overview.reset();

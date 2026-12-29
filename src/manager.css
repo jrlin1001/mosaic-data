@@ -29,8 +29,10 @@
 #previewKey span{display:flex;align-items:center;gap:5px}
 #previewKey:not([hidden])~:is(#gradient,#categories){display:none}
 #previewKey .heatbar{flex:1;border-radius:4px;height:6px;background:linear-gradient(90deg,#5167ce,#2ddba4,#fff279)}
-#previewKey .contourKey{grid-column:1/-1;color:#d8dfeb;gap:7px;font-size:11px}
-#previewKey .contourKey svg{width:24px;height:20px;stroke-width:1.3}
+#previewKey .contourKey{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;color:#d8dfeb;gap:6px;font-size:12px}
+#previewKey .contourKey svg{width:20px;height:20px;stroke-width:1.3}
+#contourCount{width:51px;padding:3px 5px;height:26px}
+#previewKey .contourKey small{margin-left:auto;color:var(--dim);font-size:11px}
 /* Gate controls and temporary single-channel rendering. */
 #gateViews{white-space:nowrap}
 #gateViews #gateFocus{gap:5px;padding:0 9px;color:#e8ebf4}

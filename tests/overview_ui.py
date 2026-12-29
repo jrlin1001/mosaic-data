@@ -189,13 +189,27 @@ def check_layers(page, viewer, ids):
     assert page.locator('#previewKey .contourKey').is_visible()
     assert page.locator('#previewKey .heatbar').count() == 0
     assert 'Double-positive density contours' in page.inner_text('#gateLegend')
+    assert page.input_value('#contourCount') == '10'
+    initial_counts = counts(page)
+    scatter = pixels(page, '#gateScatter')
+    shapes = {density['hash']}
+    for n in ('5', '15', '20'):
+        page.select_option('#contourCount', n)
+        shapes.add(sample(contours=True)['hash'])
+    assert len(shapes) == 4
+    assert counts(page) == initial_counts and pixels(page, '#gateScatter') == scatter
+    page.select_option('#contourCount', '10')
+    assert sample(contours=True) == density
     slider('#alpha', 0)
     assert sample() == gray
     slider('#alpha', 70)
     assert sample(contours=True) == density
+    page.select_option('#contourCount', '20')
     page.fill('#cutY', '30')
-    assert sample() == gray
+    assert page.input_value('#contourCount') == '20' and sample() == gray
     page.fill('#cutY', cutoff)
+    assert page.input_value('#contourCount') == '20'
+    page.select_option('#contourCount', '10')
     assert sample(contours=True) == density
     page.click('[data-view="gates"]')
     page.select_option('#gateFilter', 'y')

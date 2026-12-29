@@ -1,10 +1,11 @@
-# Mosaic Data 0.9.0 validation
+# Mosaic Data 1.0.0 validation
 
-## Check the v0.9.0 layout and marker choices
+## Check the v1.0.0 layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
-- `tests/hover_ui.py` follows cell 1520 from tissue to Scatter and 2D Gates and back, including a rotated image at 150% browser display scaling. Verify raw values, ln(x), applied and preview calls, offscreen indicators, unchanged viewport and the previously selected ID.
+- `tests/relationship_ui.py` checks the [two worked examples](demo/README.md#try-2d-auto), fixed X, mismatched direction, a small visible field, independent peaks, undo, API state and every exported row. `tests/gate_math.js` also tests ties, missing values, zero filtering, weak evidence, CyCIF, deterministic paired sampling and order independence within the sample limit. The minimum absolute rate difference for a matching direction is max(0.05, 1.36 × √(1/n₊ + 1/n₋)), with at least 20 observations per reference group. This threshold is a screening heuristic.
+- `tests/hover_ui.py` checks inspector off/on, reload persistence and linked highlighting with the panel hidden. It follows cell 1520 from tissue to Scatter and 2D Gates and back, including a rotated image at 150% browser display scaling. Verify raw values, ln(x), applied and preview calls, offscreen indicators, unchanged viewport and the previously selected ID.
 - `tests/plot_zoom.py` checks cursor-anchored zoom, axis zoom, pan, Fit, swapping, brushing and double-click reset. The tissue camera stays fixed.
 - `tests/viewport_ui.py` independently projects the full-resolution centroids, including a −32° field. It compares local counts, percentages and selected IDs with the plotted values, exercises an empty view and verifies all 10,991 CSV rows after applying a gate locally.
 - `tests/contrast_ui.py` changes display levels by slider and numeric entry on both stories. Check the overview, detail, per-channel settings, auto contrast, group changes, Focus and reset. CSV measurements stay unchanged.
@@ -27,7 +28,7 @@ Run `python tests/focus_ui.py` and `python tests/overview_ui.py` with the depend
 | Press **V** twice to hide and restore the overview | Drag or scroll in the overview. Both panes follow the same focus, mask, gate and selection settings. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
 | Toggle cell and nuclear labels, adjust opacity and edit ECAD | At equal image scale the two canvases match within one channel level, excluding the viewport border. Centroid sizes adjust for the overview. |
 | Enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.441417 | Expect 1,546 (−−), 4,384 (+−), 2,997 (−+) and 2,064 (++) with 18.8% double positive. Toggle **% ⇄ #** to emphasize the counts. |
-| Show **Density** in Focus Y | The white contours match across both tissue views. Opacity zero or an empty gate removes all lines. The grayscale channel stays neutral. At equal scale, fewer than 0.02% of pixels may differ by two or three brightness levels from contour edge smoothing. |
+| Show **Density** in Focus Y | Check 5, 10 (default), 15 and 20 levels. The white contours match across both tissue views. Opacity zero or an empty gate removes all lines. The grayscale channel stays neutral. At equal scale, fewer than 0.02% of pixels may differ by two or three brightness levels from contour edge smoothing. |
 | Inspect the color ramp in 2D Gates and Scatter | Sparse and dense points span blue to red. Switching Scatter to Table color and back keeps the selection. |
 | Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 appears at 7.314 on this shifted scale and 7.313 on the default ln scale. |
 | Choose **ln(x)** for CD45 and ECAD in Scatter | 10,976 pairs plot. The 15 ECAD zeros still participate in gating. |
@@ -54,7 +55,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.9.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.0.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -99,6 +100,7 @@ python tests/gating_v03.py
 python tests/focus_ui.py
 python tests/overview_ui.py
 python tests/hover_ui.py
+python tests/relationship_ui.py
 python tests/plot_zoom.py
 python tests/viewport_ui.py
 python tests/contrast_ui.py
