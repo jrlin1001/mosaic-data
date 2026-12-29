@@ -1,6 +1,6 @@
 # Mosaic Data 1.3.1
 
-[**Interactive v1.3 tutorial**](https://jrlin1001.github.io/mosaic-data/) · Follow Exemplar-001 from tissue to UMAP, select a region and export its cells.
+[**Interactive v1.3 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
 
 View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP and annotations to the tissue](#link-cell-data-and-umap) and [select a region](#select-a-tissue-region). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
