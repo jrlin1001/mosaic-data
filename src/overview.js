@@ -187,7 +187,7 @@ function createPaneLayout(el){
   function layout(usePlot){
     tall=usePlot;
     const mobile=narrow.matches;
-    const tab=!gates.hidden?'gate'+(gates.dataset.dim||1):!el('plotPanel').hidden?'scatter':'cells';
+    const tab=!el('comparePanel').hidden?'compare':!gates.hidden?'gate'+(gates.dataset.dim||1):!el('plotPanel').hidden?'scatter':'cells';
     const two=tab==='gate2',gate=two||tab==='gate1';
     const w=Math.max(1,work.clientWidth),h=work.clientHeight;
     const stacked=!tall&&w<(mobile?608:740);
@@ -202,10 +202,13 @@ function createPaneLayout(el){
       drawer(tab+'Tools','y',two?160:gate?128:94,height,area-180,-1);
       return
     }
-    left('overview','x',Math.max(15,6600/w),23,40,100/w);
+    if(tab==='compare')left('comparison','x',Math.max(18,6600/w),32,52,100/w);
+    else left('overview','x',Math.max(15,6600/w),23,40,100/w);
     // Separate minima keep the field, the plot and the controls usable.
     let min=tab==='scatter'?208:106,initial=clamp(.26*innerHeight,178,275);
-    if(gate&&stacked){
+    if(tab==='compare'){
+      min=250;initial=clamp(.45*innerHeight,330,470)
+    }else if(gate&&stacked){
       min=two?350:314;
       initial=two?clamp(.59*innerHeight,392,472):346
     }else if(gate){
@@ -229,7 +232,7 @@ function createPaneLayout(el){
   }
   // A new tab or a 1D/2D switch can change the controls without resizing #work.
   const observer=new MutationObserver(()=>{if(narrow.matches)sizeSidebar();layout(tall)});
-  for(const node of [gates,el('plotPanel')])observer.observe(node,{attributeFilter:['hidden','data-dim']});
+  for(const node of [gates,el('plotPanel'),el('comparePanel')])observer.observe(node,{attributeFilter:['hidden','data-dim']});
   return {layout,reset(){
     preferences.clear();
     sizeSidebar();

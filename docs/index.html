@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Data integration and gating · Mosaic Data v1.4 tutorial</title>
-  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive 1D and 2D gating, compare automatic cutoffs, review a batch and export calls in Mosaic Data v1.4.0.">
+  <title>Data integration and gating · Mosaic Data v1.5 tutorial</title>
+  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive 1D and 2D gating, compare automatic cutoffs, review a batch and export calls in Mosaic Data v1.5.0.">
   <link rel="icon" href="assets/mosaic.svg">
   <link rel="stylesheet" href="style.css?guide=2">
   <script src="tutorial.js?guide=2" defer></script>
@@ -21,7 +21,7 @@
   <a class="skip" href="#start">Skip to walkthrough</a>
   <header>
     <nav class="wrap" aria-label="Main navigation">
-      <a class="brand" href="#top"><img src="assets/mosaic.svg" alt="" width="34" height="34">Mosaic Data <span>v1.4</span></a>
+      <a class="brand" href="#top"><img src="assets/mosaic.svg" alt="" width="34" height="34">Mosaic Data <span>v1.5</span></a>
       <div class="links">
         <a href="#start">Start</a>
         <a href="#gate-1d">Gating</a>
@@ -38,12 +38,12 @@
     <div class="hero">
       <div class="wrap">
         <div class="intro">
-          <p class="eyebrow">Interactive tutorial · v1.4.0</p>
+          <p class="eyebrow">Interactive tutorial · v1.5.0</p>
           <h1>Data integration <span>and gating</span></h1>
           <p class="lede">Link cell measurements to tissue, set marker cutoffs and check which cells pass both gates. Try it here with 10,991 cells from MCMICRO Exemplar-001.</p>
           <div class="actions">
             <a href="#start" class="button primary">Start tutorial <svg aria-hidden="true" class="down"><use href="#right"/></svg></a>
-            <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.4.0/Mosaic-Data-1.4.0-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
+            <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.5.0/Mosaic-Data-1.5.0-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
           </div>
         </div>
         <div class="practice" role="group" aria-label="Practice a two-marker gate on Exemplar-001">
@@ -90,7 +90,8 @@
             <li><a href="#batch">Record a batch</a></li>
             <li><a href="#gate-range">Fit, Full and CyCIF</a></li>
             <li><a href="#umap">Link gates to UMAP</a></li>
-            <li><a href="#roi">Measure an ROI</a></li>
+            <li><a href="#compare">Compare clusters</a></li>
+            <li><a href="#roi">Compare tissue regions</a></li>
             <li><a href="#export">Save and export</a></li>
           </ol>
           <a href="#your-data">Use your own data</a>
@@ -103,7 +104,7 @@
           <h2>Open the <span style="white-space:nowrap">Exemplar-001</span> demo</h2>
           <p>Start with the bundled demo to follow the same cells from image to table, gate and UMAP. The example cutoffs teach the software. Use your own controls to establish biological thresholds.</p>
           <ol>
-            <li><a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.4.0/Mosaic-Data-1.4.0-Win64.zip">Download Mosaic Data v1.4.0 for Windows x64</a> (41 MB). The ZIP includes Python, both image resolutions, masks, measurements and UMAP coordinates.</li>
+            <li><a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.5.0/Mosaic-Data-1.5.0-Win64.zip">Download Mosaic Data v1.5.0 for Windows x64</a> (41 MB). The ZIP includes Python, both image resolutions, masks, measurements and UMAP coordinates.</li>
             <li>Extract the entire ZIP. Double-click <code>MosaicData.exe</code> and keep the console open while you work. The viewer opens in your browser.</li>
             <li>Start with <strong>Exemplar-001 · 4× preview</strong>. If a different image is open, choose <strong>Files → 4× preview</strong>. Scroll to zoom and drag the tissue to pan.</li>
           </ol>
@@ -115,7 +116,7 @@
           <details>
             <summary>Windows warning or another operating system?</summary>
             <p>The Windows launcher is unsigned. If you see an unknown-publisher warning, keep your security settings enabled and check with your IT team on managed devices.</p>
-            <p>With Python 3.9 or newer, extract the <a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.4.0/Mosaic-Data-1.4.0-Source.zip">source package</a>. Run <code>python bridge.py</code> or <code>python3 bridge.py</code> from the folder containing that file. Keep the terminal open.</p>
+            <p>With Python 3.9 or newer, extract the <a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.5.0/Mosaic-Data-1.5.0-Source.zip">source package</a>. Run <code>python bridge.py</code> or <code>python3 bridge.py</code> from the folder containing that file. Keep the terminal open.</p>
           </details>
         </section>
 
@@ -455,13 +456,34 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           </figure>
           <details>
             <summary>What do the eight groups mean?</summary>
-            <p>The demo uses nine non-DNA markers. UMAP maps the marker profiles into two dimensions. A separate k-means analysis assigned the eight example groups. Tissue position was excluded from both analyses. The groups have no assigned cell types. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/demo/README.md#how-the-demo-embedding-was-made">See the method</a>.</p>
+            <p>The demo uses nine non-DNA markers. UMAP maps the marker profiles into two dimensions. A separate k-means analysis assigned the eight example groups. Tissue position was excluded from both analyses. The groups have no assigned cell types. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/demo/README.md#how-the-demo-embedding-was-made">See the method</a>.</p>
           </details>
         </section>
 
+        <section id="compare">
+          <p class="eyebrow">11 · Compare</p>
+          <h2>Which markers distinguish a group?</h2>
+          <p>Use the 510 double-positive cells from the CD45 × ECAD example. This time we’ll compare the cells in Group 8 with the other double-positive cells.</p>
+          <ol>
+            <li>Join the <a href="#join">demo UMAP and Cluster columns</a> and apply both <a href="#gate-2d">1,500 cutoffs</a>. In the data bar, choose <strong>All cells</strong>, then <strong>Compare</strong>. Keep <strong>Split view</strong> on to see the map next to the tissue.</li>
+            <li>Choose <strong>Group by → Cluster</strong>. Under <strong>Within</strong>, pick <strong>CD45pECADp +</strong> if you saved the combined call. Otherwise select the ++ quadrant in Gates, return to Compare and click <strong>Use selection</strong>. The captured IDs stay fixed while you explore.</li>
+            <li>Click the <strong>ECAD</strong> tile in the <strong>Group 8</strong> row. A highlights 229 cells. Keep <strong>Reference → Rest of scope</strong> for the other 281. Click either colored label to highlight that population on the tissue and UMAP.</li>
+          </ol>
+          <figure>
+            <a class="shot" href="assets/compare.jpg"><img loading="lazy" src="assets/compare.jpg" width="1650" height="950" alt="Exemplar-001 Compare tab with 229 Group 8 cells selected on UMAP and tissue. The ECAD histograms separate the two populations."></a>
+            <figcaption>Median ECAD is 3,120 in Group 8 and 1,823 in the other double-positive cells. The ECAD distributions differ most, followed by SMA and FOXP3.</figcaption>
+          </figure>
+          <h3>Read the distributions</h3>
+          <p>The heatmap shows raw medians and scales color within each marker. Choose <strong>Show → Gate %</strong> for percent positive among known calls. Missing measurements drop out separately for each marker. Hover over a tile to see how many cells contributed.</p>
+          <p>Click <strong>SMA</strong> in <strong>Marker rank</strong>. Each histogram shows the percentage of that group’s measured cells in each bin. Continuous values use a signed natural log, sign(x) × ln(1 + |x|). <strong>Fit</strong> spans both groups and <strong>Full</strong> spans the slide. The KS distance is the largest gap between cumulative distributions on the original values. It ranges from 0 to 1. A higher number means greater separation. This descriptive ranking does not establish a cell type.</p>
+          <p>Choose a specific row under <strong>Reference</strong> for a direct comparison. <strong>Pin A as B</strong> holds those IDs while you change groups. <strong>Summary CSV</strong> exports the heatmap and statistics for the active comparison.</p>
+          <h3>Give clusters a name</h3>
+          <p>Choose <strong>Annotate</strong> and enter a label beside a cluster. To combine several groups, give them the same label. Leave other rows blank to keep their original names. <strong>Apply labels</strong> adds a session column such as <code>ClusterAnnotation</code> and preserves <code>Cluster</code>. Labels apply across the slide, including cells outside the current scope. Use <strong>Export CSV</strong> in the dialog to keep the labels and cell IDs. Reopen the dialog to edit or clear them.</p>
+        </section>
+
         <section id="roi">
-          <p class="eyebrow">11 · Region of interest</p>
-          <h2>Draw a region of interest</h2>
+          <p class="eyebrow">12 · Regions of interest</p>
+          <h2>Compare regions on the tissue</h2>
           <p>Now start on the tissue. Which marker profiles occur in one small region?</p>
           <ol>
             <li>Click <strong>ROI</strong> above the image. Place at least three corners around the area you want to study. Keep the edges from crossing.</li>
@@ -477,11 +499,16 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
             <a class="shot" href="assets/roi.jpg"><img loading="lazy" src="assets/roi.jpg" width="1320" height="744" alt="Polygon on the tissue selecting 112 cells. Group 1 accounts for 58.9% of the region."></a>
             <figcaption>The example region contains 112 cells in 0.01172 mm². Group 1 is the largest group at 58.9%.</figcaption>
           </figure>
-          <p>Use <kbd>Backspace</kbd> to undo a corner and <kbd>Esc</kbd> to cancel. Hold <kbd>Shift</kbd> as you finish to add the cells to a selection. The summary always describes the polygon alone. Only one polygon is kept at a time.</p>
+          <p>Use <kbd>Backspace</kbd> to undo a corner and <kbd>Esc</kbd> to cancel. Hold <kbd>Shift</kbd> as you finish to add the cells to a selection. The summary describes the active polygon.</p>
+          <ol>
+            <li>Draw another polygon. Choose <strong>ROIs (2)</strong>, rename the regions and check the ones you want to study. Click <strong>Compare</strong>. Each checked region has its own heatmap row.</li>
+            <li>Click a marker in the first row. Choose the second region as <strong>Reference</strong>. Shared cells contribute once to each region. The shared count tells you how much they overlap.</li>
+            <li>To export the combined cells once, open <strong>ROIs</strong> and choose <strong>Select union</strong>, then <strong>CSV</strong>. Choose <strong>Membership CSV</strong> to keep separate 0/1 columns for the checked regions. The outlines last for this session. Save membership before closing or replacing the table.</li>
+          </ol>
         </section>
 
         <section id="export">
-          <p class="eyebrow">12 · Output files</p>
+          <p class="eyebrow">13 · Output files</p>
           <h2>Save thresholds or export cell calls</h2>
           <p><strong>For repeatable gates</strong>, choose <strong>Gate manager → Apply gates → Save gates.json</strong>. To share a record-only review, use <strong>Record only → Save gateTable.csv</strong> or <strong>Save gateTable.xlsx</strong>. These files contain thresholds. Cell-level results need a separate export.</p>
           <p>New gate columns appear at the end of the table. Updating a gate keeps its column in place. Existing pair rules remain available. Leave <strong>Save ++</strong> clear to avoid creating a new combined column.</p>
@@ -495,7 +522,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           <details>
             <summary>How do I write calls back to my quantification CSV?</summary>
             <p>Use a writable local table without an attachment. In <strong>Apply gates</strong> mode, apply your rules, then click <strong>Save CSV</strong> or press <kbd>Ctrl</kbd> + <kbd>S</kbd>. Review the Add, Replace and Keep on disk lists. <strong>Save As</strong> or the download button labeled <strong>All cells</strong> makes a separate copy. The bundled demos use copies.</p>
-            <p>If you opened a local file via Files in Chrome or Edge, choose <strong>Choose folder &amp; update</strong> and select its containing folder. If you launched with a writable table path, choose <strong>Update CSV</strong>. The viewer checks the table and creates a <code>.bak</code> backup beside the original. Reapply dependent pairs after changing their inputs. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/README.md#save-calls-to-your-csv">Try this on a working copy</a>.</p>
+            <p>If you opened a local file via Files in Chrome or Edge, choose <strong>Choose folder &amp; update</strong> and select its containing folder. If you launched with a writable table path, choose <strong>Update CSV</strong>. The viewer checks the table and creates a <code>.bak</code> backup beside the original. Reapply dependent pairs after changing their inputs. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/README.md#save-calls-to-your-csv">Try this on a working copy</a>.</p>
             <p>In <strong>Record only</strong>, Ctrl + S downloads the gate table instead. Always check the active mode before saving.</p>
           </details>
         </section>
@@ -515,14 +542,14 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
             <p>A 4× preview can use the original masks and measurements. The demo pairs a 628 × 785 image with 2,511 × 3,139 labels. To compare the same gate on the full story, save its JSON, open <strong>Files → Exemplar-001</strong>, then load the rules.</p>
           </details>
           <div class="sample">
-            <div><strong>Exemplar-001-umap.csv</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/demo/Exemplar-001-umap.csv">View full table <svg aria-hidden="true"><use href="#external"/></svg></a></div>
+            <div><strong>Exemplar-001-umap.csv</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/demo/Exemplar-001-umap.csv">View full table <svg aria-hidden="true"><use href="#external"/></svg></a></div>
             <pre>CellID,UMAP1,UMAP2,Cluster
 1,-3.031552,-1.579097,Group 8
 2,-9.733261,-1.950500,Group 4
 3,-6.820908,1.689315,Group 2</pre>
           </div>
           <p>For a separate file, choose <strong>Add data → Choose CSV / TSV</strong>. Select the matching slide if the table contains <code>slideName</code>. Check the ID matches and add your columns. You can attach one table to one slide at a time.</p>
-          <p>For a lower-resolution image of the same field, leave <strong>Mask bounds</strong> empty. For a crop, enter <code>x y width height</code> in full-resolution mask pixels. Check alignment at several distant boundaries. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/README.md#open-your-own-files">See supported files and alignment</a>.</p>
+          <p>For a lower-resolution image of the same field, leave <strong>Mask bounds</strong> empty. For a crop, enter <code>x y width height</code> in full-resolution mask pixels. Check alignment at several distant boundaries. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/README.md#open-your-own-files">See supported files and alignment</a>.</p>
         </section>
 
         <section id="help">
@@ -551,14 +578,14 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           </details>
           <details>
             <summary>Can I retrieve gated cells in MATLAB, Python or R?</summary>
-            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/R/README.md">R</a>.</p>
+            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/R/README.md">R</a>.</p>
             <p>Choose a quadrant, a UMAP group or a tissue region. The connected client reads the same selected cell IDs. Match these to <code>CellID</code> in your analysis table.</p>
             <dl class="terms">
               <dt>MATLAB</dt><dd><code>ids = viewSession.getSelection()</code></dd>
               <dt>Python</dt><dd><code>ids = v.get_selection()</code></dd>
               <dt>R</dt><dd><code>ids &lt;- v$getSelection()</code></dd>
             </dl>
-            <p>When defining a gate from code, check the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/API.md#single-and-paired-gates">API rule format</a>. A standard API rule uses the raw intensity <strong>1500</strong> for the CD45 example. The viewer displays <strong>7.31322</strong>. The CyCIF API rule takes a natural log and uses strict comparison.</p>
+            <p>When defining a gate from code, check the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/API.md#single-and-paired-gates">API rule format</a>. A standard API rule uses the raw intensity <strong>1500</strong> for the CD45 example. The viewer displays <strong>7.31322</strong>. The CyCIF API rule takes a natural log and uses strict comparison.</p>
           </details>
           <details>
             <summary>Which keyboard shortcuts are useful?</summary>
@@ -580,7 +607,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
   </main>
   <footer>
     <div class="wrap">
-      <div><a href="https://github.com/jrlin1001/mosaic-data/releases/tag/v1.4.0">Mosaic Data v1.4.0</a> <span>·</span> <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.4.0/demo/README.md#sources-and-method">MCMICRO Exemplar-001 data &amp; methods</a></div>
+      <div><a href="https://github.com/jrlin1001/mosaic-data/releases/tag/v1.5.0">Mosaic Data v1.5.0</a> <span>·</span> <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/demo/README.md#sources-and-method">MCMICRO Exemplar-001 data &amp; methods</a></div>
       <a href="#top">Back to top ↑</a>
     </div>
   </footer>

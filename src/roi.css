@@ -1,11 +1,16 @@
 /* Keep a single ROI tool next to the inspector. Its summary is contextual. */
 .stage #roiButton[aria-pressed=true]{background:#443d2b;color:var(--yellow)}
-.stage #roiPanel{top:60px;left:15px;max-width:min(245px,95%);border-color:#ffe68855;padding:5px 7px}
+.stage #roiPanel{top:60px;left:15px;max-width:min(245px,95%);border-color:color-mix(in srgb,var(--roi,var(--yellow)) 45%,transparent);padding:5px 7px}
 #roiPanel>div{min-width:0}
 #roiPanel>div>div{display:flex;justify-content:space-between;gap:3px;align-items:center}
 #roiPanel button{height:23px;font-size:11px;padding:0 5px;min-width:22px}
-#roiSummary #roiSelect{color:var(--yellow);font-size:12px;font-weight:700;padding-left:3px}
+#roiSummary{max-width:100%}
+#roiSummary #roiSelect{color:var(--roi,var(--yellow));font-size:12px;font-weight:700;padding-left:3px;display:block;overflow:hidden;text-overflow:ellipsis;text-align:left}
 #roiSummary #roiClear{font-size:17px}
+#roiSummary .roiTools{margin-top:4px;gap:6px}
+#roiSummary .roiTools button{flex:1;background:#252b39;color:#d8dcef;border:1px solid #3a4052}
+#roiSummary .roiTools #roiCompare{color:#d3c5ff;background:#332d4e}
+#roiSummary .roiTools button:hover:not(:disabled){border-color:#b9a6ff}
 #roiPanel small{display:block;padding:0 3px;color:#d1d6e5;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #roiArea{margin:2px 0}
 #roiHint{margin:2px 0 5px}
@@ -28,3 +33,16 @@
 @container(max-width:284px){
   .stage .zoom :is(.pipe,#home){display:none}
 }
+#roiManager{width:480px;max-width:94vw;padding:18px}
+#roiManager p,#roiManager label{font-size:12px;color:#cbd1df}
+#roiManager label{display:flex;align-items:center;gap:6px}
+#roiList{max-height:42vh;overflow:auto;scrollbar-width:thin}
+.roiItem{display:grid;grid-template-columns:17px minmax(0,1fr) 94px 28px;align-items:center;gap:6px;padding:3px 0}
+#roiManager input[type=checkbox]{accent-color:var(--roi,var(--violet));margin:0}
+.roiItem input[type=text]{width:100%;height:28px;border-left:4px solid var(--roi)}
+.roiItem button{font-size:12px;height:28px;padding:0 5px;color:var(--roi);background:#292d3a}
+.roiItem button:last-child{color:var(--dim);font-size:18px}
+#roiManager .roiActions{flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#roiManager .roiActions button{font-size:12px}
+#roiManager #roiMembership{margin-right:auto}
+@media(max-width:450px){#roiManager{padding:12px}#roiManager .roiActions button{font-size:11px;padding:0 6px}}

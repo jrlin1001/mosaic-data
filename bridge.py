@@ -17,13 +17,14 @@ from urllib.parse import urlsplit, parse_qs
 import writeback
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.4.0'
+VERSION = '1.5.0'
 TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
 ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'overview.js', 'density.js', 'mask-reader.js',
     'sources.js', 'contrast.js', 'contrast.css', 'hover.js', 'hover.css', 'plot-nav.css',
+    'compare.js', 'compare-stats.js', 'compare.css', 'annotations.js', 'annotations.css',
     'join.js', 'join.css', 'roi.js', 'roi.css', 'embedding.js', 'analysis.css',
     'style.css', '400Regular.woff', '700Bold.woff',
     'workbench.js', 'workbench.css', 'gate-ledger.js', 'gate-book.js', 'gate-records.js', 'manager.js', 'manager.css', 'csv.js', 'gate-math.js',

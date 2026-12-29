@@ -50,17 +50,23 @@ A script can also launch and own a session. Closing an attached handle detaches 
 
 ## Linked data, UMAP, t-SNE and ROI selections
 
-The existing MATLAB, Python and R clients read polygon, UMAP and t-SNE selections through the same `ids` field and selection endpoint. Selecting IDs from a script also highlights those cells on the tissue and any plotted points. The polygon itself stays in the browser.
+The MATLAB, Python and R clients read selections from Compare, tissue regions, UMAP and t-SNE through the same `ids` field and selection endpoint. Selecting IDs from a script also highlights those cells on the tissue and any plotted points.
 
-| Read-only state field | Example after attaching the bundled UMAP |
+| Read-only state field | Example after attaching the bundled UMAP, drawing a region and labeling clusters |
 | --- | --- |
 | `state.dataset.joined` | `{"columns":["UMAP1","UMAP2","Cluster"],"matched":10991,"missing":0,"extra":0}` |
 | `state.dataset.umap` | `["UMAP1","UMAP2"]` |
 | `state.dataset.tsne` | `null` |
+| `state.dataset.rois` | `[{"key":"roi-1","name":"Core","count":48,"checked":true,"area":1200}]` |
+| `state.dataset.clusterAnnotation` | `{"source":"Cluster","column":"ClusterAnnotation","labels":2}` |
 
 The join summary counts matching IDs, base cells without a match and extra IDs in the chosen slide. It is `null` without an attachment. Each map field lists its detected numeric coordinates or `null` if the pair is unavailable, regardless of the active tab. Both methods support 1/2, 0/1 or X/Y suffixes, for example `UMAP1/UMAP2`, `t-SNE_0/t-SNE_1` and `X_tsne_X/X_tsne_Y`. Send precomputed coordinates.
 
-To provide an embedding from a script, include the coordinates and annotations in the full measurement table. The [Add data](README.md#link-cell-data-and-umap) join runs in the viewer. Use `colorBy` with the exact added field name, for example `Cluster`. Export a merged CSV before replacing the table or closing the session. A table replacement clears the attachment and polygon. Direct CSV updates are disabled while data is attached.
+`rois` lists all completed regions, or `[]` when none exist. Each region has a session key that survives renaming, a membership count, a checkbox state and an area in **square story pixels**. The same tissue area spans fewer story pixels in the 4× preview. Overlaps count in each region. In **ROIs**, choose **Select union** to read the distinct IDs across checked regions through the selection endpoint. **Membership CSV** exports all memberships for the checked regions. Polygon vertices remain in the browser.
+
+`clusterAnnotation` is `null` until the user applies [cluster labels](README.md#compare-regions-and-clusters). `labels` counts renamed source groups, so assigning two clusters the same name counts as two edits. Use `column` as the exact `colorBy` name. The viewer chooses a free name if the table already contains `ClusterAnnotation`. Use **Annotate → Export CSV** for the cell-level mapping. These state fields are read-only in API v1.
+
+To provide an embedding from a script, include the coordinates and annotations in the full measurement table. The [Add data](README.md#link-cell-data-and-umap) join runs in the viewer. Use `colorBy` with the exact added field name, for example `Cluster`. Export a merged CSV before replacing the table or closing the session. A table replacement clears the attachment, regions and session labels. Direct CSV updates are disabled while data is attached.
 
 ## Gate commands
 
@@ -111,7 +117,7 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The v1.4.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+The v1.5.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
 
 The inspector toggle, contour level count, scatter zoom, visible-cell filter and contrast controls are browser display settings. Compare, resampling scores, odds ratios and automatic fitting run in the viewer. Conditional peak estimates Y inside X+ and uses the existing AND pair for the child population. A saved gate stores the resulting threshold. Changing X after estimation updates pair membership and leaves the Y cutoff fixed until another estimate or manual edit. The API receives the usual single-marker and optional pair rules only after Apply gates. The v1 schema and threshold units are unchanged. Hover leaves `ids` and `viewport` unchanged. The visible-cell filter uses the registered centroid and the actual rotated detail viewport. Applied rules, API gate counts and CSV writes cover the full table. Use `ids` to read a local population selected with a gate card.
 
@@ -220,7 +226,10 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/data.js | Bounds and coordinate transforms, table parsing and palettes. |
 | src/join.js | Preview matches, choose fields and attach one table by slide and cell ID. |
 | src/embedding.js | Detect UMAP and t-SNE axes, set their linear range and choose an annotation. |
-| src/roi.js | Draw a polygon, select registered centroids and summarize the region. |
+| src/roi.js | Draw and name regions, select registered centroids, summarize regions and export memberships. |
+| src/compare.js | Link heatmap groups and markers to the selection, histogram and ranking. |
+| src/compare-stats.js | Compute marker medians, positive fractions, histogram bins and KS distances. |
+| src/annotations.js | Edit cluster labels, add a session column and export cell-level labels. |
 | src/overview.js | Synchronized whole-image view and detail locator. The two image panes share the same display settings and ID selection. |
 | src/hover.js | Linked cursor, spatial lookup of displayed scatter points and floating cell inspector. |
 | src/contrast.js | Per-channel contrast controls and display settings shared by detail, overview and Focus. |

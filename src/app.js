@@ -40,7 +40,7 @@ let z=1,cx=0,cy=0,angle=0,fx=1,fy=1,drag=null,brush=null,points=[],plotFrame=0,f
 let storyGroup=0,autoRGB=true,gateMix=null;
 let image,g,overlay,overviewMask,openingView,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
 let baseTable=GateData.source(table,[]),linkGroup=true,matched={cols:[],links:[],unmatched:[]},shown=table.cols,gating=false;
-let joined=null,mapOpen=false,mapPairs={},scatterSettings=null;
+let joined=null,comparing=false,mapOpen=false,mapPairs={},scatterSettings=null;
 const mapKind=$('mapKind'),mapAxes=()=>mapPairs[mapKind.value];
 let revision=0,loading=false,stopped=false,lastError='',lastMissing='',toastTimer,reportTimer,clickCount=0,hoverCount=0;
 const missing=new Set(), one=()=>selected.size===1?table.index.get(selected.values().next().value):null;
@@ -59,7 +59,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.4.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.5.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -285,8 +285,8 @@ function countMode(counts){
 }
 $('gateCountMode').onclick=()=>countMode($('gates').dataset.primary!=='counts');
 function setTable(t,preferred=''){
-  roi.reset();join.reset();joined=null;scatterSettings=null;
-  if(mapOpen)panel(false);
+  if(mapOpen||comparing)panel(false);
+  roi.reset();join.reset();annotations.reset();compare.reset();joined=null;scatterSettings=null;
   $('joinData').disabled=!t.rows.length;
   resetPlotZoom();resetScope(t);
   countMode(false);
@@ -329,10 +329,14 @@ function attachData(result){
   }
   const before=result?$('color').value:joined.color;
   const target=result?Embedding.annotation(candidate,result.columns):before;
+  const mapping=annotations.state();
+  const decorated=annotations.decorate(derived);
+  if(mapping&&!candidate.cols.includes(mapping.source))annotations.reset();
   joined=result?{...result,source,color:before}:null;
   cellHover.clear();
-  if(mapOpen)panel(false);
-  baseTable=candidate;table=derived;manager.rebind();
+  if(mapOpen||comparing)panel(false);
+  compare.reset();
+  baseTable=candidate;table=decorated;manager.rebind();
   bindData(target??before,{rules:true});
   if(result){
     const added=Object.keys(mapPairs).find(method=>mapPairs[method]?.some(k=>result.columns.includes(k)));
@@ -366,7 +370,7 @@ function openRule(d){
   else editor.focus(d.marker)
 }
 function renderRules(defs,color){
-  const next=GateData.derive(baseTable,defs);
+  const next=annotations.decorate(GateData.derive(baseTable,defs));
   cfg.demoGate=null;lastError='';table=next;
   bindData(color??$('color').value,{rules:true});
   if(color&&table.cols.includes(color))brighten(color)
@@ -594,7 +598,7 @@ function bindPlots(markers,reset){
   mapKind.replaceChildren(...available.map(method=>new Option(Embedding.labels[method],method)));
   if(!reset&&available.includes(previous))mapKind.value=previous;
   mapKind.disabled=available.length<2;
-  $('umapTab').disabled=!table.rows.length;
+  $('compareTab').disabled=$('umapTab').disabled=!table.rows.length;
   $('umapTab').title=available.length?'View '+available.map(k=>Embedding.labels[k]).join(' or ')+' linked to tissue':
     'Add precomputed UMAP or t-SNE coordinates by cell ID';
   if(mapOpen&&!available.length)plotMode(false);
@@ -627,7 +631,7 @@ function bindData(preferred,{reset=false,rules=false}={}){
   const hint=$('linkHint');
   hint.hidden=!linkGroup||!table.rows.length||(!matched.unmatched.length&&follows);
   hint.textContent=matched.unmatched.length?(follows?'Unmatched · ':'All columns · no match for ')+matched.unmatched.join(', '):'All columns · no channels enabled';
-  const visibleCols=new Set([table.key,...(joined?.columns||[]),...matched.cols,table.xi,table.yi,'Area']);
+  const visibleCols=new Set([table.key,annotations.state()?.column,...(joined?.columns||[]),...matched.cols,table.xi,table.yi,'Area']);
   shown=follows?table.cols.filter(k=>visibleCols.has(k)):table.cols;
   if(!shown.includes(sort)){sort=table.key;order=1}
   const all=GateData.markers(baseTable);
@@ -937,11 +941,29 @@ const roi=createRoi({
   el:$,field,pointAt,toast,clearHover:()=>cellHover.clear(),
   get:()=>({table,g,image,raw,selected,visible,palette,color:$('color').value}),
   redraw(changed){if(changed)overview.invalidate();redraw()},
+  onChange(){if(comparing)compare.refresh(true);reportSoon()},
+  onCompare:()=>panel(false,false,false,true,true),
   onSelect(ids,add){
     if(!add)selected.clear();
     for(const id of ids)selected.add(id);
     only=false;clickCount++;$('search').value='';setOn($('raw'),raw=false);refresh()
   }
+});
+const annotations=createAnnotations({
+  el:$,get:()=>({table}),toast,
+  onApply(source){
+    const column=annotations.state()?.column||source;
+    table=annotations.decorate(GateData.derive(baseTable,table.defs));
+    if(updateRegion(transform()))editor.setSubset(region);
+    bindData(column);
+    compare.setGroup(column);
+    if(column&&table.cols.includes(column))brighten(column)
+  }
+});
+const compare=createCompare({
+  el:$,toast,onSelect:pickGate,onAnnotate:annotations.open,
+  get:()=>({table,rows:analysisRows(),selected,rois:roi.list(),checked:roi.checked(),
+    annotation:annotations.state(),axes:editor.axes()})
 });
 field.onpointermove=e=>{
   if(!image)return;
@@ -1049,6 +1071,7 @@ function inspect(){
 // Render only a window of the table. One ordered ID set links all three views.
 let previous=-1,prevEnd=-1;
 function refreshRows(){
+  if(comparing)compare.refresh();
   const q=$('search').value.trim();
   plotCache=null;
   activeRows=analysisRows().filter(r=>(!only||selected.has(idOf(r)))&&String(idOf(r)).includes(q));
@@ -1216,7 +1239,7 @@ function scatterScale(marker,scale,tickCount,axis,domain){
 // Existing canvases and their pointer handlers stay mounted in either layout.
 function layoutPlots(){
  const work=$('work'),drawer=$('drawer');
- const tall=(scatter||gating)&&!drawer.hidden&&!drawer.classList.contains('shut')&&
+ const tall=!comparing&&(scatter||gating)&&!drawer.hidden&&!drawer.classList.contains('shut')&&
    !document.body.classList.contains('max')&&work.clientWidth>=740&&work.clientHeight>=530;
  work.classList.toggle('tall',tall);
  overview.layout(tall)
@@ -1253,22 +1276,32 @@ function plotMode(next){
   $('jetKey').hidden=ink.value!=='density';
   configurePlot()
 }
-function panel(showPlot,showGates=false,showMap=false){
+function panel(showPlot,showGates=false,showMap=false,showCompare=false,useRois=false){
+ comparing=showCompare;
+ if(comparing)showPlot=showMap=!!mapAxes();
  plotMode(showMap);
+ const beside=comparing&&showMap;
+ $('work').classList.toggle('comparing',comparing);
+ $('comparePanel').hidden=!comparing;
+ $('overviewFrame').hidden=beside;
+ const holder=$(beside?'overviewPanel':'drawer');
+ if($('plotPanel').parentElement!==holder)holder.append($('plotPanel'));
  cellHover.clear();
  if(!showPlot){clearTimeout(plotClick);brush=null;setPan(false)}
  scatter=showPlot;gating=showGates;togglePanel(true);
  $('drawer').classList.toggle('editing',gating);
- $('sheet').hidden=scatter||gating;$('plotPanel').hidden=!scatter;$('gates').hidden=!gating;
- for(const [id,on] of [['plotTab',scatter&&!mapOpen],['umapTab',mapOpen],['gateTab',gating],['gridTab',!scatter&&!gating]]){
+ $('sheet').hidden=scatter||gating||comparing;$('plotPanel').hidden=!scatter;$('gates').hidden=!gating;
+ for(const [id,on] of [['plotTab',scatter&&!mapOpen],['umapTab',mapOpen&&!comparing],['gateTab',gating],['compareTab',comparing],['gridTab',!scatter&&!gating&&!comparing]]){
    $(id).classList.toggle('active',on);setOn($(id),on)
  }
  editor.setActive(gating);
  if(!gating){gateView='gates';updatePreview(null)}
+ if(comparing)compare.open(useRois);
  if(scatter)schedulePlot();else if(gating)editor.draw();else refresh(one()?idOf(one()):null)
 }
 $('gridTab').onclick=()=>panel(false);$('plotTab').onclick=()=>panel(true);
 $('gateTab').onclick=()=>panel(false,true);
+$('compareTab').onclick=()=>panel(false,false,false,true);
 $('umapTab').onclick=()=>{
   if(!mapAxes())return join.open({embedding:true});
   panel(true,false,true);
@@ -1446,7 +1479,8 @@ function stateReport(){
     })):null,
     focusChannel:focused?image.channels[focusIndex].name:null,splitView:overview.visible(),sidebarVisible:$('toggleSidebar').getAttribute('aria-expanded')==='true',
     joined:joined?{columns:joined.columns,matched:joined.matched,missing:joined.missing,extra:joined.extra}:null,
-    umap:mapPairs.umap,tsne:mapPairs.tsne,
+    umap:mapPairs.umap,tsne:mapPairs.tsne,clusterAnnotation:annotations.state(),
+    rois:roi.list().map(({key,name,ids,checked,area})=>({key,name,count:ids.length,checked,area})),
     written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
@@ -1477,7 +1511,8 @@ async function apply(cmd,restoreDemo=false){
     // A replacement table can inherit user rules, never the preview's sample cutoff.
     const defs=cmd.gates??GateData.compatible(src,table.defs.filter(d=>!cfg.demoGate||d.marker!==cfg.demoGate.marker));
     dropped=!cmd.gates&&defs.length!==table.defs.length;
-    next=GateData.derive(src,defs)
+    next=GateData.derive(src,defs);
+    if(!cmd.tableRevision)next=annotations.decorate(next)
   }
   let nextIDs=cmd.ids;
   if(cmd.selectGate!=null)nextIDs=GateData.select(next,cmd.selectGate);

@@ -59,7 +59,7 @@ jump.onchange = () => {
 };
 jump.parentElement.hidden = false;
 const group = {join:'start', 'gate-2d':'gate-1d', 'tissue-check':'gate-1d', auto:'gate-1d',
-  manager:'gate-1d', 'gate-range':'batch', roi:'umap', 'your-data':'help'};
+  manager:'gate-1d', 'gate-range':'batch', compare:'umap', roi:'umap', 'your-data':'help'};
 let current;
 function updateOutline() {
   let id = sections[0].id;
