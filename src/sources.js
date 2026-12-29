@@ -249,6 +249,7 @@
     const ppm = Number(d.PixelsPerMicron);
     const source = {title:String(d.Title || titleOf(file)), format:'Mosaic', width,height,channels,groups,waypoints,start,
       mpp:ppm > 0 && Number.isFinite(ppm) ? 1/ppm : 0, region, downsample:downsample > 0 && Number.isFinite(downsample) ? downsample : null};
+    if(typeof RoiStory!=='undefined')source.storyRois=RoiStory.read(d,height);
     return render(source, tw, th, max, async (i,z,x,y) => {
       const load = tiles.get(path(channels[i].folder, z+'_'+x+'_'+y));
       check(load, 'Story tile unavailable.');

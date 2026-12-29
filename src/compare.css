@@ -29,7 +29,7 @@
 .cmp-scale{width:49px;height:6px;background:linear-gradient(to right,#1f2939,#74ebcb);border-radius:4px}
 #cmpSize{color:var(--green)}
 #cmpMatrix,#cmpRank{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;overscroll-behavior:contain}
-#cmpMatrix{--name:128px;border-radius:6px;background:#0b0e15;padding:2px}
+#cmpMatrix{--name:144px;border-radius:6px;background:#0b0e15;padding:2px}
 .cmp-head,.cmp-row{display:grid;min-width:calc(var(--name) + var(--columns) * 53px);grid-template-columns:var(--name) repeat(var(--columns),minmax(51px,1fr));gap:2px;margin-bottom:2px}
 .cmp-head{position:sticky;top:0;z-index:2}
 #cmpMatrix button{border-radius:3px;height:23px;padding:0 4px;color:#d4deee;display:block;text-overflow:ellipsis;overflow:hidden;background:#1a1e2b}

@@ -46,3 +46,35 @@
 #roiManager .roiActions button{font-size:12px}
 #roiManager #roiMembership{margin-right:auto}
 @media(max-width:450px){#roiManager{padding:12px}#roiManager .roiActions button{font-size:11px;padding:0 6px}}
+/* Keep the drawing gesture separate from file exchange. */
+.stage .tools #roiMenu{padding:0;width:19px;min-width:19px;margin-left:-5px}
+.stage #roiMenu svg{width:14px}
+#roiManager{width:min(800px,95vw);max-width:95vw}
+#roiManager .roiBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+#roiManager .roiBar label{margin:0}
+#roiManager .roiBar :is(button,select){height:29px;font-size:12px;width:auto;padding:0 8px}
+#roiManager .roiBar button{color:#d9d0ff;border-color:#4a4563;background:#302c45}
+#roiManager .roiBar #roiSave{background:#1e3a38;color:#94efd9;border-color:#315853}
+#roiManager #roiStatus{color:var(--green);margin:5px 0}
+#roiManager #roiStatus.error{color:#ff9caa}
+#roiList{max-height:39vh}
+#roiManager .roiColumns,#roiManager .roiItem{display:grid;grid-template-columns:18px 20px minmax(147px,1.4fr) repeat(2,minmax(95px,1fr)) 85px 28px 25px;gap:6px;min-width:565px}
+#roiManager .roiColumns{position:sticky;top:0;z-index:1;padding:3px 0;background:#252935;color:#c6cede;font-size:11px}
+.roiColumns span:first-child{grid-column:3}
+.roiColumns span:last-child{text-align:center}
+#roiManager .roiItem input:not([type=checkbox]){min-width:0;width:100%;height:27px;font-size:12px;padding:0 6px}
+#roiManager .roiItem input[type=color]{padding:0;cursor:pointer;border:none;background:none}
+#roiManager .roiItem input[type=search]{background:#222633}
+#roiManager .roiItem small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#aab3c8}
+#roiManager .roiItem>div{min-width:0}
+#roiManager .roiItem{border-bottom:1px solid #323644;padding:5px 0}
+#roiManager .roiItem button:nth-last-child(2){font-size:18px;color:#e5e8fa}
+#roiManager #roiPrivacy{display:block;font-size:11px;margin:7px 0 12px}
+#roiManager #roiAnalyze{color:#94eee0;background:#233c3d}
+#roiManager :is(input,button):focus-visible{outline:2px solid var(--violet)}
+@container (max-width:650px){
+  .stage .tools #roiMenu{margin-left:0}
+  .stage #roiButton span{display:none}
+}
+#tabs #cellScope.roi-scope{width:auto;padding-inline:5px}
+#tabs #cellScope.roi-scope span{display:inline;font-size:11px}

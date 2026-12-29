@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, parse_qs
 import writeback
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.5.0'
+VERSION = '1.6.0'
 TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
@@ -25,10 +25,12 @@ ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'overview.js', 'density.js', 'mask-reader.js',
     'sources.js', 'contrast.js', 'contrast.css', 'hover.js', 'hover.css', 'plot-nav.css',
     'compare.js', 'compare-stats.js', 'compare.css', 'annotations.js', 'annotations.css',
+    'roi-story.js', 'roi-exchange.js', 'roi-geometry.js',
     'join.js', 'join.css', 'roi.js', 'roi.css', 'embedding.js', 'analysis.css',
     'style.css', '400Regular.woff', '700Bold.woff',
     'workbench.js', 'workbench.css', 'gate-ledger.js', 'gate-book.js', 'gate-records.js', 'manager.js', 'manager.css', 'csv.js', 'gate-math.js',
     'gate-mixture.js', 'gate-analysis.js', 'gate-compare.js')}
+ASSETS['Exemplar-001-rois.geojson'] = ROOT / 'demo' / 'Exemplar-001-rois.geojson'
 ASSETS['Exemplar-001-umap.csv'] = ROOT / 'demo' / 'Exemplar-001-umap.csv'
 ASSETS['codecs.js'] = ROOT / 'vendor/mosaic/codecs.js'
 
@@ -42,6 +44,14 @@ def sample(small=False, synthetic=False):
     return dict(story=base / ('Exemplar-001-4x.html' if small else 'Exemplar-001.html'),
                 mask=base / 'cell.ome.tif', nuclei=base / 'nuclei.ome.tif',
                 table=base / 'quantification.csv')
+
+
+def roi_sample():
+    files = sample(small=True)
+    annotated = ROOT / 'demo' / 'Exemplar-001-4x-ROIs.html'
+    if annotated.is_file():
+        files['story'] = annotated
+    return files
 
 
 def require(ok, message):
@@ -164,7 +174,7 @@ class Session:
         if self.files == sample(synthetic=True):
             self.settings['synthetic'] = True
         if (self.files.get('table') == sample()['table'] and
-                self.files['story'] in (sample()['story'], sample(True)['story'])):
+                self.files['story'] in (sample()['story'], sample(True)['story'], roi_sample()['story'])):
             self.settings['exemplar'] = True
         if config.get('preview') and self.files == sample(small=True):
             self.settings['demoGate'] = PREVIEW_GATE
@@ -356,11 +366,11 @@ class Handler(BaseHTTPRequestHandler):
                     same=str(rev)==parse_qs(url.query).get('after',[None])[0]
                     result=dict(revision=rev,command={} if same else dict(s.pending))
             return self.reply(result)
-        for route_prefix,files in [('file',s.files),('full',sample()),('low',sample(True)),
+        for route_prefix,files in [('file',s.files),('full',sample()),('low',sample(True)),('rois',roi_sample()),
                                    ('synthetic',sample(synthetic=True))]:
             if route==route_prefix+'/config':
                 config = dict(inputs=describe(files))
-                if route_prefix in ('low', 'full'):
+                if route_prefix in ('low', 'full', 'rois'):
                     config['exemplar'] = True
                 if route_prefix == 'synthetic' or (route_prefix == 'file' and s.settings.get('synthetic')):
                     config['synthetic'] = True

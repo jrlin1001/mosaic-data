@@ -1,11 +1,14 @@
 # Exemplar-001
 
-The two packaged Mosaic stories show the same registered CyCIF field. Use **Files** in Mosaic Data to switch between them. Open either story alongside the same two masks and quantification.csv. The display image and the initial gate settings differ. The original measurements and masks are identical.
+The packaged Mosaic stories show the same registered CyCIF field. Use **Files** in Mosaic Data to switch between them. Use the same two masks and `quantification.csv` for every story. The display image and the initial gate settings differ. The original measurements and masks are identical.
 
 | File | Contents |
 | --- | --- |
 | Exemplar-001.html | 2,511 × 3,139, 0.65 µm per pixel, 12 windowed image channels |
 | Exemplar-001-4x.html | 628 × 785, 2.60 µm per pixel, 4 × 4 box averages with edge padding |
+| Exemplar-001-4x-ROIs.html | 4× preview with four editable regions in the All tissue waypoint |
+| [Exemplar-001-rois.csv](Exemplar-001-rois.csv) | Mosaic Viewer geometry in original image pixels |
+| [Exemplar-001-rois.geojson](Exemplar-001-rois.geojson) | The same four regions in GeoJSON |
 | cell.ome.tif | Tiled 32-bit whole-cell labels, full field |
 | nuclei.ome.tif | Tiled 32-bit nuclear labels with the same IDs |
 | Exemplar-001.gates.json | Example CD45 and ECAD cutoffs and their double-positive rule |
@@ -16,9 +19,29 @@ Measurements were computed from the registered 16-bit pixels before display wind
 
 ## Open the demo files
 
-In Mosaic Data, use **Files** to choose either HTML story, `cell.ome.tif` for cell labels, `nuclei.ome.tif` for nuclear labels and `quantification.csv` for measurements. To experiment with direct write-back, make a copy of the CSV and open that copy. The CellID column is detected automatically.
+In Mosaic Data, use **Files** to choose an HTML story, `cell.ome.tif` for cell labels, `nuclei.ome.tif` for nuclear labels and `quantification.csv` for measurements. To experiment with direct write-back, make a copy of the CSV and open that copy. The CellID column is detected automatically.
 
 Choose **Gate manager → Apply gates → Load gates** and select **Exemplar-001.gates.json** from this folder. Choose **Edit** for CD45pECADp to view the two cutoffs and select quadrants. The thresholds are examples for testing software and have no biological calibration.
+
+## Compare four practice regions
+
+1. Open **Files → ROI demo**. The **All tissue** waypoint displays a rectangle, an oval and two polygons. The southern polygon excludes its center. Open the arrow beside **ROI** to locate individual shapes and check which ones to include.
+2. Load `Exemplar-001.gates.json` as described above. Check all four regions and click **Compare**. Choose **Show → Gate %**. At the example raw thresholds of 1,500 for both markers, compare the results with the counts below.
+3. Open the region manager again. Choose **Analyze checked** to restrict the table, UMAP, plots and gate counts to **1,492 distinct cells**. Click **ROIs** on the data bar to return to the whole field. Applying gates still classifies the entire table.
+4. To test the same shapes at full resolution, open **Files → Exemplar-001** and use the arrow beside **ROI → Exemplar-001 ROIs**. Alternatively, choose **Import file** and load one of the two geometry files above in **Original pixels**. Both image resolutions should select the same cell IDs.
+
+| Practice region | Shape | Cells | CD45+ | ECAD+ | Both positive |
+| --- | --- | ---: | ---: | ---: | ---: |
+| CD45-rich field | Rectangle | 406 | 306 (75.4%) | 97 (23.9%) | 43 |
+| ECAD-rich field | Oval | 221 | 7 (3.2%) | 193 (87.3%) | 4 |
+| Mixed interface | Polygon | 451 | 212 (47.0%) | 253 (56.1%) | 76 |
+| Southern ring | Polygon with a hole | 513 | 228 (44.4%) | 228 (44.4%) | 56 |
+
+The first and third regions share **99 cells**. Compare includes them in both rows. **Select union** counts them once. The southern boundary encloses 620 centroids, of which 107 fall inside the hole. These fields illustrate marker contrasts and geometry. Their names describe the chosen fields and imply no cell-type assignments.
+
+**Try the exchange.** Open `Exemplar-001-4x-ROIs.html` directly in a browser to inspect the same annotations in Mosaic Viewer. In Mosaic Data, use **Export checked** to save reusable outlines. **Membership CSV** saves cell IDs and region flags for downstream analysis.
+
+To rebuild the annotated preview from a source checkout, run `python tools/demo_rois.py` in the project root. For an additional annotated native-resolution copy, run `python tools/prepare_demo.py` followed by `python tools/demo_rois.py --full`. The generator writes the settings into new HTML copies and reuses the original tile data.
 
 ## Link UMAP to a tissue region
 
@@ -39,7 +62,7 @@ To compare only double positives, select the **+ +** quadrant in the [CD45 and E
 
 ### How the demo embedding was made
 
-[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
+[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
 
 K-means independently divides the same nine standardized measurements into eight groups. **Group 1** through **Group 8** are examples for exploring linked selections. They carry no cell-type assignments. The viewer reads the supplied coordinates directly. To regenerate the CSV in a source checkout, run `python tools/demo_umap.py` with the package versions listed in the script.
 
@@ -125,7 +148,7 @@ To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -143,6 +166,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.5.0/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

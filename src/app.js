@@ -59,7 +59,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.5.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.6.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -139,10 +139,12 @@ $('demoFull').onclick=()=>load(async()=>{
   catch(e){throw Error('Could not open the full Exemplar story. From a GitHub checkout, run python tools/prepare_demo.py first, or use the 4× preview.')}
 });
 $('demoLow').onclick=()=>load(()=>configured('low'));
+const exampleRois=async()=>RoiExchange.parse(await (await request('Exemplar-001-rois.geojson')).text(),'geojson');
+$('demoRois').onclick=()=>load(async()=>({...await configured('rois'),roiDemo:true}));
 async function load(provider,initial=false){
   if(loading)return;loading=true;clearTimeout(reportTimer);
   $('busy').hidden=false;put('busy','Opening dataset…');put('loadError','');
-  $('tryDemo').disabled=$('demoSynthetic').disabled=$('openNow').disabled=$('demoFull').disabled=$('demoLow').disabled=true;
+  $('tryDemo').disabled=$('demoSynthetic').disabled=$('openNow').disabled=$('demoFull').disabled=$('demoRois').disabled=$('demoLow').disabled=true;
   try{
     const c=await provider();
     invariant(!c.table||c.table.size<=256*1024**2,'Reduce the measurement table to 256 MiB or less.');
@@ -154,6 +156,11 @@ async function load(provider,initial=false){
       }):measurements(null)]);
     invariant(!cell||!nucleus||(cell.width===nucleus.width&&cell.height===nucleus.height),'Both label masks must use the same source dimensions.');
     const map=registration(im,cell||nucleus,c.bounds);
+    // A source checkout can run the example before its annotated HTML is built.
+    if(c.roiDemo&&!im.storyRois?.items.length){
+      im.fileRois=await exampleRois();
+      if(im.waypoints[1])im.start=1
+    }
     const source=GateData.source(t,im.channels);
     const preset=c.synthetic?{marker:'CD3',threshold:.5}:c.demoGate;
     const starter=preset&&GateData.allowed(source,preset.marker)?preset:null;
@@ -198,7 +205,7 @@ async function load(provider,initial=false){
     lastError=e.message;if(image)toast(lastError,9000)
   }finally{
     loading=false;$('busy').hidden=true;
-    $('tryDemo').disabled=$('demoSynthetic').disabled=$('openNow').disabled=$('demoFull').disabled=$('demoLow').disabled=false;
+    $('tryDemo').disabled=$('demoSynthetic').disabled=$('openNow').disabled=$('demoFull').disabled=$('demoRois').disabled=$('demoLow').disabled=false;
     redraw();if(!initial)reportSoon()
   }
 }
@@ -299,7 +306,7 @@ function setTable(t,preferred=''){
   if(!t.xy&&$('mode').value==='center'&&overlay)$('mode').value='outline';
   $('maskPanel').hidden=!overlay&&!t.xy;
   if(t.rows.length)$('drawer').hidden=false;
-  bindData(preferred,{reset:true})
+  bindData(preferred,{reset:true});roi.restore()
 }
 const unique=a=>[...new Set(a)];
 const composite=GateData.composite,intensity=GateData.intensity;
@@ -842,21 +849,36 @@ function drawLayers(ctx,view,labels,miniature=false){
 }
 // Viewport analysis is a display filter. Retain all raw measurements,
 // selections and rules for the API, Gate manager and CSV write-back.
-let region=null,regionKey='',localScope=false;
+let region=null,regionKey='',localScope=false,roiScope=false;
 const scopeButton=$('cellScope'),analysisRows=()=>region?.rows??table.rows;
 function scopeLabel(){
   setOn(scopeButton,localScope);
-  scopeButton.querySelector('span').textContent=localScope?'Visible cells':'All cells';
+  scopeButton.classList.toggle('roi-scope',roiScope);
+  scopeButton.querySelector('span').textContent=roiScope?'ROIs · '+fmt(region.rows.length):localScope?'Visible cells':'All cells';
+  scopeButton.setAttribute('aria-label',localScope?'Return to all cells':'Limit analysis to visible cells');
   scopeButton.title=scopeButton.disabled?'Visible cells requires X and Y centroids.':
+    roiScope?'Analyzing checked ROIs. Click for all cells. Applied gates still classify the whole table.':
     localScope?fmt(region.rows.length)+' of '+fmt(table.rows.length)+' cells in the image viewport. Click for all cells.':
     'Limit the table, plots, Auto and gate counts to visible cells. Gates and CSV writes always apply to all cells.'
 }
 function resetScope(t){
   cellHover.clear();
-  localScope=false;region=null;regionKey='';scopeButton.disabled=!t.xy;scopeLabel()
+  localScope=false;roiScope=false;region=null;regionKey='';scopeButton.disabled=!t.xy;scopeLabel()
 }
 function updateRegion(matrix){
   if(!localScope)return false;
+  // ROI membership is independent of the camera. Rebind to the current
+  // rows after gate edits, data joins or annotation without changing IDs.
+  if(roiScope){
+    if(regionKey==='rois'&&region?.source===table)return false;
+    const ids=roi.union(),indices=[],rows=[];
+    for(let i=0;i<table.rows.length;i++){
+      const row=table.rows[i];
+      if(ids.has(row[table.key])){indices.push(i);rows.push(row)}
+    }
+    regionKey='rois';region={rows,indices,source:table,roi:true};scopeLabel();cellHover.clear();
+    return true
+  }
   const key=[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f,screenW,screenH].join(',');
   if(key===regionKey&&region?.source===table)return false;
   regionKey=key;
@@ -866,6 +888,14 @@ function updateRegion(matrix){
   region={...next,source:table};scopeLabel();cellHover.clear();
   return true
 }
+function useRoiScope(){
+  // Changing the checked set must not leave stale gate counts or a stale plot.
+  regionKey='';
+  if(roi.checked().length){
+    localScope=roiScope=true;updateRegion(transform())
+  }else resetScope(table);
+  $('sheet').scrollTop=0;resetPlotZoom();editor.setSubset(region);refreshRows();reportSoon()
+}
 scopeButton.onclick=()=>{
   if(!table.xy)return;
   if(localScope)resetScope(table);
@@ -873,7 +903,7 @@ scopeButton.onclick=()=>{
     localScope=true;updateRegion(transform());
     toast('Visible cells · Applied gates and CSV writes still cover all cells.',3500)
   }
-  $('sheet').scrollTop=0;resetPlotZoom();editor.setSubset(region);refreshRows()
+  $('sheet').scrollTop=0;resetPlotZoom();editor.setSubset(region);refreshRows();reportSoon()
 };
 function paint(){
   frame=0;if(!image||!screenW||!screenH||stopped)return;
@@ -938,10 +968,24 @@ const cellHover=createCellHover({
   cancelHit(){hoverCount++;cancelAnimationFrame(hoverFrame);$('cursor').hidden=true}
 });
 const roi=createRoi({
-  el:$,field,pointAt,toast,clearHover:()=>cellHover.clear(),
-  get:()=>({table,g,image,raw,selected,visible,palette,color:$('color').value}),
+  el:$,field,pointAt,toast,example:exampleRois,clearHover:()=>cellHover.clear(),
+  get:()=>({table,g,image,raw,exemplar:cfg.exemplar,color:$('color').value}),
+  onScope(){
+    only=false;$('search').value='';togglePanel(true);useRoiScope();
+    toast('Analyzing checked ROIs. Applying gates and updating CSV still cover all cells.',4500)
+  },
+  onLocate({x,y,u,v}){
+    if(raw)$('raw').click();
+    cx=(x+u)/2;cy=(y+v)/2;
+    z=scaleFor(Math.max(100/g.kx,(u-x)*1.3),Math.max(100/g.ky,(v-y)*1.3));
+    constrain();redraw();reportSoon()
+  },
   redraw(changed){if(changed)overview.invalidate();redraw()},
-  onChange(){if(comparing)compare.refresh(true);reportSoon()},
+  onChange(){
+    if(roiScope)useRoiScope();
+    else if(comparing)compare.refresh(true);
+    reportSoon()
+  },
   onCompare:()=>panel(false,false,false,true,true),
   onSelect(ids,add){
     if(!add)selected.clear();
@@ -1082,7 +1126,7 @@ function refreshRows(){
   });
   $('gridTab').title=fmt(activeRows.length)+' cells listed · '+fmt(table.rows.length)+' total';
   put('count',fmt(activeRows.length));$('noResults').hidden=!!activeRows.length;
-  put('noResults',localScope&&!region.rows.length?'No cells in view. Zoom out or switch to All cells.':table.rows.length?'No matching cells.':'No table loaded. Select a label and use CSV to export its ID.');
+  put('noResults',roiScope&&!region.rows.length?'No cells in the checked ROIs.':localScope&&!region.rows.length?'No cells in view. Zoom out or switch to All cells.':table.rows.length?'No matching cells.':'No table loaded. Select a label and use CSV to export its ID.');
   drawRows(true);schedulePlot()
 }
 function renderGrid(){
@@ -1375,7 +1419,7 @@ function drawPlot(){
    scale==='ln'?fmt(points.length)+' plotted · positive X and Y only':'Drag to select. Shift adds cells.';
  if(!points.length){
    pc.textAlign='center';
-   pc.fillText(localScope&&!region.rows.length?'No cells in view':zoomed?'No points here. Double-click to reset.':
+   pc.fillText(roiScope&&!region.rows.length?'No cells in checked ROIs':localScope&&!region.rows.length?'No cells in view':zoomed?'No points here. Double-click to reset.':
      scale==='ln'?'No positive pairs. Choose ln(1+x) or Linear.':'No cells to plot.',W/2,H/2,W-20)
  }
  $('plotFit').hidden=!(X.fit||Y.fit);setOn($('plotFit'),plotFitted);
@@ -1480,7 +1524,8 @@ function stateReport(){
     focusChannel:focused?image.channels[focusIndex].name:null,splitView:overview.visible(),sidebarVisible:$('toggleSidebar').getAttribute('aria-expanded')==='true',
     joined:joined?{columns:joined.columns,matched:joined.matched,missing:joined.missing,extra:joined.extra}:null,
     umap:mapPairs.umap,tsne:mapPairs.tsne,clusterAnnotation:annotations.state(),
-    rois:roi.list().map(({key,name,ids,checked,area})=>({key,name,count:ids.length,checked,area})),
+    roiScope,rois:roi.all().map(({key,name,ids,checked,area,type,color,category,layer,waypoint})=>
+      ({key,name,count:ids.length,checked,area,type,color,category,layer,waypoint})),
     written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
