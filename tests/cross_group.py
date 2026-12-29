@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 from focus_ui import counts, focus
 from gates_browser import headers
-from gating_v03 import ROWS, gate_button
+from gating_v03 import ROWS, check_cut, gate_button, log_cut
 from integration import DEMO, Viewer, applied, idle, until
 
 
@@ -23,7 +23,8 @@ def options(page, selector):
 
 def check_pair(page):
     assert page.input_value('#marker') == X and page.input_value('#markerY') == Y
-    assert page.input_value('#cut') == '1200' and page.input_value('#cutY') == '1500'
+    check_cut(page, 1200)
+    check_cut(page, 1500, '#cutY')
     assert counts(page) == (2752, 2332, 3507, 2400)
 
 
@@ -42,9 +43,10 @@ def check_story(browser, story):
         page.select_option('#marker', 'Area')
         assert page.is_disabled('#gateFocus') and page.is_editable('#cut')
         page.select_option('#marker', X)
-        page.fill('#cut', '1200')
+        page.fill('#cut', log_cut(1200))
         page.select_option('#group', label='Lymphocytes')
-        assert page.input_value('#marker') == X and page.input_value('#cut') == '1200'
+        assert page.input_value('#marker') == X
+        check_cut(page, 1200)
         assert not {X, Y} & headers(page)
 
         # Preserve the working pair, including unsaved changes, while the table follows the mix.
@@ -61,7 +63,7 @@ def check_story(browser, story):
             page.click('#gateNext')
             targets.add(page.input_value('#markerY'))
         assert targets == MARKERS - {X} and page.input_value('#markerY') == Y
-        page.fill('#cutY', '1500')
+        page.fill('#cutY', log_cut(1500))
         page.uncheck('#gatePair')
         page.select_option('#group', label='Myeloid')
         assert X in headers(page) and Y not in headers(page)
@@ -102,7 +104,7 @@ def check_story(browser, story):
         page.click('#manageGates')
         gate_button(page, PAIR, 'Edit')
         check_pair(page)
-        page.fill('#cutY', '1900')
+        page.fill('#cutY', log_cut(1900))
         page.press('#cutY', 'Escape')
         check_pair(page)
         assert options(page, '#marker') == MARKERS  # Excludes derived columns.

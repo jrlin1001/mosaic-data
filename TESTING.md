@@ -1,13 +1,14 @@
-# Mosaic Data 0.6.1 validation
+# Mosaic Data 0.7.0 validation
 
-## Check the v0.6.1 layout and marker choices
+## Check the v0.7.0 layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
-- `tests/overview_ui.py` checks that the overview starts visible above the plot on wide screens. Drag the horizontal divider down to increase the overview height. Resize both dividers by keyboard and reset them. Check sidebar, collapse, full image and Cells transitions. The camera, selection and cutoffs should persist.
+- `tests/overview_ui.py` checks that the overview fills its pane behind floating labels. It verifies pointer, arrow key and reset behavior for all eight divider types across wide and compact layouts. The camera, selection, masks and cutoffs should persist.
 - `tests/swap_axes.py` checks the swap button in Scatter and 2D Gates. Check mixed scales, cutoffs, comparisons, quadrant counts, focus and Lock X. Confirm that swapping preserves the 510 selected IDs and the applied CD45pECADp column. Swapping back in Scatter should restore identical pixels.
-- `tests/cross_group.py` checks the 13 available measurements and all 12 alternatives to a locked X. Under Myeloid, choose CD11B ≥ 1200 and ECAD ≥ 1500. Expect 2,752 neither, 2,332 X only, 3,507 Y only and 2,400 both. Compare selected IDs against the source CSV. Change the group, waypoint and link state and check the axes, draft, focus and manager.
+- `tests/cross_group.py` checks the 13 available measurements and all 12 alternatives to a locked X. Under Myeloid, enter ln(1200) for CD11B and ln(1500) for ECAD with inclusive comparisons. Expect 2,752 neither, 2,332 X only, 3,507 Y only and 2,400 both. Compare selected IDs against the source CSV. Change the group, waypoint and link state and check the axes, draft, focus and manager.
 - `tests/gates_ui.py` checks that hiding a channel removes its linked table columns while keeping its gate and plot axes available.
+- `tests/gating_v03.py` checks inclusive log CSV round trips, legacy measurement CSV import and v1 JSON compatibility. `tests/gates_ui.py` checks an exact comparison at CD3 intensity 0.5. The inclusive rule counts 164 positives and the strict rule excludes the boundary cell.
 
 ## Verify split view, natural logs, focus and overlays
 
@@ -15,17 +16,17 @@ Run `python tests/focus_ui.py` and `python tests/overview_ui.py` with the depend
 
 | Action | Expected behavior |
 | --- | --- |
-| Change **ln(1+x)** to **Raw** for CD45 in 1D | Tick spacing changes. The inclusive cutoff stays at 1,500 and the positive count stays at 2,198. |
+| Change **ln(x)** to **Raw** for CD45 in 1D | Tick spacing changes. The inclusive cutoff stays at ln(1500), displayed as 7.31322, and the positive count stays at 2,198. |
 | Press **B** while gating | The sidebar collapses. Both image and gate plot gain width. Press B again to restore the controls. |
 | Press **V** twice to hide and restore the overview | Drag or scroll in the overview. Both panes follow the same focus, mask, gate and selection settings. The detail viewport follows in mask coordinates, even on the −32° waypoint. The gate plot retains its full width. |
 | Toggle cell and nuclear labels, adjust opacity and edit ECAD | At equal image scale the two canvases match within one channel level, excluding the viewport border. Centroid sizes adjust for the overview. |
 | Inspect the color ramp in 2D Gates and Scatter | Sparse and dense points span blue to red. Switching Scatter to Table color and back keeps the selection. |
-| Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 has natural-log coordinate 7.314. |
+| Use **ln(1+x)** and **Raw ticks** in Scatter | The tick units also update in Gates. Selection and calls are unchanged. A cutoff of 1,500 appears at 7.314 on this shifted scale and 7.313 on the default ln scale. |
 | Choose **ln(x)** for CD45 and ECAD in Scatter | 10,976 pairs plot. The 15 ECAD zeros still participate in gating. |
-| Switch CD45 × ECAD between **Fit** and **Full** | Edge points return to their measured positions in Full. At cutoffs of 872.0919 and 3906.315 the counts in both views are 5,619 (−−), 4,706 (+−), 448 (−+) and 218 (++). |
+| Switch CD45 × ECAD between **Fit** and **Full** | Edge points return to their measured positions in Full. At ln(872.0919) and ln(3906.315) the counts in both views are 5,619 (−−), 4,706 (+−), 448 (−+) and 218 (++). |
 | Use **G** in 1D with CD45 and then in 2D with X = CD45, Y = ECAD | The image shows CD45 alone in 1D and ECAD alone in 2D. X starts locked in 2D. **M** hides the overlay for direct inspection of the grayscale channel. |
 | Move the Y line, adjust focus gain and return to the channel group | The locked CD45 cutoff stays fixed. Leaving Focus restores the channel mix and its original gains. |
-| Set both cutoffs to ≥ 1,500 and filter the overlay | X+ includes 2,198 cells, Y+ includes 5,907 and double-positive includes 510. Changing the filter preserves selected IDs, gate counts and applied calls in the CSV. |
+| Set both ln(x) cutoffs to ≥ 7.313220387090301 and filter the overlay | X+ includes 2,198 cells, Y+ includes 5,907 and double-positive includes 510. Changing the filter preserves selected IDs, gate counts and applied calls in the CSV. |
 
 ## v0.3.0 reference results
 
@@ -46,7 +47,7 @@ node tests/density.js` | Passed strict and inclusive boundaries, zeros, missing 
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.6.1.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v0.7.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 

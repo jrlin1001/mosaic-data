@@ -6,6 +6,7 @@ import os
 import numpy as np
 import tifffile
 from playwright.sync_api import sync_playwright
+from gating_v03 import log_cut
 from integration import DEMO, Viewer, applied, idle
 
 
@@ -51,8 +52,8 @@ def check(browser, story, labels, rows):
         assert width >= 2511 and height >= 3139
         total = 0
         for xcut,ycut in [(1500,1500),(2000,1000)]:
-            p.fill('#cut',str(xcut))
-            p.fill('#cutY',str(ycut))
+            p.fill('#cut',log_cut(xcut))
+            p.fill('#cutY',log_cut(ycut))
             palette=[[97,116,148],[57,217,160],[255,105,133],[255,220,105]]
             codes=np.zeros(len(rows)+1,dtype='uint8')
             for i,row in rows.items():

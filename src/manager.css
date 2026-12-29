@@ -59,7 +59,7 @@
 
 #plotFit{font-size:11px;min-height:22px;height:24px;background:#292d38;color:#c7cfdf}
 #plotFit[aria-pressed=true]{background:#383051;color:#e3d9ff}
-#plotTools:has(#plotFit:not([hidden])) small{display:none}
+#work:not(.tall) #plotTools:has(#plotFit:not([hidden])) small{display:none}
 #plotTools{width:178px}
 #plotOptions{display:flex;align-items:center;justify-content:space-between;gap:5px}
 #plotOptions label{display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap;color:#c9ccdc;cursor:pointer}

@@ -1,10 +1,10 @@
-# Mosaic Data 0.6.1
+# Mosaic Data 0.7.0
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.6.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.7.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -13,9 +13,9 @@ View multiplex images, segmentation masks and single-cell measurements together.
 
 The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) story with full-resolution 2,511 × 3,139 cell and nuclear masks. The 10,991 whole-cell measurements come from the original 16-bit image. These cutoffs illustrate the software and have no biological calibration.
 
-1. In **Gates → 1D**, choose **CD45**. Its cutoff is **≥ 1500** even though the histogram uses logarithmic spacing. Click **Positive** to select 2,198 cells, then clear the selection to see the gate colors.
+1. In **Gates → 1D**, choose **CD45**. Its cutoff is **ln(CD45) ≥ 7.31322**, equivalent to a CD45 intensity of 1,500. Click **Positive** to select 2,198 cells, then clear the selection to see the gate colors.
 2. Choose **Focus** or press **G**. Only CD45 appears in grayscale. Adjust **Gain** to inspect the signal and press **M** to hide the overlay. Press **M** and **G** again to restore the overlay and the full channel group.
-3. In **Gates → 2D**, choose **CD45** for X and **ECAD** for Y. Enter **1500** with **≥** on both axes. Keep **CD45pECADp** checked and click **Apply gates**.
+3. In **Gates → 2D**, choose **CD45** for X and **ECAD** for Y. Leave both scales on **ln(x)** and enter **7.31322** with **≥** on both axes. Keep **CD45pECADp** checked and click **Apply gates**.
 4. Choose **Focus Y** or press **G**. The tissue image now shows ECAD alone. X starts locked so CD45 stays fixed as the reference while you adjust the horizontal ECAD cutoff. Clear **Lock X** to move both lines.
 5. Choose **Segmentation → Show → Double positive**. At the original cutoffs, clicking **+ +** below the image selects 510 cells. Compare the [four quadrant counts](demo/README.md#double-positive-example) and switch between cell and nuclear masks to inspect the same IDs.
 
@@ -29,15 +29,19 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Plot layout.** On wide screens, **Gates** and **Scatter** open a tall plot on the left, with the detail image on the right and the controls below it. Drag the vertical divider to adjust the plot width. On smaller windows, the controls and plot move below the image. Hide the sidebar with **B** to reclaim space.
 
-**Split view (V)** starts on. The whole-image overview sits above the histogram or scatter plot. Drag the horizontal divider down for a larger overview or up for more Y-axis space. Press **V** for a full-height plot and again to restore the overview. In **Cells** and in compact windows, the overview sits beside the detail image.
+**Split view (V)** starts on. The overview sits above the histogram or scatter plot. Its title, channel group and navigation hint float over the image. You can pan and zoom through these labels. Drag the horizontal divider down for a larger overview or up for more Y-axis space. Press **V** for a full-height plot and again to restore the overview. In **Cells** and in compact windows, the overview sits beside the detail image.
 
 **Swap X and Y.** Click **X ⇄ Y** above the plot in **Scatter** or **Gates → 2D**. Clear **Lock X reference** first if it is checked. Each marker keeps its cutoff, comparison and scale. In **Focus Y**, the new Y marker appears in grayscale. Swapping keeps selected IDs and existing gate column names intact. Click again to return to the original axes.
 
-**Navigation.** The overview stays unrotated. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. Both panes show the same channels, focus gain, segmentation, gate preview, filters, opacity and selection. **G** isolates the same grayscale marker in both panes. **M** hides overlays in both panes. The overview samples masks at the displayed scale, so zoom into the detail view to inspect small cells. Use the arrow keys on a focused divider to adjust it. Double-click or press Enter to reset it.
+**Navigation.** The overview stays unrotated. The mint outline tracks the detail view as you pan, zoom or rotate. Click or drag in the overview to move the detail view, or scroll over a location to zoom there. Both panes show the same channels, focus gain, segmentation, gate preview, filters, opacity and selection. **G** isolates the same grayscale marker in both panes. **M** hides overlays in both panes. The overview samples masks at the displayed scale, so zoom into the detail view to inspect small cells.
+
+**Resize the workspace.** Drag a separator to adjust the sidebar, overview, image, plot, data drawer, controls or counts. Each layout keeps its sizes for the current session. Use the arrow keys on a focused divider to adjust it. Double-click or press Enter to reset that divider.
 
 **Point density.** Scatter and 2D Gates color nearby measurements on a Jet-style scale from blue (sparse) through cyan, green and yellow to red (dense). Colors reflect local density relative to the current plot, so inspect counts for comparisons across samples. In Scatter, choose **Table color** to use the sidebar palette. Click or brush the original points for selection. The **Density** button over the image shows where positive cells cluster on tissue.
 
-**Natural-log axes.** Gates and Scatter start on **ln(1+x)**, defined as `sign(x) × ln(1 + |x|)` to include zero and reflect negative measurements. Choose **ln** for the unshifted natural log of positive values. The gate plot reports log coordinates below the axes. Enter ordinary cutoffs in raw units. For example, 1,500 appears at 7.314 on the default axis. To show intensity labels with log spacing, check **Raw ticks** in Scatter or **Label log axes in raw measurement units** in Gate settings. The setting applies to both tabs. Choose **Raw** in Gates or **Linear** in Scatter to change the spacing. Changing the display preserves a fixed cutoff. **Auto** estimates a new cutoff on the chosen scale.
+**Enter natural logs.** Gates and Scatter start on **ln(x)**. The X and Y fields, histogram, scatter axes, Auto suggestions and Gate manager all use natural logarithms. For example, an intensity of 1,500 appears as **7.31322**. The editor keeps the precise boundary when it shortens the displayed value. **Raw ticks** shows original measurements on the axes only. The v1 API and `gates.json` retain their [existing units](API.md#reuse-a-set-of-thresholds) so older scripts and saved gates produce the same calls.
+
+**Zero and negative values.** The ln(x) plot includes positive measurements only. All finite measurements participate in gate counts. For example, 15 ECAD zeros are absent from the CD45 × ECAD ln plot but included in the quadrant counts. Select **ln(1+x)** to use a signed natural log, `sign(x) × ln(1 + |x|)`, in the plot and its cutoff field. The compact label **ln+** identifies that field.
 
 **Fit and Full.** If fewer than 0.5% of measurements span over 35% of a log axis at one end, **Fit** places those outliers at the plot edge and reports their count. Choose **Full** in Gates or click the **Fit** button in Scatter to see their exact positions. Both views include all measured cells in gate counts.
 
@@ -47,17 +51,17 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Gating across groups.** The X and Y menus in **Gates** include every eligible numeric measurement, even when the corresponding image channel is hidden or absent. The cell identifier, centroid coordinates and existing binary calls are excluded. **Scatter** offers all numeric measurements. Changing channel groups, visibility, waypoints or **Link data** preserves your axes and draft thresholds. In 2D, lock X and use the arrow keys to review Y targets across groups.
 
-Try **Myeloid** with X = **CD11B ≥ 1200** and Y = **ECAD ≥ 1500**. Both demo stories give 2,400 double-positive cells. **Focus Y** displays ECAD without changing the Myeloid mix. The optional AND column is **CD11BpECADp**.
+Try **Myeloid** with X = **ln(CD11B) ≥ 7.090077** and Y = **ln(ECAD) ≥ 7.31322**. Both demo stories give 2,400 double-positive cells. **Focus Y** displays ECAD without changing the Myeloid mix. The optional AND column is **CD11BpECADp**.
 
 **Linked measurements.** In **Cells**, switch channel groups. **Link data** follows active markers and their calls. Pairs appear when both markers are active. Turn linking off to see all measurements. Choose **Group gates** to mix positive markers in channel colors, or **Group intensity** to mix their normalized measurements.
 
 ## Set and review gates
 
 - **1D** creates a column named for the original marker plus `p`. The default comparison is ≥. Select `>` for a strict cutoff. **2D** uses two independent single-marker gates and an optional AND column. Positive is 1, negative is 0, and a missing input leaves the call blank. Every applied gate covers the entire table, including hidden and unselected rows.
-- **ln(1+x), Raw, ln and asinh** use cutoffs in the original measurement units. Older log10 rules display on the unshifted ln axis with unchanged cutoffs. All finite measurements count toward calls. **CyCIF** takes a natural-log cutoff and calls `value > exp(cutoff)`, following `CycIF_setgate`. The plot and automatic estimate use ln(value + 3) in 1D and ln(value + 5) in 2D. The plotted line marks the actual decision boundary.
+- **Plot scales.** Raw and asinh change plot spacing while leaving positive cutoffs in ln(x). The editor uses signed ln(1+x) for nonpositive boundaries. **CyCIF** takes a natural-log cutoff and calls `value > exp(cutoff)`, following `CycIF_setgate`. The plot and automatic estimate use ln(value + 3) in 1D and ln(value + 5) in 2D. The plotted line marks the actual decision boundary.
 - **Auto** suggests a starting point using a Gaussian density estimate on up to 50,000 observations. It approximates MATLAB’s `findgate3` by reflecting the left density crossing about the dominant peak, with a cap halfway to the upper grid limit. Settings adjust the default 5% peak bound and optionally exclude zero-containing rows for estimation. Review suggestions before applying them. Sampling and bandwidth can produce different values from MATLAB.
 - **Gate manager** reviews single and paired gates across groups. Use **Approve** to track review, **Lock** to prevent changes to a rule or its inputs, and **Undo** or **Redo** for session edits. Use **Lock X** in 2D to hold the reference axis while stepping through Y markers. Arrow keys step between markers. Enter applies and advances.
-- **Reuse thresholds** with `gates.json` for the full rules, locks and review status. Use the wide `gateTable.csv` for single-marker thresholds, with one row per slide and headers like `slideName,CD45,ECAD`. Choose **Load gates**, select the slide and choose raw ≥ or CyCIF. Loading replaces the current rule list in memory. Use JSON for pairs, mixed units or strict raw comparisons. Review one active slide at a time.
+- **Reuse thresholds** with `gates.json` for the full rules, locks and review status. Use the wide `gateTable.csv` for single-marker thresholds, with one row per slide and headers like `slideName,CD45,ECAD`. New wide tables use **ln(x) ≥ gate** by default. Under **Load gates**, select the slide and check the units. Choose **Raw** for older raw tables or **CyCIF** for strict log gates. Loading replaces the current rule list in memory. Use JSON for pairs, mixed units or strict raw comparisons. Review one active slide at a time.
 
 ## Save calls to your CSV
 

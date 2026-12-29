@@ -21,13 +21,13 @@ Choose **Gate manager → Load gates** and select **Exemplar-001.gates.json** fr
 
 ## CD45p example
 
-The default launch and **Files → 4× preview** open an editable gate. Choose **Focus** or press **G** to see CD45 alone in grayscale. Press **M** to hide the overlay and **M** again to restore it. Press **G** to return to the original channel group. The whole-cell CD45 mean is taken from the original table. At a demonstration cutoff of 1,500, inclusive, 2,198 cells are positive and 8,793 are negative. The viewer derives CD45p in memory so you can adjust the cutoff while preserving the original intensities. To reproduce the comparison in the full story, choose **Gates → CD45**, enter 1500 and create CD45p.
+The default launch and **Files → 4× preview** open an editable gate. Choose **Focus** or press **G** to see CD45 alone in grayscale. Press **M** to hide the overlay and **M** again to restore it. Press **G** to return to the original channel group. The whole-cell CD45 mean is taken from the original table. At the inclusive demonstration cutoff ln(CD45) ≥ 7.31322 (intensity 1,500), 2,198 cells are positive and 8,793 are negative. The viewer derives CD45p in memory so you can adjust the cutoff while preserving the original intensities. To reproduce the comparison in the full story, choose **Gates → CD45**, enter **7.31322** and create CD45p.
 
 When supplying your own paths or attaching data through an analysis script, set your own thresholds. The demo threshold has no biological calibration. An existing CD45p column is a supplied classification. Recalculating it requires explicit replacement.
 
 ## Double-positive example
 
-In **Gates → 2D**, set X to CD45 and Y to ECAD. Leave both axes on **ln(1+x)**, enter **1500** with **≥** for each cutoff, check **CD45pECADp** and click **Apply gates**. The numbers use original measurement units on either the logarithmic or linear view. These counts apply to both stories.
+In **Gates → 2D**, set X to CD45 and Y to ECAD. Leave both axes on **ln(x)**, enter **7.31322** with **≥** for each cutoff, check **CD45pECADp** and click **Apply gates**. Both fields take natural logs. The 15 cells with ECAD = 0 still contribute to the counts. Switch to **ln(1+x)** to see them on the plot. These counts apply to both stories.
 
 | CD45 | ECAD negative | ECAD positive | Total |
 | --- | ---: | ---: | ---: |
@@ -37,21 +37,21 @@ In **Gates → 2D**, set X to CD45 and Y to ECAD. Leave both axes on **ln(1+x)**
 
 ### Inspect ECAD against a CD45 reference
 
-**Split view** starts on. On wide screens, the overview sits above the gate plot. Drag the horizontal divider down to enlarge the overview or press **V** to hide it. Both image panes show the same focus marker, mask, gate colors and selection. Click or drag to center the detail image on a region, then scroll to zoom. Press **B** for extra space. A cutoff of 1,500 on either marker appears as 7.314 on the default natural-log axis.
+**Split view** starts on. On wide screens, the overview sits above the gate plot. Drag the horizontal divider down to enlarge the overview or press **V** to hide it. Both image panes show the same focus marker, mask, gate colors and selection. Click or drag to center the detail image on a region, then scroll to zoom. Press **B** for extra space. The overview labels float over the image. Drag any divider to resize its panes or double-click to reset it.
 
 1. In **2D**, choose **Focus Y** or press **G** to show only ECAD in grayscale. CD45 remains the X reference, and **Lock X** starts checked.
 2. Choose **Segmentation → Show → CD45+ (X)** to inspect ECAD where CD45 is positive. Then choose **Double positive**. The image filter preserves your selected IDs.
 3. Drag the horizontal line to preview different ECAD cutoffs. Clear **Lock X** only if you want to move the CD45 cutoff too.
-4. Restore both cutoffs to **1500**. Click **+ +** to select the 510 double-positive cells. Switch to the nuclear mask to inspect those same IDs. Press **G** to leave Focus.
+4. Restore both ln(x) cutoffs to **7.31322**. Click **+ +** to select the 510 double-positive cells. Switch to the nuclear mask to inspect those same IDs. Press **G** to leave Focus.
 
 To inspect CD45 as the target, clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v0.6.1/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v0.7.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
 1. Leave **Link data** on. Select **Myeloid** in Channels, then open **Gates → 2D**. Clear **Lock X** if needed.
-2. Choose **CD11B ≥ 1200** for X and **ECAD ≥ 1500** for Y. ECAD is available even though it is outside Myeloid. These cutoffs are for demonstration.
+2. Choose **ln(CD11B) ≥ 7.090077** for X and **ln(ECAD) ≥ 7.31322** for Y. ECAD is available even though it is outside Myeloid. These cutoffs are for demonstration.
 3. Switch the group to **DNA cycles**. Both cutoffs and all four counts stay fixed. **Focus Y** shows ECAD in grayscale. Press **G** to return to the current mix.
 4. Check **CD11BpECADp** and click **Apply gates**. Click **+ +** to select the same 2,400 cells in either story. Turn off **Link data** in **Cells** to see the pair column alongside the source measurements.
 
@@ -64,6 +64,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.6.1/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.6.1/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.7.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v0.7.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.
