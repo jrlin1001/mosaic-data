@@ -1,10 +1,10 @@
-# Mosaic Data 1.0.0
+# Mosaic Data 1.1.0
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.0.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.1.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -27,7 +27,7 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Follow a cell.** Hover over a tissue label or a point in **Scatter** or **Gates → 2D**. Cyan rings locate the same cell on the plot, tissue and overview. The yellow selection stays in place. When a point falls outside the detail view, look for the ring in the overview. Hovering leaves the camera and selection unchanged.
 
-**Toggle the inspector.** Click **Inspector** beside **Image only** to hide or show the floating panel. It starts on. The current browser tab remembers the setting across reloads. The cyan rings and selection still work when it is off. The panel shows the cell ID, the active markers, raw measurements, ln(x) and gate calls. **+** and **−** indicate positive and negative calls. **·** means no gate, **?** means a missing call and **—** means an unavailable value, including ln(x) for x ≤ 0. In Gates, **Preview** identifies calls from pending thresholds.
+**Toggle the inspector.** Click **Inspector** beside **Image only** to hide or show the floating panel. The card starts **off**. The current browser tab remembers the setting across reloads. The cyan rings and selection still work when it is off. The panel shows the cell ID, the active markers, raw measurements, ln(x) and gate calls. **+** and **−** indicate positive and negative calls. **·** means no gate, **?** means a missing call and **—** means an unavailable value, including ln(x) for x ≤ 0. In Gates, **Preview** identifies calls from pending thresholds.
 
 **Navigate Scatter.** Scroll to zoom at the pointer, or use the **+** and **−** controls. Scroll over an axis for one-dimensional zoom. Holding **Shift** restricts zoom to X and **Alt** to Y. Right-drag to pan, or choose **Pan** and drag. Turn Pan off to brush a selection. Double-click the plot or click its reset icon to restore the current Fit or Full range. Plot zoom leaves the image viewport unchanged.
 
@@ -75,13 +75,31 @@ Try **Myeloid** with X = **ln(CD11B) ≥ 7.090077** and Y = **ln(ECAD) ≥ 7.313
 
 **Linked measurements.** In **Cells**, switch channel groups. **Link data** follows active markers and their calls. Pairs appear when both markers are active. Turn linking off to see all measurements. Choose **Group gates** to mix positive markers in channel colors, or **Group intensity** to mix their normalized measurements.
 
+## Compare automatic gates
+
+In **Gates**, choose **Compare** next to **Gate manager**. In 1D, compare cutoffs for X. In 2D, set the X reference first. The table keeps X fixed so you can compare Y cutoffs, the percentage gated, the two conditional rates and the odds ratio. Choose **Preview** on any available row to see the calls on the tissue. You can also select a method beside **Auto** and click **Auto**. Both paths create drafts. Inspect **Focus Y** before applying.
+
+| Method | How it estimates a cutoff |
+| --- | --- |
+| Density peak | Fits a smoothed density to the target, using the selected plot scale. The peak bound starts at 5%. |
+| Gaussian mixture | Fits two Gaussian components on the selected scale. Uses the crossing of their weighted densities between the two means. Weak or overlapping fits can give no suggestion. |
+| Negative reference | In 2D, choose a group expected to be negative for Y. The settings button beside Auto lets you choose X+ (default) or X−. Use the raw Y percentile (default 99th) or median of ln(Y) + k × 1.4826 × MAD of ln(Y) (default k = 3). MAD uses positive values. Use only with a suitable reference. |
+| Conditional peak | Fits the Y density peak **within the X+ parent**. The editor shows the Y+ fraction inside that parent and checks the pair output. For CD3 → CD8, use **CD3pCD8p** for the child population. **CD8p** still applies to the whole table. |
+| Co-expression and mutual exclusion | Seek a higher or lower fraction of Y+ in X+ than X−, respectively. Detect relationship chooses the stronger direction. |
+
+**Stability** is a repeatability check. Each method refits on 12 deterministic resamples with replacement, each using up to 2,500 observations from its estimation sample. The score counts refits that agree with the original cutoff on at least 98% of binary calls in a common target sample of up to 50,000 eligible cells. Failed fits count as misses. A rare positive population can yield high agreement even when the cutoff moves. Use the score alongside reference controls and tissue review.
+
+**Odds ratio (OR)** compares the odds of Y positivity in X+ versus X−. It equals (double positive × double negative) / (X only × Y only), excluding missing pairs. An OR above 1 indicates enrichment and below 1 indicates depletion at those cutoffs. A zero denominator gives ∞ when the numerator is positive. A dash indicates an undefined ratio. No pseudocount is added. The plot uses the current scope and draft. **Gate manager** shows the full-table OR for applied pair rules. A cutoff optimized for separation can magnify the apparent association. Treat this as a descriptive measure.
+
+See the [Exemplar-001 comparison](demo/README.md#compare-ecad-cutoffs) for a worked example.
+
 ## Set and review gates
 
 - **1D** creates a column named for the original marker plus `p`. The default comparison is ≥. Select `>` for a strict cutoff. **2D** uses two independent single-marker gates and an optional AND column. Positive is 1, negative is 0, and a missing input leaves the call blank. Every applied gate covers the entire table, including hidden and unselected rows.
 - **Plot scales.** Raw and asinh change plot spacing while leaving positive cutoffs in ln(x). The editor uses signed ln(1+x) for nonpositive boundaries. **CyCIF** takes a natural-log cutoff and calls `value > exp(cutoff)`, following `CycIF_setgate`. The plot and independent peak estimate use ln(value + 3) in 1D and ln(value + 5) in 2D. The plotted line marks the actual decision boundary.
-- **2D Auto** keeps the current X reference fixed and suggests a cutoff for Y. Set X first, then choose **Detect relationship** (default), **Co-expression** or **Mutual exclusion** beside **Auto**. Click **Auto**. Compare the percentages of Y+ cells in X+ and X− above the plot, then check the tissue in **Focus Y**. Click **Apply gates** to accept or use the curved arrow to discard the draft. Changing the menu alone leaves both cutoffs unchanged. Protected Y gates stay protected.
+- **Relationship-based 2D Auto** keeps the current X reference fixed and suggests a cutoff for Y. Set X first, then choose **Detect relationship** (default), **Co-expression** or **Mutual exclusion** beside **Auto**. Click **Auto**. Compare the percentages of Y+ cells in X+ and X− above the plot, then check the tissue in **Focus Y**. Click **Apply gates** to accept or use the curved arrow to discard the draft. Changing the menu alone leaves both cutoffs unchanged. Protected Y gates stay protected.
 - **How the suggestion works.** The viewer compares up to 50,000 paired measurements in the current scope. It searches between distinct Y values for the largest difference in Y+ rates between X+ and X−. Co-expression favors a higher rate in X+, exclusion favors a lower rate and Detect considers either direction. The estimate includes finite zeros by default. Fewer than 20 cells in either X group or weak separation leaves the cutoffs unchanged. The suggested contrast is a heuristic calculated on the same cells used to choose the cutoff. Review it against the tissue and appropriate controls. See the [worked examples](demo/README.md#try-2d-auto).
-- **1D Auto and Independent peaks** suggest a starting point for each editable axis using a Gaussian density estimate on up to 50,000 observations. It approximates MATLAB’s `findgate3` by reflecting the left density crossing about the dominant peak, with a cap halfway to the upper grid limit. Settings adjust the default 5% peak bound and optionally exclude zero-containing rows for estimation. Review suggestions before applying them. Sampling and bandwidth can produce different values from MATLAB.
+- **1D Density peak and Independent peaks** suggest a starting point for each editable axis using a Gaussian density estimate on up to 50,000 observations. It approximates MATLAB’s `findgate3` by reflecting the left density crossing about the dominant peak, with a cap halfway to the upper grid limit. Settings adjust the default 5% peak bound and optionally exclude zero-containing rows for estimation. Review suggestions before applying them. Sampling and bandwidth can produce different values from MATLAB.
 - **Gate manager** reviews single and paired gates across groups. Use **Approve** to track review, **Lock** to prevent changes to a rule or its inputs, and **Undo** or **Redo** for session edits. Use **Lock X** in 2D to hold the reference axis while stepping through Y markers. Arrow keys step between markers. Enter applies and advances.
 - **Reuse thresholds** with `gates.json` for the full rules, locks and review status. Use the wide `gateTable.csv` for single-marker thresholds, with one row per slide and headers like `slideName,CD45,ECAD`. New wide tables use **ln(x) ≥ gate** by default. Under **Load gates**, select the slide and check the units. Choose **Raw** for older raw tables or **CyCIF** for strict log gates. Loading replaces the current rule list in memory. Use JSON for pairs, mixed units or strict raw comparisons. Review one active slide at a time.
 

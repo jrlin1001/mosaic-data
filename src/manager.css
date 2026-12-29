@@ -11,6 +11,7 @@
 #manager th,#manager td{padding:0 9px;cursor:default;text-align:left;max-width:218px;text-overflow:ellipsis;overflow:hidden}
 #manager th{height:34px;background:#252935;top:0}
 #manager td{height:42px}
+#manager td small{display:block;color:#a5dbff;font-size:11px}
 #manager td:last-child{max-width:none;text-align:right}
 #manager td:first-child{color:#e3dbff}
 #manager td.ok,#writeColumns b{color:var(--green)}

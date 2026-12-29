@@ -1,9 +1,12 @@
-# Mosaic Data 1.0.0 validation
+# Mosaic Data 1.1.0 validation
 
-## Check the v1.0.0 layout and marker choices
+## Check the v1.1.0 layout and marker choices
 
 The browser tests use the full and 4× Exemplar-001 stories and the same full-resolution labels.
 
+- `tests/mixture.js` checks the fitted crossing, both well-separated and weak populations, degenerate data and real ln measurements. The deterministic fit tries three initial splits. Binned EM uses up to 200 iterations, then scores original observations. Require 40 observations, at least 10 expected cells and 2% mass per component, BIC improvement of 10, separation of 1.5 pooled standard deviations and an interior weighted crossing.
+- `tests/analysis.js` checks type 7 raw percentiles, scaled MAD on positive ln measurements, parent-only density estimates, natural log and CyCIF cutoffs, rare reference groups, missing calls, zero quadrants and deterministic stability. Reference and parent estimates require at least 20 usable observations.
+- `tests/advanced_gates_ui.py` verifies both stories, Compare, inspector off on a fresh tab, both reference groups, odds ratio symmetry and local scope, rejected mixture fits, locked X, the 493 child IDs, the applied OR and 10,991 exported rows. See [expected values](demo/README.md#compare-ecad-cutoffs).
 - `tests/relationship_ui.py` checks the [two worked examples](demo/README.md#try-2d-auto), fixed X, mismatched direction, a small visible field, independent peaks, undo, API state and every exported row. `tests/gate_math.js` also tests ties, missing values, zero filtering, weak evidence, CyCIF, deterministic paired sampling and order independence within the sample limit. The minimum absolute rate difference for a matching direction is max(0.05, 1.36 × √(1/n₊ + 1/n₋)), with at least 20 observations per reference group. This threshold is a screening heuristic.
 - `tests/hover_ui.py` checks inspector off/on, reload persistence and linked highlighting with the panel hidden. It follows cell 1520 from tissue to Scatter and 2D Gates and back, including a rotated image at 150% browser display scaling. Verify raw values, ln(x), applied and preview calls, offscreen indicators, unchanged viewport and the previously selected ID.
 - `tests/plot_zoom.py` checks cursor-anchored zoom, axis zoom, pan, Fit, swapping, brushing and double-click reset. The tissue camera stays fixed.
@@ -55,7 +58,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.0.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.1.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -87,6 +90,8 @@ python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
 node tests/gate_math.js
+node tests/mixture.js
+node tests/analysis.js
 node tests/density.js
 python -m unittest discover -s tests -v
 python launcher/smoke.py --source .
@@ -101,6 +106,7 @@ python tests/focus_ui.py
 python tests/overview_ui.py
 python tests/hover_ui.py
 python tests/relationship_ui.py
+python tests/advanced_gates_ui.py
 python tests/plot_zoom.py
 python tests/viewport_ui.py
 python tests/contrast_ui.py

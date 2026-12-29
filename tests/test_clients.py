@@ -46,8 +46,8 @@ class Clients(unittest.TestCase):
                         continue
                     self.assertNotIn('error', info)
                     with Viewer.attach(info['url']) as v:
-                        self.assertEqual(v._request('version'), {'apiVersion': 1, 'version': '1.0.0'})
-                        self.assertEqual(v.state()['version'], '1.0.0')
+                        self.assertEqual(v._request('version'), {'apiVersion': 1, 'version': '1.1.0'})
+                        self.assertEqual(v.state()['version'], '1.1.0')
                         cfg = v._request('config')
                         self.assertEqual(cfg['inputs']['story']['name'], name)
                         self.assertEqual(cfg.get('synthetic'), True if synthetic else None)

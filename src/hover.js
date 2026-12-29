@@ -7,7 +7,7 @@ function createCellHover({el,get,hasPoint,pos,transform,cancelHit}){
   tip.id='cellInspector';tip.hidden=true;tip.setAttribute('role','tooltip');
   document.body.append(tip);
   const toggle=el('toggleInspector'),preference='mosaicData.inspector';
-  let enabled=true;
+  let enabled=false;
   function setInspector(on){
     enabled=on;
     toggle.setAttribute('aria-pressed',String(on));
@@ -15,7 +15,7 @@ function createCellHover({el,get,hasPoint,pos,transform,cancelHit}){
     if(!on)tip.hidden=true
   }
   // Remember only the toggle in this tab. Storage can be disabled in private windows.
-  try{setInspector(sessionStorage.getItem(preference)!=='off')}catch{setInspector(true)}
+  try{setInspector(sessionStorage.getItem(preference)==='on')}catch{setInspector(false)}
   toggle.onclick=()=>{
     setInspector(!enabled);
     try{sessionStorage.setItem(preference,enabled?'on':'off')}catch{}

@@ -102,6 +102,22 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
     const b=document.createElement('button');b.textContent=title;b.disabled=disabled;
     b.onclick=()=>{try{action()}catch(e){error(e)}};return b
   }
+  // Applied pairs use the entire table, including points outside a local
+  // preview. Cache per derived table so filtering the manager is inexpensive.
+  const pairOdds=new WeakMap();
+  function appliedOdds(table,out,pair){
+    if(!pairOdds.has(table))pairOdds.set(table,new Map());
+    const cache=pairOdds.get(table);
+    if(!cache.has(out)){
+      const counts=[0,0,0,0],[x,y]=pair.map(k=>k+'p');
+      for(const row of table.rows){
+        const a=GateData.status(table,x,row),b=GateData.status(table,y,row);
+        if(a!=null&&b!=null)counts[2*a+b]++
+      }
+      cache.set(out,GateAnalysis.oddsText(counts))
+    }
+    return cache.get(out)
+  }
   function draw(){
     const {base,table}=get(),rules=new Map(table.defs.map(d=>[name(d),d]));
     const markers=GateData.markers(base),entries=new Map(table.binary);
@@ -131,6 +147,12 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
       const stats=table.gateCounts[out],n=stats&&stats.positive+stats.negative;
       const counts=cell(stats?stats.positive.toLocaleString('en-US')+' · '+(n?(100*stats.positive/n).toFixed(1)+'%':'—'):'—');
       if(stats)counts.title=stats.negative+' negative · '+stats.missing+' missing';
+      if(rule?.pair){
+        const or=document.createElement('small');
+        or.textContent='OR '+appliedOdds(table,out,rule.pair);
+        or.title='Odds ratio across all measured pairs';
+        counts.append(or)
+      }
       const status=cell(reviewedHere?'Approved':imported?(permissions.has(k)?'Editable':'Protected'):rule?'Applied':allow?'Unset':'Unavailable');
       if(reviewedHere)status.className='ok';
       const actions=row.insertCell();

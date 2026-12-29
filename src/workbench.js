@@ -27,12 +27,23 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
         <button id="gatePrev" aria-label="Previous marker" title="Previous marker (←)">${icon('M15 5l-7 7 7 7')}</button>
         <button id="gateNext" aria-label="Next marker" title="Next marker (→)">${icon('M9 5l7 7-7 7')}</button>
         <span class="ge-gap"></span>
-        <label class="ge-method" title="Choose how 2D Auto estimates cutoffs">
+        <label class="ge-method ge-one">
+          <span id="methodLabel1">Peak</span>${icon('M6 9l6 6 6-6')}
+          <select id="gateMethod1" aria-label="1D Auto method">
+            <option value="peak">Density peak</option>
+            <option value="mixture">Gaussian mixture</option>
+          </select>
+        </label>
+        <label class="ge-method ge-two" title="Choose how 2D Auto estimates cutoffs">
           <span id="methodLabel">Detect</span>${icon('M6 9l6 6 6-6')}
           <select id="gateMethod" aria-label="2D Auto method">
             <option value="detect">Detect relationship</option>
             <option value="coexpress">Co-expression</option>
             <option value="exclusive">Mutual exclusion</option>
+            <option value="negative">Negative reference</option>
+            <option value="conditional">Conditional peak · X+ parent</option>
+            <option value="mixture">Gaussian mixture · Y</option>
+            <option value="peak">Density peak · Y</option>
             <option value="independent">Independent peaks</option>
           </select>
         </label>
@@ -53,7 +64,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       </div>
     </div>
     <div class="ge-center">
-      <div class="ge-heading"><strong id="formula"></strong><span id="frequency"></span></div>
+      <div class="ge-heading"><strong id="formula"></strong><div class="ge-stat"><span id="frequency"></span><span id="gateOdds" hidden></span></div></div>
       <div id="gateAdvice" role="status" hidden></div>
       <div class="ge-chart">
         <canvas id="hist" aria-label="Distribution of marker values. Drag the threshold line or edit the cutoff."></canvas>
@@ -78,7 +89,10 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
       <div class="ge-quads">
         ${[1,3,0,2].map(i=>'<button id="q'+['NN','NP','PN','PP'][i]+'"><span><i></i>'+['− −','− +','+ −','+ +'][i]+'</span><b></b><small></small></button>').join('')}
       </div>
-      <button id="gateManage">${icon('M3 4h18v16H3zM3 9h18M3 14h18M9 9v11')}Gate manager</button>
+      <div class="ge-files ge-review">
+        <button id="gateCompare" title="Compare cutoffs, positive fractions and stability">${icon('M3 20h18M6 16V8M12 16V4M18 16v-6')}Compare</button>
+        <button id="gateManage" aria-label="Gate manager">${icon('M3 4h18v16H3zM3 9h18M3 14h18M9 9v11')}<span>Gate manager</span></button>
+      </div>
       <div class="ge-files">
         <button id="gateWrite" title="Review changes and save gates to the measurement CSV">Save CSV</button>
         <button id="exportAll" title="Download all cells and applied gates as a separate CSV" aria-label="All cells CSV">${icon('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4')}All cells</button>
@@ -86,8 +100,16 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     </div>
     <dialog id="gateEditorOptions" aria-labelledby="gateSettingsTitle">
       <div class="line"><h2 id="gateSettingsTitle">Gate and plot settings</h2><button id="gateOptionsClose" aria-label="Close gate settings">Done</button></div>
-      <p><strong>2D Auto</strong> keeps the current X gate as the reference. Check X first. Detect compares how often Y is positive among X+ and X− cells. Co-expression looks for a higher rate in X+, and Mutual exclusion looks for a lower rate. Neither forces a particular cell to be positive or negative. Review the suggested Y cutoff before applying.</p>
-      <p>Auto uses up to 50,000 paired measurements. It leaves both cutoffs unchanged if either X group has fewer than 20 cells or the requested pattern is weak. Use Independent peaks to estimate each unlocked axis separately.</p>
+      <h3>Negative reference</h3>
+      <p>Choose a group you expect to be negative for Y. The percentile uses raw Y. The robust cutoff uses the median of ln(Y) plus k × 1.4826 × MAD on positive values.</p>
+      <label>Reference cells<select id="gateReference"><option value="1">X+ cells</option><option value="0">X− cells</option></select></label>
+      <label>Estimate<select id="gateNegMode"><option value="percentile">Percentile</option><option value="mad">Median + scaled MAD</option></select></label>
+      <label>Percentile (%)<input id="gatePercentile" type="number" min="50" max="100" step="any" required value="99"></label>
+      <label hidden>Multiplier k<input id="gateMultiplier" type="number" min="0.01" max="10" step="any" required value="3"></label>
+      <h3>Gate estimation</h3>
+      <p><strong>2D Auto</strong> fixes X and estimates Y, except for Independent peaks. Detect compares Y+ rates in X+ and X− cells. Co-expression favors a higher rate in X+, Mutual exclusion a lower rate. These methods require 20 cells per group.</p>
+      <p><strong>Conditional peak</strong> fits Y in the X+ parent. The double-positive column records the child population. Y alone still classifies the full table. <strong>Gaussian mixture</strong> uses the crossing between two fitted components. Weak fits leave the cutoff unchanged.</p>
+      <p><strong>Compare</strong> previews alternative target cutoffs with X fixed. OR is the odds ratio (++ × −−) / (+− × −+). A dash means undefined. No correction is added to empty quadrants.</p>
       <p><strong>1D and Independent peaks</strong> estimate a cutoff from the dominant density peak using up to 50,000 measured values. A dashed line marks the peak. The bound sets the percentage of peak height used to estimate the peak width. Visible cells limits Auto and preview counts to the current field. Applying gates and saving calls always use the entire table.</p>
       <label>Peak bound (%)<input id="gateBound" type="number" required step="any" min="1" max="50" value="5"></label>
       <label class="ge-check"><input type="checkbox" id="gateZero">Estimate from rows with positive marker values only</label>
@@ -109,7 +131,14 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
         lock=el('gateLock'),pairBox=el('gatePair'),hint=el('gateHint'),settings=el('gateEditorOptions');
   const positive=el('positive'),negative=el('negative');
   const method=el('gateMethod'),advice=el('gateAdvice');
-  const methodNames={detect:'Detect',coexpress:'Co-express',exclusive:'Exclusive',independent:'Independent'};
+  const single=el('gateMethod1'),comparison=createGateComparison();
+  const methodNames={detect:'Detect',coexpress:'Co-express',exclusive:'Exclusive',independent:'Independent',
+    peak:'Peak',mixture:'Mixture',conditional:'Conditional',negative:'Neg. ref.'};
+  const refGroup=el('gateReference'),refMode=el('gateNegMode'),quantile=el('gatePercentile'),multiplier=el('gateMultiplier');
+  refMode.onchange=()=>{
+    multiplier.parentElement.hidden=refMode.value!=='mad';
+    quantile.parentElement.hidden=refMode.value==='mad'
+  };
   const quadrants=['NN','NP','PN','PP'].map((suffix,i)=>{
     const button=el('q'+suffix);
     button.style.setProperty('--quad',qColors[i]);
@@ -283,6 +312,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     el('gateEdges').title=edges?'Full shows all '+fmt(edges)+' outliers at their measured positions. Counts include all measured cells.':''
   }
   function resetPlot(swapping=false){
+    comparison.dismiss();
     if(!swapping){autoText='';pairTouched=false}
     drag=null;
     dim=two?2:1;
@@ -316,7 +346,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     const fresh=base!==src;
     const x=fresh?t.defs.find(d=>!d.pair)?.marker||defaults[0]:key(X);
     const y=fresh?defaults.find(k=>k!==x):key(Y);
-    if(fresh){viewScales.clear();fitPlots=true;method.value='detect'}
+    if(fresh){viewScales.clear();fitPlots=true;method.value='detect';single.value='peak'}
     base=src;table=t;names=markers;
     if(fresh||names.length<2)two=false;
     if(!two||!names.includes(key(X)))lock.checked=false;
@@ -409,6 +439,7 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     return y==null?null:2*x+y
   }
   function update(repaintImage=true){
+    comparison.dismiss();
     advice.hidden=true;
     for(const a of axes())a.rule=rule(a);
     updateUnits();
@@ -442,6 +473,17 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     }else form.textContent=equation(X);
     form.title=axes().map(equation).join('  ·  ');
     el('frequency').textContent=valid?pct(counts[two?3:1],total)+(two?' double positive':' positive'):'';
+    const ratio=el('gateOdds');
+    ratio.hidden=!two;
+    if(two){
+      const value=valid?GateAnalysis.oddsText(counts):'—';
+      ratio.textContent='OR '+value;
+      ratio.title='Odds ratio (++ × −−) / (+− × −+) · '+(subset?'Visible cells':'All cells')+
+        (valid?' · ('+counts[3]+' × '+counts[0]+') / ('+counts[2]+' × '+counts[1]+')':'')+
+        (value==='—'?' · Undefined':'');
+      ratio.setAttribute('aria-label','Odds ratio '+(value==='—'?'undefined':value))
+    }
+    if(two&&method.value==='conditional'&&valid)parentSummary();
     const details=[];
     if(subset)details.push(fmt(count)+' in view');
     if(!valid)details.push(axes().some(a=>a.conflict)?'Output name already in use':'Enter a valid log cutoff');
@@ -510,41 +552,95 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
     for(const r of rows())if(classify(r)===index)ids.push(r[table.key]);
     onSelect(ids)
   }
-  function paired(){return two&&method.value!=='independent'}
+  const selectedMethod=()=>two?method:single;
+  const target=()=>two?Y:X;
+  const blockedPair=()=>two&&!pairBox.checked&&pairBox.disabled;
+  const groupName=()=>refGroup.value==='1'?'X+':'X−';
+  const referenceLabel=()=>groupName()+' · '+(refMode.value==='mad'?multiplier.value+' × scaled MAD':'P'+quantile.value);
   function updateAuto(){
-    const button=el('gateAuto'),label=methodNames[method.value];
-    el('methodLabel').textContent=label;
-    method.parentElement.title=method.selectedOptions[0].text+' · Choose 2D Auto method';
-    button.disabled=rows().length<2||(paired()?Y.cut.disabled||!X.rule:axes().every(a=>a.cut.disabled));
-    button.title=paired()?(Y.cut.disabled?'Y is protected. Choose an editable target.':
-      !X.rule?'Enter a valid X cutoff first.':label+' · Keep X fixed and suggest Y'):
-      'Estimate each editable cutoff from its density peak';
+    const selector=selectedMethod(),kind=selector.value,button=el('gateAuto');
+    el(two?'methodLabel':'methodLabel1').textContent=methodNames[kind];
+    selector.parentElement.title=selector.selectedOptions[0].text+' · Choose Auto method';
+    const unavailable=rows().length<2||target().cut.disabled||(two&&!X.rule);
+    el('gateCompare').disabled=unavailable;
+    button.disabled=kind==='independent'?rows().length<2||axes().every(a=>a.cut.disabled):
+      unavailable||kind==='conditional'&&blockedPair();
+    button.title=kind==='independent'?'Estimate each editable cutoff from its density peak':
+      target().cut.disabled?'Choose an editable target.':two&&!X.rule?'Enter a valid X cutoff first.':
+      kind==='conditional'&&blockedPair()?'The parent–child output is protected.':
+      methodNames[kind]+(two?' · Keep X fixed and suggest Y':' · Suggest X');
     if(subset)button.title+=' · Visible cells only'
   }
-  method.onchange=()=>{advice.hidden=true;updateAuto()};
-  function suggestY(){
-    const result=GateMath.suggestPair({...base,rows:rows()},{
-      x:key(X),y:key(Y),reference:r=>call(r,X),mode:method.value,
-      scale:Y.scale.value,removeZero:el('gateZero').checked
-    });
-    const {positive,negative,n,yes,no,reason}=result;
-    if(!reason){
-      // Y is the only editable axis in a relationship preview. Keep X,
-      // its lock, imported calls, comparison and precision intact.
-      Y.suggestion=null;Y.modified=true;showCut(Y,result.threshold);
-      autoText='Auto preview';update()
-    }
-    const summary=reason||methodNames[result.mode]+' · Y+ in X+ '+pct(yes,positive)+' vs X− '+pct(no,negative);
-    advice.textContent=summary;
-    advice.title=summary+' · '+fmt(n)+' paired cells ('+fmt(positive)+' X+, '+fmt(negative)+' X−)'+
-      (reason?' · No cutoffs changed.':' · X fixed. Review Y before applying.');
-    advice.classList.toggle('warning',!!reason);
-    advice.hidden=false
+  function parentSummary(){
+    const [, ,pn,pp]=state.counts;
+    advice.hidden=false;
+    advice.classList.remove('warning');
+    advice.textContent='Within X+ · '+fmt(pp)+' / '+fmt(pp+pn)+' Y+ ('+pct(pp,pp+pn)+')';
+    advice.title='Double-positive fraction among X+ cells with measured Y'+
+      (pairBox.checked?' · Child column '+pairKey():' · Check the pair to save the child column')
   }
+  method.onchange=single.onchange=()=>{
+    advice.hidden=true;updateAuto();
+    if(two&&method.value==='conditional'&&state?.valid)parentSummary()
+  };
+  function validSettings(){
+    for(const input of [el('gateBound'),refMode.value==='mad'?multiplier:quantile]){
+      if(input.checkValidity())continue;
+      if(!settings.open)settings.showModal();
+      input.focus();input.reportValidity();return false
+    }
+    return true
+  }
+  function estimator(){
+    const a=target();
+    return GateAnalysis.prepare({...base,rows:rows()},{
+      x:key(X),y:two?key(Y):null,reference:r=>call(r,X),scale:a.scale.value,op:a.op.value,
+      bound:el('gateBound').valueAsNumber/100,removeZero:el('gateZero').checked,
+      negativeGroup:+refGroup.value,negativeMode:refMode.value,quantile:quantile.valueAsNumber,
+      multiplier:multiplier.valueAsNumber
+    })
+  }
+  function previewEstimate(kind,result){
+    const a=target();
+    const {positive,negative,n,yes,no,reason}=result;
+    let summary=reason,detail=reason?'No cutoffs changed.':fmt(n)+' cells used for estimation';
+    if(!reason){
+      selectedMethod().value=kind;
+      if(kind==='conditional'&&!pairBox.checked){pairBox.checked=true;pairTouched=true}
+      a.suggestion=Number.isFinite(result.peak)?result:null;
+      a.modified=true;showCut(a,result.threshold);
+      autoText='Auto preview';update();
+      if(GateAnalysis.directional(kind)){
+        summary=methodNames[result.mode]+' · Y+ in X+ '+pct(yes,positive)+' vs X− '+pct(no,negative);
+        detail=fmt(n)+' paired cells ('+fmt(positive)+' X+, '+fmt(negative)+' X−)'
+      }else if(kind==='negative'){
+        summary='Negative reference · '+referenceLabel()+' · '+fmt(n)+' cells'
+      }else if(kind==='conditional'){
+        summary=advice.textContent;
+        detail+=' · Child column '+pairKey()
+      }else if(kind==='mixture'){
+        summary='Gaussian mixture · '+result.weights.map(w=>pct(w,1)).join(' / ');
+        detail+=' · Low and high fitted weights · BIC gain '+result.bicGain.toFixed(1)
+      }
+    }
+    advice.textContent=summary||'';
+    advice.title=(summary?summary+' · ':'')+detail;
+    advice.classList.toggle('warning',!!reason);
+    advice.hidden=!summary
+  }
+  el('gateCompare').onclick=()=>{
+    if(!validSettings())return;
+    const a=target();
+    comparison.open({engine:estimator(),two,context:(two?equation(X)+' fixed  ·  Y = ':'X = ')+key(a)+
+      '  ·  '+(subset?'Visible cells':'All cells')+' ('+fmt(rows().length)+')',
+      current:a.rule,scale:a.scale.value,op:a.op.value,units:a.scale.value==='log1p'?'ln(1+x)':'ln',
+      negative:referenceLabel(),blockedPair:blockedPair(),preview:previewEstimate})
+  };
   function autoGate(){
-    if(paired()){suggestY();return}
+    if(!validSettings())return;
+    const kind=selectedMethod().value;
+    if(kind!=='independent'){previewEstimate(kind,estimator().estimate(kind));return}
     const bound=el('gateBound');
-    if(!bound.value||!bound.checkValidity()){settings.showModal();bound.focus();bound.reportValidity();return}
     const failed=[];
     let changed=false;
     for(const a of axes()){
@@ -761,8 +857,12 @@ function gateEditor({el,markerColor,onApply,onSelect,onView,onPreview,onExport,o
   el('gateFull').onclick=()=>{fitPlots=false;setRange();update()};
   el('gateOptions').onclick=()=>settings.showModal();
   el('gateOptionsClose').onclick=()=>{
-    const bound=el('gateBound');
-    if(bound.reportValidity())settings.close()
+    if(validSettings())settings.close()
+  };
+  // A cancelled edit must not block unrelated methods on the next Auto.
+  const numericOptions=[el('gateBound'),quantile,multiplier];
+  settings.oncancel=()=>{
+    for(const input of numericOptions)if(!input.checkValidity())input.value=input.defaultValue
   };
   el('gateManage').onclick=onManage;el('gateWrite').onclick=onWrite;
   el('exportAll').onclick=onExport;
