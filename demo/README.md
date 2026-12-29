@@ -17,7 +17,24 @@ Measurements were computed from the registered 16-bit pixels before display wind
 
 In Mosaic Data, use **Files** to choose either HTML story, `cell.ome.tif` for cell labels, `nuclei.ome.tif` for nuclear labels and `quantification.csv` for measurements. To experiment with direct write-back, make a copy of the CSV and open that copy. The CellID column is detected automatically.
 
-Choose **Gate manager → Load gates** and select **Exemplar-001.gates.json** from this folder. Choose **Edit** for CD45pECADp to view the two cutoffs and select quadrants. The thresholds are examples for testing software and have no biological calibration.
+Choose **Gate manager → Apply gates → Load gates** and select **Exemplar-001.gates.json** from this folder. Choose **Edit** for CD45pECADp to view the two cutoffs and select quadrants. The thresholds are examples for testing software and have no biological calibration.
+
+## Record an ECAD cutoff with CD45 as reference
+
+Open either story and use **All cells**. Save these lines as `example-gates.csv` to try a batch with two slide rows.
+
+```csv
+slideName,ECAD,SMA,CD45,CD16
+Sample-A,7.1,6.4,7.3,5.9
+Sample-B,7.11,6.41,7.31,5.91
+```
+
+1. Choose **Gate manager → Record only → Load CSV / Excel**. Select the file, **Sample-A** and **CyCIF** for strict natural-log cutoffs. Click **Open gate table**.
+2. Check only **CD45**, **ECAD** and **CD16**. Choose **CD45** as the X reference and click **Review selected**. CD45 comes first because you checked the reference.
+3. Set CD45 to **7.125** and choose **Record & next**. X stays fixed in 2D. Set ECAD on Y to **7.05**. Expect 3,136 CD45+, 8,841 ECAD+ and **2,073 double positives** among 10,991 cells.
+4. Press **Enter** to record ECAD. Choose **Skip** for CD16. Download a CSV or XLSX copy. The Sample-A row should read `Sample-A,7.05,6.4,7.125,5.9`. Sample-B, the applied calls and the measurements stay unchanged.
+
+Reopen the copy and check only CD16 with CD45 as X. The batch now starts directly in 2D with X fixed at 7.125. Choose **None · 1D** to review CD16 on its own.
 
 ## CD45p example
 
@@ -84,7 +101,7 @@ To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.1.0/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.2.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -102,6 +119,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.1.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.1.0/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.2.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.2.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

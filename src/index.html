@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 1.1.0</title>
+<title>Mosaic Data 1.2.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 <link href="contrast.css" rel="stylesheet"><link href="hover.css" rel="stylesheet"><link href="plot-nav.css" rel="stylesheet">
@@ -182,6 +182,7 @@
  <p>Use X ⇄ Y above Scatter or 2D Gates to swap axes. Clear Lock X first in Gates. Each marker keeps its cutoff, comparison and scale. Use % ⇄ # beside Gates to switch between percentages and counts as the larger number on each card.</p>
  <p>Scatter and 2D Gates color points by density. Blue means sparse and red means dense within the current plot. In Scatter, choose Table color to follow the sidebar colors. On the tissue image, Density draws contour lines around concentrations of positive cells in 1D or double-positive cells in 2D. Under Segmentation, choose 5, 10, 15 or 20 contour levels. Opacity controls the lines in both views.</p>
  <p>In Gates, drag a line or enter a cutoff, then apply the rule. In 2D, choose a marker on each axis and use the four quadrants to select cells. The CycIF mode takes a natural-log cutoff and uses a strict comparison. Missing calls stay blank.</p>
+ <p>In <strong>Gate manager → Record only</strong>, load a CSV or Excel gate table and select the slide and markers. Choose a fixed X reference for 2D or None for 1D. Check X to review it first. Enter records the current cutoff and advances. Skip keeps the previous value. Save the gate table before closing. To create calls later, switch to <strong>Apply gates → Apply selected</strong>.</p>
  <p>The gate manager reviews all markers and pairs, loads and saves thresholds, and protects imported calls until you enable replacement. Use Save CSV to update a local table with an automatic backup. Only applied rules are written. The bundled examples support Save As.</p>
  <p>Drag to pan. Scroll to zoom. Press 0 to fit, M for the image alone and F for full view. The scale button in the header shows alignment details.</p>
  <p>Switching masks changes label geometry. Measurements always come from the active table. The 4× Exemplar-001 preview uses full-resolution labels and whole-cell means. Its editable ln(CD45) ≥ 7.31322 cutoff is an example only.</p>
@@ -192,5 +193,6 @@
 <script src="codecs.js"></script><script src="mask-reader.js"></script><script src="sources.js"></script>
 <script src="data.js"></script><script src="gate-math.js"></script><script src="gates.js"></script><script src="density.js"></script>
 <script src="gate-mixture.js"></script><script src="gate-analysis.js"></script><script src="gate-compare.js"></script><script src="workbench.js"></script>
+<script src="gate-ledger.js"></script><script src="gate-book.js"></script><script src="gate-records.js"></script>
 <script src="manager.js"></script><script src="csv.js"></script><script src="overlay.js"></script><script src="overview.js"></script><script src="contrast.js"></script><script src="hover.js"></script><script src="app.js"></script>
 </body></html>

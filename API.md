@@ -97,7 +97,7 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The v1.1.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+The v1.2.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
 
 The inspector toggle, contour level count, scatter zoom, visible-cell filter and contrast controls are browser display settings. Compare, resampling scores, odds ratios and automatic fitting run in the viewer. Conditional peak estimates Y inside X+ and uses the existing AND pair for the child population. A saved gate stores the resulting threshold. Changing X after estimation updates pair membership and leaves the Y cutoff fixed until another estimate or manual edit. The API receives the usual single-marker and optional pair rules only after Apply gates. The v1 schema and threshold units are unchanged. Hover leaves `ids` and `viewport` unchanged. The visible-cell filter uses the registered centroid and the actual rotated detail viewport. Applied rules, API gate counts and CSV writes cover the full table. Use `ids` to read a local population selected with a gate card.
 
@@ -116,7 +116,9 @@ Wait for the browser to apply the revision, then inspect `state.gates`, `state.d
 
 ### Reuse a set of thresholds
 
-In **Gate manager**, **Save gates.json** writes a versioned object with `gates`, `approved` and `locks`. Single rules use their marker names as review keys. Pairs use their complete output names. The viewer also accepts a bare list of rules. Loading a file uses the current table’s replacement permissions. To send rules through the API, pass just the `gates` array, stripping any `replace` flags unless you intend to replace matching calls.
+The [Record only workflow](README.md#record-a-batch-of-gates) runs in the viewer. Recording, skipping and exporting cutoffs leave `state.gates`, binary columns and gate counts unchanged. Applying selected recordings merges those rules into the active session. A client sending `command.gates` still replaces the entire rule list. The MATLAB, Python and R clients use the same v1 API.
+
+In **Gate manager → Apply gates**, **Save gates.json** writes a versioned object with `gates`, `approved` and `locks`. Single rules use their marker names as review keys. Pairs use their complete output names. The viewer also accepts a bare list of rules. Loading a file uses the current table’s replacement permissions. To send rules through the API, pass just the `gates` array, stripping any `replace` flags unless you intend to replace matching calls.
 
 **Save gateTable.csv** exports one slide with natural-log cutoffs for the applied single-marker gates. The default comparison is inclusive. CyCIF tables use a strict comparison. Use JSON for mixed operators, nonpositive intensity boundaries or exact numeric round trips. A multi-slide input may look like this.
 
@@ -126,7 +128,11 @@ slide-A,7.313220387090301,7.313220387090301
 slide-B,7.495541943884256,7.3777589082278725
 ```
 
-Use **Load gates**, select a row by slide name and choose the cutoff units. This example uses **ln(x) ≥ gate**. For old measurement tables choose **Raw · x ≥ gate**. For strict CyCIF natural-log tables choose **CyCIF · ln(x) > gate**. These files lack unit metadata, so confirm the correct option before applying. Blank and NaN cutoff cells are skipped. A CSV contains no pair definitions, review metadata or per-marker operators. Gate definition files must be smaller than 8 MiB. Imports replace the rule set on one active field. Use the manager’s Undo action to restore the prior set.
+Use **Load gates**, select a row by slide name and choose the cutoff units. This example uses **ln(x) ≥ gate**. For old measurement tables choose **Raw · x ≥ gate**. For strict CyCIF natural-log tables choose **CyCIF · ln(x) > gate**. Wide tables omit unit metadata, pairs, review status and per-marker operators. Blank and NaN cutoff cells are skipped. **Apply gates → Load gates** replaces the rule set on one active field. Use the manager’s Undo action to restore the prior set.
+
+**Record only** uses the same wide layout for CSV and XLSX. Exported values are natural logs, including after a Raw import. When converting a table row to v1 rules, pass a strict CyCIF cutoff as `{"marker":"CD45","threshold":7.125,"scale":"cycif","op":">"}`. For inclusive ln tables, convert the cutoff to the original intensity first. For example, 7.313220387090301 corresponds to `{"marker":"CD45","threshold":1500}`.
+
+Gate files must be smaller than 8 MiB. For XLSX, use a macro-free workbook with a **Gating** worksheet or a single sheet. The gate sheet accepts values only and up to 250,000 cells. Workbook limits include 32 MB expanded and 12 MB per part. The viewer defaults to CyCIF for XLSX and all Record only imports, and to inclusive ln for CSV under Apply gates.
 
 ## Other languages
 
@@ -209,6 +215,9 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/gates.js | Matching, single and paired calls, summary counts and palettes. |
 | src/workbench.js | Interactive histogram, two-axis density plot, cutoff preview and selection. |
 | src/manager.js | Review, locking, undo and portable rule files. |
+| src/gate-ledger.js | Slide and marker cutoffs, unit conversion, CSV export and edit history. |
+| src/gate-book.js | Read and write XLSX gate tables locally, preserving the other worksheets. |
+| src/gate-records.js | Record only controls, reference and target review order, and transfer of selected gates. |
 | src/csv.js and writeback.py | Save review, browser folder access and guarded updates to the launch table. |
 | src/overlay.js | Label tile cache, contours, fills and full-resolution picking. |
 | src/app.js | One shared selection, camera, table, plot and session synchronization. |

@@ -1,10 +1,10 @@
-# Mosaic Data 1.1.0
+# Mosaic Data 1.2.0
 
-View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
+View multiplex images, segmentation masks and single-cell measurements together. [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.1.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.2.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -19,9 +19,21 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 4. Choose **Focus Y** or press **G**. The tissue image now shows ECAD alone. X starts locked so CD45 stays fixed as the reference while you adjust the horizontal ECAD cutoff. Clear **Lock X** to move both lines.
 5. Choose **Segmentation → Show → Double positive**. At the original cutoffs, clicking **+ +** below the image selects 510 cells. Compare the [four quadrant counts](demo/README.md#double-positive-example) and switch between cell and nuclear masks to inspect the same IDs.
 
-**Shortcut** — Choose **Gate manager → Load gates** and open `demo/Exemplar-001.gates.json`. Choose **Edit** in the CD45pECADp row to open the 2D plot with both thresholds set.
+**Shortcut** — Choose **Gate manager → Apply gates → Load gates** and open `demo/Exemplar-001.gates.json`. Choose **Edit** in the CD45pECADp row to open the 2D plot with both thresholds set.
 
 **Files → Exemplar-001** opens the full image with the same masks and measurements. Reapply the rules to compare resolutions. **Files → Synthetic gates** opens a [CD3 example](demo/synthetic/README.md) with an exact threshold match, a zero and a missing value. Launch the preview with `--low-res`, the full story with `--exemplar` or the synthetic demo with `--synthetic`.
+
+## Record a batch of gates
+
+Choose **Gate manager → Record only** to review markers on the current image without changing applied gates or adding columns to the quantification table. A batch covers one slide at a time.
+
+1. Use the current slide, **Add slide** or **Load CSV / Excel**. For `.xlsx`, use a macro-free workbook with a **Gating** worksheet or just one sheet. In both formats, start with `slideName` followed by unique marker names. Enter one row per slide. Paste values in place of formulas.
+2. When loading, choose the slide and confirm the units before clicking **Open gate table**. **CyCIF** (default for recording) uses `x > exp(gate)`. **ln(x)** includes equality. **Raw** converts positive intensities to inclusive natural-log cutoffs. A log cutoff of zero represents intensity 1. Blank and NaN cells have no cutoff. Switching slides selects a row for the current image. Check that the row and image match.
+3. Check the markers to review. Set **X reference** to **None · 1D** for a series of single gates. For 2D, choose a reference marker and check or enter its ln cutoff. If X is checked or lacks a cutoff, review X first in 1D. Otherwise the batch starts in 2D. X stays fixed while the remaining markers take turns on Y in table order.
+4. Click **Review selected**. Inspect the tissue and adjust each cutoff. **Record & next** or **Enter** saves the current cutoff in memory. **Skip** leaves it unchanged. Use **Record & finish** on the last marker or **End review** to stop early. Back in the manager, use **Undo** and **Redo** to revise recorded values.
+5. Download a CSV or XLSX copy before leaving the session. **Ctrl+S** in Record only downloads the recorded cutoffs as CSV. Both formats store natural logs for all slides. An XLSX copy retains the other worksheets. When reopening a converted Raw table, choose **ln(x)**.
+
+To create binary calls later, check the desired markers in **Record only**, then choose **Apply gates → Apply selected**. Check the list first. A skipped marker can still have a previous cutoff. This updates only the selected single-marker rules in memory. **Save CSV** is a separate step that [writes applied calls](#save-calls-to-your-csv). Try the [CD45 reference batch](demo/README.md#record-an-ecad-cutoff-with-cd45-as-reference) on either demo story.
 
 ## Explore tissue and measurements
 
@@ -101,11 +113,11 @@ See the [Exemplar-001 comparison](demo/README.md#compare-ecad-cutoffs) for a wor
 - **How the suggestion works.** The viewer compares up to 50,000 paired measurements in the current scope. It searches between distinct Y values for the largest difference in Y+ rates between X+ and X−. Co-expression favors a higher rate in X+, exclusion favors a lower rate and Detect considers either direction. The estimate includes finite zeros by default. Fewer than 20 cells in either X group or weak separation leaves the cutoffs unchanged. The suggested contrast is a heuristic calculated on the same cells used to choose the cutoff. Review it against the tissue and appropriate controls. See the [worked examples](demo/README.md#try-2d-auto).
 - **1D Density peak and Independent peaks** suggest a starting point for each editable axis using a Gaussian density estimate on up to 50,000 observations. It approximates MATLAB’s `findgate3` by reflecting the left density crossing about the dominant peak, with a cap halfway to the upper grid limit. Settings adjust the default 5% peak bound and optionally exclude zero-containing rows for estimation. Review suggestions before applying them. Sampling and bandwidth can produce different values from MATLAB.
 - **Gate manager** reviews single and paired gates across groups. Use **Approve** to track review, **Lock** to prevent changes to a rule or its inputs, and **Undo** or **Redo** for session edits. Use **Lock X** in 2D to hold the reference axis while stepping through Y markers. Arrow keys step between markers. Enter applies and advances.
-- **Reuse thresholds** with `gates.json` for the full rules, locks and review status. Use the wide `gateTable.csv` for single-marker thresholds, with one row per slide and headers like `slideName,CD45,ECAD`. New wide tables use **ln(x) ≥ gate** by default. Under **Load gates**, select the slide and check the units. Choose **Raw** for older raw tables or **CyCIF** for strict log gates. Loading replaces the current rule list in memory. Use JSON for pairs, mixed units or strict raw comparisons. Review one active slide at a time.
+- **Reuse applied thresholds** with `gates.json` for the full rules, locks and review status. **Save gateTable.csv** exports the applied single-marker cutoffs for one slide. **Apply gates → Load gates** replaces the current list in memory. For wide tables, select the slide and check the units before applying. Use JSON for pairs, mixed units or strict raw comparisons.
 
 ## Save calls to your CSV
 
-**Save CSV** (Ctrl+S) reviews applied columns before updating the whole table. Imported binary columns are protected by default. Choose **Gate manager → Allow replacement** only for the calls you intend to recalculate. Reapply dependent pairs when changing one of their inputs. Removing a session rule leaves earlier columns on disk. Save threshold definitions separately to edit them later.
+In **Apply gates**, **Save CSV** (Ctrl+S) reviews applied columns before updating the whole table. Imported binary columns are protected by default. Choose **Gate manager → Allow replacement** only for the calls you intend to recalculate. Reapply dependent pairs when changing one of their inputs. Removing a session rule leaves earlier columns on disk. Save threshold definitions separately to edit them later.
 
 - **Launch with a table path** to update a writable local UTF-8 CSV or TSV. Choose **Update CSV**. The local bridge matches IDs, checks for changed files, verifies a staged copy and creates a separate `.bak` beside the original before replacing it.
 - **Open files in the browser** using **Files → Open files**. In the save dialog select **Choose folder & update** and grant access to the containing folder in Edge or Chrome. The viewer checks the file and saves a backup in that folder.

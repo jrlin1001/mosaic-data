@@ -55,7 +55,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.1.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.2.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -298,8 +298,8 @@ const current=()=>({table,base:baseTable,cfg,image});
 const exportAll=()=>downloadRows(table.index.keys(),'cells');
 const writer=csvWriter({get:current,json,onExport:exportAll,toast,onSaved:reportSoon});
 const manager=gateManager({get:current,onEdit:openRule,onRender:renderRules,onWrite:saveCsv,toast,
-  dirty:()=>editor.dirty()});
-function saveCsv(){writer.open(editor.dirty())}
+  dirty:()=>editor.dirty(),onRecordChange:()=>editor.reload()});
+function saveCsv(){if(manager.records.active())return manager.records.csv();writer.open(editor.dirty())}
 function openRule(d){
   panel(false,true);
   if(d.pair)editor.pair(...d.pair);
@@ -316,7 +316,7 @@ function pickGate(ids){
   $('search').value='';setOn($('raw'),raw=false);refresh()
 }
 const markerColor=k=>matched.links.find(l=>l.value===k)?.ch.color||GateData.binaryColors.positive;
-const editor=gateEditor({el:$,markerColor,onApply:({defs,colorBy})=>manager.apply(defs,colorBy),onSelect:pickGate,onView:k=>{standardLayer();brighten(k)},
+const editor=gateEditor({el:$,records:manager.records,markerColor,onApply:({defs,colorBy})=>manager.apply(defs,colorBy),onSelect:pickGate,onView:k=>{standardLayer();brighten(k)},
   onPreview:updatePreview,onExport:exportAll,onManage:manager.open,onWrite:saveCsv,onError:warn,
   isLocked:manager.isLocked,canReplace:manager.canReplace});
 $('manageGates').onclick=manager.open;

@@ -55,7 +55,7 @@ def main():
                  'demo/synthetic/story.html', 'demo/synthetic/cell.tif', 'demo/synthetic/nuclei.tif',
                  'demo/synthetic/cells.csv', 'src/gates.js', 'src/overview.js', 'src/density.js', 'src/workbench.js', 'src/workbench.css',
                  'src/contrast.js', 'src/contrast.css', 'src/hover.js', 'src/hover.css', 'src/plot-nav.css',
-                 'src/manager.js', 'src/manager.css', 'src/gate-math.js',
+                 'src/gate-ledger.js', 'src/gate-book.js', 'src/gate-records.js', 'src/manager.js', 'src/manager.css', 'src/gate-math.js',
                  'src/gate-mixture.js', 'src/gate-analysis.js', 'src/gate-compare.js', 'src/csv.js'):
         if name not in files:
             raise FileNotFoundError(name)

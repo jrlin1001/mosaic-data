@@ -94,11 +94,17 @@
     for (let i = 0; i < 8; i++) a = a & 1 ? 0xedb88320 ^ (a >>> 1) : a >>> 1;
     return a;
   });
-  async function unzipEntry(file, off, method, length, size, crc) {
+  function crc32(out) {
+    let sum = -1;
+    for (let i = 0; i < out.length; i++) sum = crcTable[(sum ^ out[i]) & 255] ^ (sum >>> 8);
+    return (sum ^ -1) >>> 0;
+  }
+  async function unzipEntry(file, off, method, length, size, crc, directory) {
     const header = new DataView((await bytes(file, off, off + 30)).buffer);
-    check(header.getUint32(0, true) === 0x04034b50, 'Bad ZIP entry.');
+    check(header.byteLength === 30 && header.getUint32(0, true) === 0x04034b50 &&
+      !(header.getUint16(6, true) & 1) && header.getUint16(8, true) === method, 'Bad ZIP entry.');
     const start = off + 30 + header.getUint16(26, true) + header.getUint16(28, true);
-    check(start + length <= file.size, 'Incomplete ZIP entry.');
+    check(start + length <= directory, 'Incomplete ZIP entry.');
     const compressed = await bytes(file, start, start + length);
     let out = compressed;
     if (method === 8) {
@@ -116,35 +122,48 @@
       }
       check(at === size, 'Truncated ZIP data.');
     }
-    let sum = -1;
-    for (let i = 0; i < out.length; i++) sum = crcTable[(sum ^ out[i]) & 255] ^ (sum >>> 8);
-    check(size === out.length && ((sum ^ -1) >>> 0) === crc, 'Damaged ZIP entry.');
+    check(size === out.length && crc32(out) === crc, 'Damaged ZIP entry.');
     return out;
   }
-  async function archive(file) {
+  async function zipEntries(file, {limit, maxFiles = 65534, maxExpanded = Infinity}) {
     const tail = new DataView((await bytes(file, Math.max(0, file.size - 65557), file.size)).buffer);
     let e = tail.byteLength - 22;
     while (e >= 0 && (tail.getUint32(e, true) !== 0x06054b50 ||
       tail.getUint16(e + 20, true) + e + 22 !== tail.byteLength)) e--;
     check(e >= 0 && tail.getUint32(e + 4, true) === 0, 'Select a complete single-volume ZIP file.');
     const count = tail.getUint16(e + 10, true), length = tail.getUint32(e + 12, true), base = tail.getUint32(e + 16, true);
-    check(count < 65535 && length <= 32 * MiB && base + length <= file.size, 'Use a standard ZIP with fewer than 65,535 files.');
+    check(count === tail.getUint16(e + 8, true) && count < 65535 && length <= 32 * MiB &&
+      base + length <= file.size - tail.byteLength + e, 'Use a standard ZIP with fewer than 65,535 files.');
+    check(count <= maxFiles, 'Too many files in ZIP.');
     const raw = await bytes(file, base, base + length), dir = new DataView(raw.buffer);
-    const assets = new Map(), entries = new Map(), manifests = [];
+    const entries = new Map();
+    let total = 0, packed = 0;
     for (let i = 0, pos = 0; i < count; i++) {
       const u16 = j => dir.getUint16(pos + j, true), u32 = j => dir.getUint32(pos + j, true);
       check(pos + 46 <= length && u32(0) === 0x02014b50, 'Damaged ZIP directory.');
       const key = utf8.decode(raw.subarray(pos + 46, pos + 46 + u16(28))).replace(/^(\.\/)+/, '');
       const method = u16(10), crc = u32(16), compressed = u32(20), size = u32(24), off = u32(42), flags = u16(8);
       pos += 46 + u16(28) + u16(30) + u16(32);
-      const manifest = /(?:^|\/)exhibit\.json$/i.test(key);
-      if (key.startsWith('__MACOSX/') || (!manifest && !tileName.test(key))) continue;
-      check(path(key) === key && !entries.has(key), 'Invalid or duplicate ZIP path.');
-      check([0,8].includes(method) && !(flags & 1) && size <= (manifest ? 16e6 : 32e6) && compressed <= 33e6,
-        'Unsupported ZIP entry. Use stored or Deflate-compressed tiles without encryption.');
-      if (manifest) manifests.push(key);
-      entries.set(key, () => unzipEntry(file, off, method, compressed, size, crc));
+      check(pos <= length, 'Damaged ZIP directory.');
+      const maxSize = limit(key);
+      if (!maxSize) continue;
+      check(key && path(key) === key && !entries.has(key), 'Invalid or duplicate ZIP path.');
+      total += size;
+      packed += compressed;
+      check((method === 8 || method === 0 && compressed === size) && !(flags & 1) &&
+        off + 30 + compressed <= base && packed <= base &&
+        size <= maxSize && compressed <= 33e6 && total <= maxExpanded,
+        'Oversized or unsupported ZIP entry. Use stored or Deflate-compressed files without encryption.');
+      entries.set(key, () => unzipEntry(file, off, method, compressed, size, crc, base));
     }
+    return entries;
+  }
+  async function archive(file) {
+    const manifest = /(?:^|\/)exhibit\.json$/i;
+    const entries = await zipEntries(file, {
+      limit: key => key.startsWith('__MACOSX/') ? 0 : manifest.test(key) ? 16e6 : tileName.test(key) ? 32e6 : 0
+    });
+    const assets = new Map(), manifests = [...entries.keys()].filter(key => manifest.test(key));
     check(manifests.length === 1, 'Choose a Mosaic or Minerva ZIP with exactly one exhibit.json.');
     const prefix = manifests[0].slice(0, -12);
     for (const [key, load] of entries) {
@@ -635,5 +654,5 @@
     if (magic===0x8950 || magic===0xffd8) return photo(file);
     return embedded(file);
   }
-  root.MosaicSources = Object.freeze({open});
+  root.MosaicSources = Object.freeze({open, zipEntries, crc32});
 })(globalThis);

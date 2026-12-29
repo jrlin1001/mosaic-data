@@ -133,3 +133,34 @@
   #tabs #plotKey{display:none}
   #tabs button:is(#gridTab,#plotTab,#gateTab)>svg{display:none}
 }
+
+/* Separate the saved cutoff table from the applied calls. */
+#gmModes{justify-content:flex-start;margin:12px 0;border-block:1px solid var(--line);padding:10px 0}
+#gmModes button{background:transparent;color:var(--dim);border:1px solid transparent}
+#gmModes button[aria-pressed=true]{background:#383352;color:#e9e2ff;border-color:#5d527f}
+#gmModeInfo{margin-left:8px}
+#recordPanel .recFields{justify-content:flex-start;gap:10px}
+#recordPanel label{display:flex;gap:9px;margin:0;color:#d2d8ec;min-width:0}
+#recSlide,#recRef{width:min(31vw,320px)}
+#recName,#recSearch{width:min(30vw,204px)}
+#recRefValue{width:134px;font-variant-numeric:tabular-nums}
+#recList{overflow:auto;max-height:clamp(125px,36vh,430px);border:1px solid #363c4a;border-radius:7px;background:#14171f;margin-bottom:14px;scrollbar-color:#454a59 #151820}
+#recList :is(td,th):first-child{width:64px;text-align:center}
+#recList th:last-child{text-align:right}
+#recList td{height:35px;font-variant-numeric:tabular-nums}
+#recList input{width:15px;height:15px;accent-color:var(--violet);cursor:pointer;vertical-align:middle}
+#recList tr:has(input:checked){background:#29253e70}
+#recList tr:hover{background:#2a2e40}
+#recList tr:has(input:disabled){opacity:.65}
+#recList button+button{color:#cbd1e0;background:transparent}
+#recPlan{display:block;margin-top:7px}
+#recordPanel .recTools{margin:12px 0 8px}
+#recordPanel .recTools button{height:27px;font-size:12px}
+#recTransfer{padding:8px 12px;background:#282c3a;border-radius:6px}
+#recSummary{flex:1;overflow-wrap:anywhere;font-size:12px;color:#cac1ff}
+#recordBar{background:#262939;padding:4px 16px;gap:8px;color:#e4e2fa;font-size:12px;border-bottom:1px solid #413d52}
+#recordBar strong{color:var(--green);white-space:nowrap}
+#recordBar span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#recordBar button{height:25px;padding:0 9px;font-size:12px}
+#recordBar #recSkip{background:#3b3655}
+#manager:has(#gmLoadPanel:not([hidden])) :is(#recList,#gmRows){max-height:18vh}
