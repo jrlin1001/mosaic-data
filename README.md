@@ -1,10 +1,10 @@
-# Mosaic Data 0.8.0
+# Mosaic Data 0.8.1
 
 View multiplex images, segmentation masks and single-cell measurements together. Set one or two marker thresholds, inspect the result on tissue and save binary calls such as **CD45p** back to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-0.8.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-0.8.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -41,7 +41,7 @@ The **4× preview** opens a 628 × 785 [MCMICRO Exemplar-001](demo/README.md) st
 
 **Gate summaries.** The compact controls below the image show percentages first, with a cell count on each 1D or 2D card. Click **% ⇄ #** next to **Gates** to emphasize counts instead. Click any card to select those cells.
 
-**Point density.** Scatter and 2D Gates color nearby measurements on a Jet-style scale from blue (sparse) through cyan, green and yellow to red (dense). Colors reflect local density relative to the current plot, so inspect counts for comparisons across samples. In Scatter, choose **Table color** to use the sidebar palette. Click or brush the original points for selection.
+**Point density.** Scatter and 2D Gates color nearby measurements on a Jet-style scale from blue (sparse) through cyan, green and yellow to red (dense). Colors reflect local density relative to the current plot, so inspect counts for comparisons across samples. In Scatter, choose **Table color** to use the sidebar palette. Click or brush the original points for selection. Scatter hides gate lines in both color modes. Open **Gates** to see and adjust the cutoffs.
 
 **Tissue density.** Click **Density** above the image to trace positive cells in 1D or double-positive cells in 2D. Both image panes draw white lines at 12%, 27%, 46%, 68% and 88% of the peak smoothed density of cell centers across the whole image. Zooming preserves the levels. Changing the cutoff recalculates them. Use **Opacity** to adjust the lines. These relative levels describe clustering within a gate. Use the summary cards to compare population sizes.
 
