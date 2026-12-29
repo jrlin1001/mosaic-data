@@ -95,6 +95,11 @@ const RoiExchange=(()=>{
     invariant(Number.isSafeInteger(waypoint)&&waypoint>0,'Invalid ROI waypoint.');
     const item={type,points,holes,waypoint,name:clean(m.name,512),category:clean(m.category,160)||'Unclassified',
       layer:clean(m.layer)||'General',author:clean(m.author),color:color(m.color)||'#ffe261'};
+    // A category or layer named "Exclude" is still just a label. Only an
+    // explicit area role can affect QC. Omit neutral roles for older readers.
+    const role=clean(m.qcRole).toLowerCase();
+    invariant(!role||['annotation','include','exclude'].includes(role),'Use Annotation, Include or Exclude for the QC role.');
+    if(!isPath(type)&&role&&role!=='annotation')item.qcRole=role;
     if(m.waypoints?.length){
       invariant(Array.isArray(m.waypoints)&&m.waypoints.every(n=>Number.isSafeInteger(n)&&n>0),
         'Invalid list of source waypoints.');
@@ -126,10 +131,11 @@ const RoiExchange=(()=>{
         groups.set(key,{type:get('shape'),waypoint:get('waypoint'),name:field('name'),category:field('category'),
           color:get('color'),layer:field('layer'),author:field('author'),note:field('note'),number:get('number'),
           style:get('style')&&JSON.parse(get('style')),omero:get('omero')&&JSON.parse(get('omero')),
-          waypoints:get('waypoints')&&JSON.parse(get('waypoints')),rings:new Map()})
+          waypoints:get('waypoints')&&JSON.parse(get('waypoints')),qcRole:get('qc_role').toLowerCase(),rings:new Map()})
       }
       const g=groups.get(key);
       invariant(g.type===get('shape')&&g.waypoint===get('waypoint'),'Use one shape and waypoint per ROI ID.');
+      invariant(g.qcRole===get('qc_role').toLowerCase(),'Use one QC role per ROI ID.');
       if(!g.rings.has(index))g.rings.set(index,[]);
       const vertices=g.rings.get(index),v=Number(get('vertex')||vertices.length);
       invariant(Number.isSafeInteger(v)&&v>=0,'Invalid CSV vertex index.');
@@ -161,7 +167,7 @@ const RoiExchange=(()=>{
       const category=(typeof c==='string'?c:c?.name||(Array.isArray(c?.names)&&c.names.join(': ')))||p.category||p.class;
       const meta={category,color:color(c?.color??c?.colorRGB)||color(p.color)||color(p.stroke),name:p.name||p.label,
         layer:p.layer,author:p.author,note:p.note,number:p.number,style:p.mosaicStyle,omero:p.omero,
-        waypoint:p.waypoint,waypoints:p.waypoints};
+        waypoint:p.waypoint,waypoints:p.waypoints,qcRole:p.qcRole??p.qc_role};
       const parts=g.type.startsWith('Multi')?g.coordinates:[g.coordinates];
       invariant(Array.isArray(parts)&&parts.length,'Missing GeoJSON geometry.');
       for(const part of parts){
@@ -210,12 +216,13 @@ const RoiExchange=(()=>{
     invariant(['csv','geojson','qupath'].includes(format),'Choose ROI CSV or GeoJSON.');
     invariant(items.length&&items.length<=maxItems,'Choose 1 to 10,000 ROIs.');
     const csv=format==='csv',hasSource=items.some(m=>m.omero),hasViews=items.some(m=>m.waypoints?.length);
+    const hasRoles=items.some(m=>m.qcRole&&m.qcRole!=='annotation'&&!isPath(m.type));
     const rows=['roi_id,waypoint,shape,name,category,color,ring,vertex,x,y,layer,author,note,number,length_px,length_um,style'+
-      (hasSource?',omero':'')+(hasViews?',waypoints':'')];
+      (hasSource?',omero':'')+(hasViews?',waypoints':'')+(hasRoles?',qc_role':'')];
     const features=[];
     let bytes=0;
     for(const [i,input] of items.entries()){
-      const {type,points,holes,name,category,color,layer,author,waypoint,waypoints,note,number,style,omero}=normalize(input);
+      const {type,points,holes,name,category,color,layer,author,waypoint,waypoints,note,number,style,omero,qcRole}=normalize(input);
       const shape=type==='box'?'Rectangle':type==='ellipse'?
         (Math.abs(points[1][0]-points[0][0]-points[1][1]+points[0][1])<1e-6?'Circle':'Oval'):
         type[0].toUpperCase()+type.slice(1);
@@ -226,6 +233,7 @@ const RoiExchange=(()=>{
         const tail=[csvLabel(layer),csvLabel(author),csvLabel(note),number,length_px,length_um,style&&csvLabel(JSON.stringify(style))];
         if(hasSource)tail.push(omero&&csvLabel(JSON.stringify(omero)));
         if(hasViews)tail.push(waypoints&&csvLabel(JSON.stringify(waypoints)));
+        if(hasRoles)tail.push(qcRole||'annotation');
         [points,...holes].forEach((ring,j)=>ring.forEach(([x,y],v)=>{
           const row=[i+1,waypoint,shape,csvLabel(name),csvLabel(category),color,j,v,x,y,...tail].join(',');
           bytes+=row.length+2;
@@ -239,7 +247,7 @@ const RoiExchange=(()=>{
           if((signedArea(ring)>0)!==(j===0))ring.reverse();
           return [...ring,ring[0]]
         })};
-      const properties={name,layer,author,category,color,shape,waypoint,waypoints,note,number,mosaicStyle:style,omero,length_px,length_um};
+      const properties={name,layer,author,category,color,shape,waypoint,waypoints,note,number,mosaicStyle:style,omero,length_px,length_um,qcRole};
       if(format==='qupath'){
         const rgb=color.slice(1).match(/../g).map(n=>parseInt(n,16));
         properties.objectType='annotation';properties.color=rgb;

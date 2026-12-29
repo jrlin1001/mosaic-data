@@ -72,6 +72,21 @@ async function exchange(){
       omero:{roi:'368',shape:'109',kind:'rectangle',description:'left, lower',c:0,stroke:'#70baff',opacity:.9}};
     assert.deepEqual(parse(stringify([extra],format),format).items,[extra]);
     assert.equal(viaViewer(stringify([extra],format),format).marks.length,1);
+    // QC is an explicit Mosaic Data extension. Older viewers can still
+    // display every outline, and an annotation named Exclude stays neutral.
+    const assigned=inputs.map((m,i)=>i===0?{...m,qcRole:'include'}:i===3?{...m,qcRole:'exclude'}:m);
+    const tagged=stringify(assigned,format,.5),reopened=parse(tagged,format).items;
+    sameGeometry(inputs,reopened);
+    assert.deepEqual(reopened.map(m=>m.qcRole),assigned.map(m=>m.qcRole));
+    assert.equal(viaViewer(tagged,format).marks.length,inputs.length);
+    const neutral=parse(stringify([{...extra,category:'Exclude',layer:'Include',qcRole:'annotation'}],format),format).items[0];
+    assert.equal(neutral.qcRole,undefined);
+    assert.equal(parse(stringify([{...inputs[4],qcRole:'exclude'}],format),format).items[0].qcRole,undefined);
+    if(format==='csv'){
+      assert.ok(tagged.split('\r\n')[0].endsWith(',qc_role'));
+      assert.ok(!text.split('\r\n')[0].includes('qc_role'));
+      assert.throws(()=>parse(tagged.replace(',include\r\n',',exclude\r\n'),'csv'),/one QC role/);
+    }else assert.equal(JSON.parse(tagged).features[3].properties.qcRole,'exclude');
     if(format==='csv')assert.ok(text.includes(',"\'=circle",'));
     else{
       const {features}=JSON.parse(text);
@@ -97,6 +112,7 @@ assert.deepEqual(parse(csv,'csv').items,[{type:'ellipse',points:[[21120,36108],[
   waypoint:2,holes:[],name:'Phase, A',category:'Practice',layer:'General',author:'',color:'#00bb88'}]);
 const polygon=[[[1,1],[6,1],[6,6],[1,6],[1,1]]];
 const feature=(type,coordinates,properties={})=>({type:'Feature',geometry:{type,coordinates},properties});
+assert.throws(()=>parse(JSON.stringify(feature('Polygon',polygon,{qcRole:'unexpected'})),'geojson'),/QC role/);
 const many=[
   feature('MultiPolygon',[polygon,polygon],{objectType:'annotation',classification:{name:'A',colorRGB:-65536}}),
   feature('Polygon',polygon,{objectType:'cell'}),

@@ -187,7 +187,7 @@ function createPaneLayout(el){
   function layout(usePlot){
     tall=usePlot;
     const mobile=narrow.matches;
-    const tab=!el('comparePanel').hidden?'compare':!gates.hidden?'gate'+(gates.dataset.dim||1):!el('plotPanel').hidden?'scatter':'cells';
+    const tab=!el('qcPanel').hidden?'qc':!el('comparePanel').hidden?'compare':!gates.hidden?'gate'+(gates.dataset.dim||1):!el('plotPanel').hidden?'scatter':'cells';
     const two=tab==='gate2',gate=two||tab==='gate1';
     const w=Math.max(1,work.clientWidth),h=work.clientHeight;
     const stacked=!tall&&w<(mobile?608:740);
@@ -206,7 +206,9 @@ function createPaneLayout(el){
     else left('overview','x',Math.max(15,6600/w),23,40,100/w);
     // Separate minima keep the field, the plot and the controls usable.
     let min=tab==='scatter'?208:106,initial=clamp(.26*innerHeight,178,275);
-    if(tab==='compare'){
+    if(tab==='qc'){
+      min=218;initial=w<=720?431:clamp(.31*innerHeight,248,320)
+    }else if(tab==='compare'){
       min=250;initial=clamp(.45*innerHeight,330,470)
     }else if(gate&&stacked){
       min=two?350:314;
@@ -232,7 +234,7 @@ function createPaneLayout(el){
   }
   // A new tab or a 1D/2D switch can change the controls without resizing #work.
   const observer=new MutationObserver(()=>{if(narrow.matches)sizeSidebar();layout(tall)});
-  for(const node of [gates,el('plotPanel'),el('comparePanel')])observer.observe(node,{attributeFilter:['hidden','data-dim']});
+  for(const node of [gates,el('plotPanel'),el('comparePanel'),el('qcPanel')])observer.observe(node,{attributeFilter:['hidden','data-dim']});
   return {layout,reset(){
     preferences.clear();
     sizeSidebar();

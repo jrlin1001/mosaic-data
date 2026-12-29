@@ -1,17 +1,38 @@
-# Mosaic Data 1.6.0
+# Mosaic Data 1.7.0
 
-[**Interactive v1.6 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
+[**Interactive v1.7 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
 
 View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP to the tissue](#link-cell-data-and-umap), [select regions](#select-a-tissue-region) and [compare marker distributions across regions or clusters](#compare-regions-and-clusters). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.6.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.7.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. In a GitHub checkout, run `python tools/prepare_demo.py` for the full-resolution story and `python tools/demo_rois.py` for the annotated 4× preview.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
 
 **Try four practice regions.** Choose **Files → ROI demo**. Open the arrow beside **ROI** and click **Compare**. The [Exemplar-001 exercise](demo/README.md#compare-four-practice-regions) includes an overlapping pair and a polygon with a hole.
+
+## Check cell quality
+
+Open **QC** to review a slide. Check a box to enable a test. Click its name to review the settings. Drag the two lines or enter inclusive limits. **Fit** shows the central 98% and the handles, with a small margin. **Full** shows the complete range. Changing the range leaves the calls intact.
+
+| Check | What to inspect |
+| --- | --- |
+| Cell area | Small fragments or merged cells. Use the table's measured area. The bundled data use full-resolution whole-cell pixels², including when viewing the 4× story. Changing the displayed mask does not recalculate area. |
+| DNA intensity | Low or high signal in one DNA column. Both cutoffs use ln(intensity). |
+| Cycle consistency | Choose a reference DNA channel and a target or all other detected DNA channels. For each pair, subtract the slide median from ln(reference / target). A cell fails if any valid pair falls outside the shared limits. |
+| ROI roles | In the ROI manager, assign **Include** to keep the union of designated areas and **Exclude** to remove cells by centroid. Exclusion wins in overlaps. With no inclusions, start with the whole slide. **Annotation** is neutral. Roles work independently of the Compare checkboxes. |
+
+**Auto** suggests slide-wide limits using the median plus or minus 3.5 times the scaled median absolute deviation (1.4826 × MAD). Area uses ln for the estimate and converts the limits back to whole pixels. Cycle limits use pooled median-centered pairs around zero. These are starting points. Inspect the tissue before interpreting an outlier as an artifact.
+
+**Pass** means all enabled checks passed. Missing, zero or negative measurements enter **Review**. An explicit failure takes precedence, and the CSV keeps all reasons. The **missing / ≤0** button selects everyone missing a valid measurement for this check, including those failing another check.
+
+- **All QC** beside the QC tab keeps all statuses. Select **Pass**, **Fail**, **Review** or **Flagged** (Fail + Review) to filter the table, plots, Compare and automatic gate estimates within the current spatial scope. QC totals always describe the full slide. **Reset view** clears the filter while preserving checks.
+- **QC CSV** saves one row per cell with 1 for a passed check, 0 for a flag and blank for an inactive check. The original table stays intact. Applying gates and updating the measurement CSV still covers every row. Export before switching datasets. **Export checked** in the ROI manager saves the assigned roles for reuse in Mosaic Data.
+- **Gallery** opens up to 25 image crops from the selection, analysis scope, QC groups or full slide. Change field width, toggle the target outline, shuffle or page. Choose a cell to center it on tissue. **QC → View flagged** jumps straight to affected cells. Gallery pixels come from the open story, and outlines come from its registered label mask.
+
+Try the [illustrated QC and gallery walkthrough](https://jrlin1001.github.io/mosaic-data/#qc). The interactive review workflow draws inspiration from [CyLinter](https://github.com/labsyspharm/cylinter).
 
 ## Link cell data and UMAP
 

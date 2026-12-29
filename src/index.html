@@ -1,12 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 1.6.0</title>
+<title>Mosaic Data 1.7.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 <link href="contrast.css" rel="stylesheet"><link href="hover.css" rel="stylesheet"><link href="plot-nav.css" rel="stylesheet">
 <link href="analysis.css" rel="stylesheet"><link href="join.css" rel="stylesheet"><link href="roi.css" rel="stylesheet">
 <link href="compare.css" rel="stylesheet"><link href="annotations.css" rel="stylesheet">
+<link href="qc.css" rel="stylesheet"><link href="gallery.css" rel="stylesheet">
 </head><body>
 <header>
  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 20l14 8 14-8" stroke="#6bded2"/><path d="M2 14l14 8 14-8" stroke="#eb8fb4"/><path d="M2 9l14 8 14-8-14-8Z" fill="#6f5bb4" stroke="#bca8ff"/></svg>Mosaic <b>Data</b></div>
@@ -63,6 +64,11 @@
     <button id="umapTab" data-icon="embedding" aria-pressed="false" title="UMAP / t-SNE" disabled>UMAP / t-SNE</button>
     <button id="gateTab" data-icon="gate" aria-pressed="false">Gates <span id="gateCount" hidden></span></button>
     <button id="compareTab" aria-pressed="false" aria-controls="comparePanel" title="Compare clusters, gates or regions" disabled>Compare</button>
+    <button id="qcTab" type="button" aria-pressed="false" aria-controls="qcPanel" title="Quality control" disabled>QC</button>
+    <select id="qcFilter" hidden aria-label="QC analysis filter" title="Filter the current analysis by QC status">
+     <option value="all">All QC</option><option value="pass">Pass</option><option value="flagged">Flagged</option><option value="fail">Fail</option><option value="review">Review</option>
+    </select>
+    <button id="galleryButton" type="button" title="Open cell gallery" aria-haspopup="dialog" disabled>Gallery</button>
     <button id="gateCountMode" type="button" aria-label="Show counts first" aria-pressed="false" aria-controls="gates" title="Show counts first">
      <span>%</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-4-4M21 16H3l4 4"/></svg><span>#</span>
     </button>
@@ -82,6 +88,7 @@
     <button id="collapse" title="Collapse or expand data" data-icon="down" aria-expanded="true"></button>
    </div>
    <div id="sheet"><table><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><p id="noResults" hidden>No matching cells in this field.</p></div>
+   <div id="qcPanel" hidden></div>
    <div id="comparePanel" hidden></div>
    <div id="gates" hidden></div>
    <div id="plotPanel" hidden>
@@ -184,6 +191,8 @@
  <p><strong>UMAP / t-SNE</strong> opens precomputed coordinates in your table or prompts you to add them by cell ID. Use numeric UMAP1 and UMAP2 or tSNE1 and tSNE2 columns. If both pairs are present, switch between them with <strong>Map</strong>. Click or drag over points to select cells. Change <strong>Color</strong> to see the same groups or measurements on the tissue.</p>
  <p>Click <strong>ROI</strong> and place at least three corners on the tissue. Press Enter to finish, Backspace to undo a corner or Esc to cancel. The outline selects cells by centroid. Click its count to reselect the region or × to remove the outline. Open the arrow beside <strong>ROI</strong> to import or export Mosaic CSV or GeoJSON. The viewer reads embedded areas, points and lines from Mosaic Viewer and Slideport stories. <strong>Analyze checked</strong> uses the union of the checked areas in Gates, UMAP and the table. Click the ROIs scope button to return to all cells. Gate updates still classify every row.</p>
  <p><strong>Files → ROI demo</strong> opens four regions on Exemplar-001. Export checked shapes to keep geometry or <strong>Membership CSV</strong> for cell IDs. Changes stay in this session until exported.</p>
+ <p>Open <strong>QC</strong> to check cell size, DNA signal, changes between cycles or assigned ROI roles. Select a rule and turn it on. Drag its histogram lines or edit the limits. The QC filter beside the tab limits analysis. Gates and CSV updates still apply to every row.</p>
+ <p><strong>Gallery</strong> shows cell images from your selection, analysis or QC results. Click a tile to find that cell in the tissue.</p>
  <p><strong>Compare</strong> groups cells by cluster, gate, selection or checked ROIs. Click a heatmap value to select those cells and inspect its marker. Pick a reference for the overlaid histograms. Marker rank shows the largest differences in distributions first. <strong>Annotate</strong> lets you label clusters and export a separate CSV.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Switch to Gates to see and adjust cutoff lines. Click the selected count to filter rows.</p>
  <p>Hover over a cell or a point in Scatter or 2D Gates. Cyan rings mark the same cell across views. The floating card starts off. Click Inspector beside Image only to show or hide it. This tab remembers your choice across reloads. The inspector shows raw measurements, ln(x) and gate calls. A dot means no gate, a question mark means a missing call and a dash indicates an unavailable value.</p>
@@ -216,5 +225,6 @@
 <script src="gate-ledger.js"></script><script src="gate-book.js"></script><script src="gate-records.js"></script>
 <script src="embedding.js"></script><script src="join.js"></script><script src="roi-geometry.js"></script><script src="roi.js"></script>
 <script src="manager.js"></script><script src="csv.js"></script><script src="overlay.js"></script><script src="overview.js"></script><script src="contrast.js"></script><script src="hover.js"></script><script src="compare-stats.js"></script><script src="annotations.js"></script><script src="compare.js"></script>
+<script src="qc-math.js"></script><script src="qc.js"></script><script src="gallery.js"></script>
 <script src="app.js"></script>
 </body></html>

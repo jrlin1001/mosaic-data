@@ -17,7 +17,7 @@ from urllib.parse import urlsplit, parse_qs
 import writeback
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.6.0'
+VERSION = '1.7.0'
 TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
@@ -25,6 +25,7 @@ ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'overview.js', 'density.js', 'mask-reader.js',
     'sources.js', 'contrast.js', 'contrast.css', 'hover.js', 'hover.css', 'plot-nav.css',
     'compare.js', 'compare-stats.js', 'compare.css', 'annotations.js', 'annotations.css',
+    'qc-math.js', 'qc.js', 'qc.css', 'gallery.js', 'gallery.css',
     'roi-story.js', 'roi-exchange.js', 'roi-geometry.js',
     'join.js', 'join.css', 'roi.js', 'roi.css', 'embedding.js', 'analysis.css',
     'style.css', '400Regular.woff', '700Bold.woff',

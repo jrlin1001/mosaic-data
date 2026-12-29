@@ -438,6 +438,7 @@
       ctx.restore(); return {waiting,missing};
     }
     source.draw = drawer(36*MiB,4,'lastError');
+    source.galleryDrawer = () => drawer(18*MiB,2,'galleryError');
     // One background tile at a time. TIFFs have sampled levels even without
     // native pyramids. A flat story can need its whole lowest level in cache.
     const lowest = Math.ceil(width/2**max)*Math.ceil(height/2**max);
@@ -488,6 +489,7 @@
       ctx.restore(); return {waiting:0,missing:0};
     };
     s.drawOverview = s.draw;
+    s.galleryDrawer = () => s.draw;
     return s;
   }
   const maxLevel = (w,h) => Math.max(0,Math.ceil(Math.log2(Math.max(w,h)/512)));

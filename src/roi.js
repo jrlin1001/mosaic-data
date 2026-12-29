@@ -10,7 +10,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
         <circle cx="21" cy="15" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="16" r="1.5"/></g></svg>
       <span>ROI</span>
     </button>
-    <button id="roiMenu" title="Manage, import or export ROIs" aria-label="Manage, import or export ROIs" aria-haspopup="dialog">
+    <button id="roiMenu" title="Manage ROIs and QC roles" aria-label="Manage, import or export ROIs" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>
     </button>`);
   stage.insertAdjacentHTML('beforeend',`
@@ -24,7 +24,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       <div id="roiSummary" hidden>
         <div><button id="roiSelect" title="Select the cells in this ROI again. Hold Shift to add."></button>
           <button id="roiClear" aria-label="Remove current ROI" title="Remove ROI and keep the current cell selection">×</button></div>
-        <small id="roiArea"></small><small id="roiValue"></small>
+        <small id="roiArea"></small><small id="roiValue"></small><small id="roiQc" hidden></small>
         <div class="roiTools">
           <button id="roiManage" title="Name, select and export regions"></button>
           <button id="roiCompare" title="Compare checked regions">Compare</button>
@@ -52,6 +52,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       <small id="roiCheckedCount"></small></div>
     <div id="roiList"></div>
     <p id="roiNotice" role="status"></p>
+    <small id="roiRoleHint" hidden>QC uses roles even when unchecked. <b>Include</b> limits QC to those areas. <b>Exclude</b> takes priority.</small>
     <small id="roiPrivacy">Geometry exports include names, categories, layers and available author and source metadata. Review before sharing.</small>
     <div class="line roiActions">
       <button id="roiMembership" title="Export one membership column per checked region for all cells">Membership CSV</button>
@@ -61,6 +62,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     </div>`;
   document.body.append(dialog);
   const regions=[];
+  const roles={annotation:'Annotation',include:'Include',exclude:'Exclude'};
   const {isArea,register,mapShape}=RoiGeometry;
   const list=()=>regions.filter(isArea);
   const chosen=()=>regions.filter(r=>r.checked&&isArea(r));
@@ -87,6 +89,10 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     const size=mm2>0?format(mm2)+' mm²':format(area)+' px²';
     el('roiArea').textContent=!canSelect?shape.name:shape.outside?'Outside this field':shape.partial?'Partial ROI · '+size+' total':
       mm2>0?size+' · '+format(ids.length/mm2)+' cells/mm²':size;
+    const qc=el('roiQc');
+    qc.hidden=shape.qcRole==='annotation';
+    qc.dataset.role=shape.qcRole;
+    qc.textContent=(shape.qcRole==='include'?'+':'−')+' QC '+roles[shape.qcRole];
     const value=el('roiValue');
     value.textContent=value.title='';
     if(!ids.length||!color||color===table.key||!table.cols.includes(color))return;
@@ -158,7 +164,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     const name='ROI '+sequence,key='roi-'+sequence;
     const color=sequence===1?'#ffe688':categoryColors[(sequence-2)%categoryColors.length];
     const {table,g}=get();registration=g;
-    shape=register({type:'polygon',key,name,points:draft,holes:[],color,checked:true,
+    shape=register({type:'polygon',key,name,points:draft,holes:[],color,checked:true,qcRole:'annotation',
       layer:'General',category:'Unclassified',author:'',waypoint:(+el('waypoint').value||0)+1},table,g);
     regions.push(shape);cancel();onSelect(shape.ids,add||shift);redraw(true);onChange()
   }
@@ -183,6 +189,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     const distinct=union().size;
     el('roiSave').disabled=!n;
     el('roiAll').disabled=!total;
+    el('roiRoleHint').hidden=!regions.some(r=>r.qcRole!=='annotation');
     el('roiUnion').disabled=el('roiAnalyze').disabled=!distinct;
     el('roiCompareChecked').disabled=el('roiMembership').disabled=!chosen().length||!get().table.xy;
     el('roiNotice').textContent=!total?'Draw a polygon on the tissue or import Viewer CSV or GeoJSON.':
@@ -195,7 +202,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     const body=el('roiList');body.replaceChildren();
     if(regions.length){
       const head=document.createElement('div');head.className='roiColumns';
-      head.innerHTML='<span>Name and shape</span><span>Category</span><span>Layer</span><span>Cells</span>';body.append(head)
+      head.innerHTML='<span>Name and shape</span><span>QC role</span><span>Category</span><span>Layer</span><span>Cells</span>';body.append(head)
     }
     for(const r of regions){
       const line=document.createElement('div');
@@ -216,6 +223,21 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
         return input
       };
       const category=field('category',160),layer=field('layer',100);
+      category.title='Category';layer.title='Layer';
+      const role=document.createElement('select');
+      role.className='roiRole';
+      if(isArea(r)){
+        for(const [value,label] of Object.entries(roles))role.add(new Option(label,value));
+        role.title='QC uses all assigned roles, including unchecked areas. Exclude takes priority. Annotation leaves QC unchanged.';
+        role.onchange=()=>{
+          r.qcRole=line.dataset.role=role.value;
+          changed();checkSummary()
+        }
+      }else{
+        role.add(new Option('Annotation','annotation'));
+        role.disabled=true;role.title='Points and lines are annotations only.'
+      }
+      role.value=line.dataset.role=r.qcRole;
       const type=({box:'Rectangle',ellipse:'Ellipse',polygon:'Polygon',point:'Point',line:'Line',polyline:'Polyline'})[r.type];
       const locator=document.createElement('button');
       locator.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></svg>';
@@ -233,8 +255,8 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       del.textContent='×';del.title='Remove region and retain the current selection';
       del.onclick=()=>remove(r);
       function label(){
-        check.setAttribute('aria-label','Include '+r.name);
-        for(const [node,key] of [[category,'Category of '],[layer,'Layer of '],[dot,'Color of '],[locator,'Locate ']])
+        check.setAttribute('aria-label','Check '+r.name);
+        for(const [node,key] of [[role,'QC role of '],[category,'Category of '],[layer,'Layer of '],[dot,'Color of '],[locator,'Locate ']])
           node.setAttribute('aria-label',key+r.name);
         name.setAttribute('aria-label','Name of '+r.name);
         select.setAttribute('aria-label','Select '+r.name);
@@ -248,7 +270,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
         name.value=r.name=next;label();changed();checkSummary()
       };
       name.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();name.blur()}};
-      label();line.append(check,dot,details,category,layer,select,locator,del);body.append(line)
+      label();line.append(check,dot,details,role,category,layer,select,locator,del);body.append(line)
     }
     checkSummary()
   }
@@ -276,7 +298,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       for(let suffix=2;names.has(normal(name));suffix++){
         const tag=' ('+suffix+')';name=base.slice(0,512-tag.length)+tag
       }
-      const r={...item,name,key,checked:true,original:source?{points:item.points,holes:item.holes}:null};
+      const r={...item,name,key,checked:true,qcRole:item.qcRole||'annotation',original:source?{points:item.points,holes:item.holes}:null};
       try{register(r,table,g)}
       catch(e){if(!embedded)throw e;skipped++;continue}
       if(r.outside){outside++;continue}
@@ -339,10 +361,12 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)
     }catch(e){status(e.message,true)}
   };
-  el('roiMenu').onclick=el('roiManage').onclick=()=>{
+  function open(){
+    if(el('roiMenu').disabled)return;
     el('roiExample').hidden=!get().exemplar;
     renderList();dialog.showModal()
-  };
+  }
+  el('roiMenu').onclick=el('roiManage').onclick=open;
   el('roiAnalyze').onclick=()=>{dialog.close();onScope()};
   el('roiDone').onclick=()=>dialog.close();
   el('roiClear').onclick=()=>remove(shape);
@@ -412,11 +436,29 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
       if(cursor)ctx.lineTo(...cursor)
     }else RoiGeometry.trace(ctx,region,unit);
+    const include=region?.qcRole==='include',exclude=region?.qcRole==='exclude';
+    const ink=include?'#78f2c6':'#ff8593';
+    if(include||exclude){
+      ctx.fillStyle=ink+'20';ctx.fill('evenodd')
+    }
     ctx.strokeStyle='#0b0d18';ctx.lineWidth=unit*(miniature?3:4);ctx.stroke();
     ctx.strokeStyle=region?.color||'#ffe688';
     ctx.lineWidth=unit*(miniature?1.4:region===shape?2.6:2);
     if(region&&(!region.checked||region.style?.dashed))ctx.setLineDash([4*unit,3*unit]);
     ctx.stroke();
+    if((include||exclude)&&!miniature){
+      // Preserve the category outline. Anchor a small upright + or − to the
+      // boundary, even on a rotated or flipped waypoint.
+      const {u,y,v}=region.bounds;
+      const [a,b]=region.type==='polygon'?points[Math.floor(points.length/2)]:[u,(y+v)/2];
+      const m=ctx.getTransform(),p=m.transformPoint({x:a,y:b}),ratio=unit*Math.hypot(m.a,m.b);
+      ctx.setTransform(ratio,0,0,ratio,p.x,p.y);ctx.setLineDash([]);
+      ctx.beginPath();ctx.arc(0,0,7.5,0,Math.PI*2);
+      ctx.fillStyle='#10141e';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=ink;ctx.stroke();
+      ctx.beginPath();ctx.lineWidth=2;ctx.moveTo(-3.5,0);ctx.lineTo(3.5,0);
+      if(include){ctx.moveTo(0,-3.5);ctx.lineTo(0,3.5)}
+      ctx.stroke()
+    }
     if(editing){
       if(points.length>1){
         ctx.beginPath();ctx.moveTo(...(cursor||points.at(-1)));ctx.lineTo(...points[0]);
@@ -429,5 +471,5 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     }
     ctx.restore()
   }
-  return {draw,refresh,cancel,reset,list,checked,union,restore,all:()=>regions.slice()}
+  return {draw,refresh,cancel,reset,list,checked,union,restore,open,all:()=>regions.slice()}
 }
