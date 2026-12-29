@@ -1,9 +1,12 @@
 """Check both built-in gate demos against independently read measurements."""
 import csv
+import math
 import os
 from pathlib import Path
+import time
 from playwright.sync_api import sync_playwright
 from gates_browser import SAMPLE, fixtures, expected, check_selection, headers
+from gating_v03 import check_cut, log_cut
 from integration import DEMO, Viewer, applied, until, idle
 
 
@@ -34,7 +37,8 @@ def check_preview(browser):
             assert st['gates'] == [dict(marker='CD45', threshold=1500)] and st['colorBy'] == 'CD45p'
             assert ds['gateCounts']['CD45p'] == dict(positive=2198,negative=8793,missing=0)
             assert p.is_visible('#gates') and p.input_value('#marker') == 'CD45'
-            assert p.input_value('#cut') == '1500' and p.is_editable('#cut')
+            assert p.input_value('#gateScale') == 'ln' and p.is_editable('#cut')
+            check_cut(p, 1500)
             if index == 0:
                 p.click('#positive')
                 until(lambda: len(v.get_selection()) == len(expected_ids))
@@ -44,7 +48,7 @@ def check_preview(browser):
                 assert 'CD45p' not in headers(p) and set(v.get_selection()) == expected_ids
                 p.select_option('#group', label='Lymphocytes')
                 p.select_option('#marker', 'CD45')
-                p.fill('#cut', '2000')
+                p.fill('#cut', log_cut(2000))
                 p.click('#saveGate')
                 until(lambda: v.state()['dataset']['gateCounts']['CD45p']['positive'] == 927)
                 assert not v.state()['dataset']['demoGate']
@@ -75,18 +79,27 @@ def check_ui(browser):
         p.goto(v.url)
         until(lambda: v.state()['ready'])
         idle(p)
-        assert p.is_visible('#gates') and p.input_value('#cut')=='0.5'
+        assert p.is_visible('#gates') and p.input_value('#gateScale')=='ln'
+        check_cut(p, 0.5)
         assert p.input_value('#marker')=='CD3' and p.input_value('#color')=='CD3p'
         assert p.inner_text('#positive b')=='164' and p.inner_text('#negative b')=='491'
         assert '1 missing' in p.inner_text('#gateHint')
+        # Only CellID 1 equals 0.5. Editing the comparison must not shift the
+        # saved boundary to exp(the rounded number displayed in the field).
+        p.select_option('#gateOp','>')
+        assert p.inner_text('#positive b')=='163'
+        p.select_option('#gateOp','>=')
+        assert p.inner_text('#positive b')=='164' and p.is_enabled('#positive')
+        assert v.state()['gates']==[dict(marker='CD3',threshold=0.5)]
         assert [p.input_value(s) for s in ('#xCol','#yCol')]==['CD3','CD8']
         p.click('#positive')
         until(lambda:len(v.get_selection())==164)
         check_selection(v,expected(rows,0.5),1)
         p.click('#clear')
-        p.fill('#cut','')
-        assert p.is_disabled('#saveGate') and p.is_disabled('#positive')
-        p.fill('#cut','0.75')
+        for invalid in ('', '1500', '-1000'):  # Empty, exp overflow and underflow.
+            p.fill('#cut', invalid)
+            assert p.is_disabled('#saveGate') and p.is_disabled('#positive')
+        p.fill('#cut', log_cut(0.75))
         assert p.is_disabled('#positive') and p.inner_text('#positive b')=='116'
         assert v.state()['gates'][0]['threshold']==0.5
         p.click('#saveGate')
@@ -96,7 +109,7 @@ def check_ui(browser):
         check_selection(v,expected(rows,0.75),0)
         p.click('#clear')
         p.select_option('#marker','CD8')
-        p.fill('#cut','0.5')
+        p.fill('#cut', log_cut(0.5))
         p.click('#saveGate')
         until(lambda:len(v.state()['gates'])==2)
         p.select_option('#color','@group/gates')
@@ -129,23 +142,32 @@ def check_ui(browser):
         assert 'CD3p' in headers(p) and 'CD8p' in headers(p)
         p.click('#gateTab')
         p.select_option('#marker','CD3')
-        assert p.input_value('#cut')=='0.75'
+        check_cut(p, 0.75)
         p.select_option('#gateScale','raw')
+        check_cut(p, 0.75)
         box=p.locator('#hist').bounding_box()
         p.mouse.move(box['x']+box['width']*.75,box['y']+12)
         p.mouse.down()
         p.mouse.move(box['x']+box['width']*.25,box['y']+18,steps=4)
         p.mouse.up()
-        assert abs(float(p.input_value('#cut'))-.25)<.01
+        assert abs(math.exp(float(p.input_value('#cut')))-.25)<.01
         p.click('#removeGate')
         until(lambda:len(v.state()['gates'])==1)
         assert 'CD3p' not in headers(p) and 'CD3' in headers(p) and 'CD8p' in headers(p)
         print('Passed channel visibility, linking, waypoint changes, histogram drag and independent gate removal')
         p.select_option('#color','@group/intensity')
         until(lambda:v.state()['colorBy']=='@group/intensity')
+        # Let a resize report become due before the first state sync. It must
+        # not overwrite our saved CD8 gate with the initial CD3 demo.
+        def slow_sync(route):
+            time.sleep(0.25)
+            route.continue_()
+
+        p.route('**/changes?after=0', slow_sync, times=1)
         p.reload()
         p.locator('#gates').wait_for(state='visible')
         until(lambda:p.input_value('#color')=='@group/intensity')
+        assert v.state()['gates']==[dict(marker='CD8',threshold=0.5)]
         assert 'CD8p' in headers(p) and 'CD3p' not in headers(p)
         # Imported marker calls and a source with a different case or delimiter.
         st=applied(v,v.update_table([dict(CellID=i,cd_3=val,CD3p=call,CD8=i/5) for i,val,call in

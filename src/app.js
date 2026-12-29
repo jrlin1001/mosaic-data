@@ -54,7 +54,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.6.1');
+$('about').onclick=()=>show('help','Mosaic Data · 0.7.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -258,7 +258,7 @@ function visit(i){
 }
 function setTable(t,preferred=''){
   focused=false;reference=null;focusGains.clear();focusIndex=-1;
-  filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='log1p';plotFitted=true;
+  filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='ln';plotFitted=true;
   $('plotInk').value='density';$('jetKey').hidden=false;plotCache=null;
   manager.reset();writer.reset();gateView='gates';previewLayer=null;heat=null;
   table=t;sort=t.key;order=1;only=false;missing.clear();syncAlignment();$('search').value='';
@@ -886,7 +886,7 @@ function scatterScale(marker,scale,tickCount){
         lo=Infinity;hi=-Infinity;
         for(const v of values)if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v)}
       }
-      cache.set(key,{lo,hi,fit:scale==='log1p'?GateMath.fitRange(values,lo,hi):null})
+      cache.set(key,{lo,hi,fit:GateMath.fitRange(values,lo,hi)})
     }
     ({lo,hi,fit}=cache.get(key));
     if(plotFitted&&fit)({lo,hi}=fit)
@@ -1064,7 +1064,9 @@ function stateReport(){
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
   return {seen:revision,view,dataset,ready:!!image,error:lastError}
 }
-let sending=Promise.resolve(),applying=false;
+// Resizing the new panes can trigger a report as the page opens. Wait for
+// the initial session read so defaults cannot overwrite a saved gate on reload.
+let sending=Promise.resolve(),applying=false,restoring=true;
 function report(){
   if(stopped||loading)return;
   const payload=stateReport();
@@ -1072,7 +1074,7 @@ function report(){
   return sending
 }
 function reportSoon(){
-  clearTimeout(reportTimer);if(!loading&&!applying&&!stopped)reportTimer=setTimeout(report,100)
+  clearTimeout(reportTimer);if(!loading&&!restoring&&!applying&&!stopped)reportTimer=setTimeout(report,100)
 }
 async function apply(cmd,restoreDemo=false){
   if(!image)throw Error('Open a dataset first.');
@@ -1135,19 +1137,22 @@ async function apply(cmd,restoreDemo=false){
   if(cmd.zoomTo?.length)locate(cmd.zoomTo);
   constrain()
 }
-async function sync(initial=false){
+async function sync(){
   if(stopped)return;
   try{
     if(loading||writer.busy())return;
     const changes=await json('changes?after='+revision);
     if(loading||writer.busy())return;
-    if(initial||changes.revision!==revision){
+    if(restoring||changes.revision!==revision){
+      const initial=restoring;
+      const saved=initial&&image&&!Object.keys(changes.command).length?await json('state'):null;
+      if(loading||writer.busy())return;
       clearTimeout(reportTimer);applying=true;revision=changes.revision;
       try{
         if(Object.keys(changes.command).length){
           lastError='';await apply(changes.command)
-        }else if(initial&&image){
-          const state=await json('state');
+        }else if(saved){
+          const state=saved;
           // A user file can share the preview's title. Only restore its example
           // gate on the bundled table, never on a different launch or old CSV.
           if(state.ready&&!state.dataset?.written&&!state.dataset?.browserFile&&state.dataset?.title===image.title&&(!state.dataset.demoGate||cfg.demoGate)){
@@ -1159,7 +1164,7 @@ async function sync(initial=false){
           }
         }
       }catch(e){warn(e)}
-      finally{applying=false;await report()}
+      finally{restoring=false;applying=false;await report()}
     }
   }catch(e){
     if(!stopped)toast('The local session is unavailable. Check the launcher.',3000)
@@ -1171,7 +1176,7 @@ async function main(){
   new ResizeObserver(schedulePlot).observe(plot);
   new ResizeObserver(()=>drawRows(true)).observe($('sheet'));
   await load(()=>configured(),true);
-  await sync(true);
+  await sync();
 }
 main().catch(warn)
 })();

@@ -2,10 +2,10 @@
    layers so only the locator moves when the detail camera changes. */
 'use strict';
 function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose}){
-  const panel=el('overviewPanel'),canvas=el('overview'),divider=el('divider');
+  const panel=el('overviewPanel'),canvas=el('overview');
   const context=canvas.getContext('2d',{alpha:false});
   const layer=document.createElement('canvas'),bg=layer.getContext('2d',{alpha:false});
-  let scene=null,signature='',bounds=null,dragId=null,resizeId=null;
+  let scene=null,signature='',bounds=null,dragId=null;
 
   function status(message,busy=false){
     canvas.setAttribute('aria-busy',String(busy));
@@ -16,7 +16,7 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose
   function toggle(){
     panel.hidden=!panel.hidden;
     el('splitView').setAttribute('aria-pressed',String(!panel.hidden));
-    if(panel.hidden){dragId=null;resizeId=null;bounds=null;scene=null;signature='';onClose()}
+    if(panel.hidden){dragId=null;bounds=null;scene=null;signature='';onClose()}
     redraw();reportSoon()
   }
   el('splitView').onclick=toggle;
@@ -94,57 +94,133 @@ function createOverview({el,onMove,onZoom,redraw,reportSoon,renderLayers,onClose
     onMove(step[0]*width*f,step[1]*height*f,true)
   };
 
-  // The plot and standalone overview have independent preferred widths.
-  // Clamp temporarily on a small display without discarding a wider setting.
-  const work=el('work'),horizontal=el('heightDivider');
-  let tall=false,plotWidth=38,overviewWidth=23;
-  function layout(usePlot){
-    tall=usePlot;
-    const w=Math.max(1,work.clientWidth);
-    const min=tall?Math.max(23,Math.ceil(28200/w)):15;
-    const max=tall?Math.min(55,Math.floor(100*(w-439)/w)):40;
-    const size=Math.max(min,Math.min(max,tall?plotWidth:overviewWidth));
-    work.style.setProperty('--left-width',size+'%');
-    panel.style.flexBasis=overviewWidth+'%';
-    divider.setAttribute('aria-label',tall?'Plot width':'Overview width');
-    divider.title='Drag to resize the '+(tall?'plot':'overview')+'. Double-click to reset.';
-    divider.setAttribute('aria-valuemin',min);
-    divider.setAttribute('aria-valuemax',max);
-    divider.setAttribute('aria-valuenow',Math.round(size))
-  }
-  function adjust(handle,pct){
-    const size=Math.max(+handle.getAttribute('aria-valuemin'),Math.min(+handle.getAttribute('aria-valuemax'),pct));
-    if(handle===horizontal){
-      work.style.setProperty('--overview-height',size+'%');
-      handle.setAttribute('aria-valuenow',Math.round(size))
-    }else{
-      if(tall)plotWidth=size;else overviewWidth=size;
+  return {draw,invalidate,layout:createPaneLayout(el),visible:()=>!panel.hidden}
+}
+
+// Each separator sizes one pane. Store the requested dimensions separately
+// for each layout so shrinking the window needn't discard a preferred size.
+function createPaneLayout(el){
+  const work=el('work'),gates=el('gates');
+  const preferences=new Map();
+  let tall=false;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+
+  function splitter(id,label,parent){
+    const handle=el(id)||document.createElement('div');
+    if(parent)parent.append(handle);
+    handle.id=id;
+    handle.className='splitter';
+    handle.tabIndex=0;
+    handle.setAttribute('role','separator');
+    let spec,drag=null;
+    function change(value){
+      if(value===null)preferences.delete(spec.key);
+      else preferences.set(spec.key,clamp(value,spec.min,spec.max));
+      if(id==='sidebarDivider')sizeSidebar();
       layout(tall)
     }
-  }
-  for(const handle of [divider,horizontal]){
-    const height=handle===horizontal,initial=()=>height?36:tall?38:23;
     handle.onpointerdown=e=>{
-      if(e.button||!e.isPrimary)return;
-      resizeId=e.pointerId;handle.setPointerCapture(resizeId)
+      if(e.button||!e.isPrimary||!spec)return;
+      e.preventDefault();
+      drag={...spec,id:e.pointerId,origin:e[spec.coord]};
+      handle.setPointerCapture(e.pointerId)
     };
     handle.onpointermove=e=>{
-      if(resizeId!==e.pointerId)return;
-      const r=work.getBoundingClientRect();
-      const top=el('tabs').getBoundingClientRect().bottom;
-      adjust(handle,height?100*(e.clientY-top)/(r.bottom-top):100*(e.clientX-r.left)/r.width)
+      if(drag?.id!==e.pointerId||drag.key!==spec.key)return;
+      change(drag.value+(e[drag.coord]-drag.origin)*drag.factor)
     };
     handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
-      if(e.pointerId===resizeId)resizeId=null
+      if(drag?.id===e.pointerId)drag=null
     };
-    handle.ondblclick=()=>adjust(handle,initial());
+    handle.ondblclick=()=>change(null);
     handle.onkeydown=e=>{
-      const current=+handle.getAttribute('aria-valuenow');
-      const step=height?{ArrowUp:-2,ArrowDown:2}:{ArrowLeft:-2,ArrowRight:2};
-      const next=e.key in step?current+step[e.key]:{Home:0,End:100,Enter:initial()}[e.key];
-      if(next===undefined)return;
-      e.preventDefault();e.stopPropagation();adjust(handle,next)
+      if(!spec)return;
+      const step=spec.coord==='clientX'?{ArrowLeft:-1,ArrowRight:1}:{ArrowUp:-1,ArrowDown:1};
+      const n=e.key in step?spec.value+step[e.key]*spec.step:
+        {Home:spec.min,End:spec.max,Enter:null}[e.key];
+      if(n!==undefined){e.preventDefault();e.stopPropagation();change(n)}
+    };
+
+    // A negative factor sizes the pane on the right or below the handle.
+    return (key,axis,min,initial,max,factor=1,name=label)=>{
+      max=Math.max(min,max);
+      const value=clamp(preferences.get(key)??initial,min,max);
+      const percent=id==='divider'||id==='heightDivider';
+      spec={key,min,max,value,factor,coord:axis==='x'?'clientX':'clientY',
+        step:Math.sign(factor)*(percent?2:16)};
+      handle.title='Drag to resize '+name.toLowerCase()+'. Double-click to reset.';
+      handle.setAttribute('aria-label',name);
+      handle.setAttribute('aria-orientation',axis==='x'?'vertical':'horizontal');
+      handle.setAttribute('aria-valuemin',Math.round(min));
+      handle.setAttribute('aria-valuemax',Math.round(max));
+      handle.setAttribute('aria-valuenow',Math.round(value));
+      handle.setAttribute('aria-valuetext',Math.round(value)+(percent?'%':' pixels'));
+      work.parentElement.style.setProperty('--'+id,value+(percent?'%':'px'));
+      return value
     }
   }
-  return {draw,invalidate,layout,visible:()=>!panel.hidden}
+
+  const side=splitter('sidebarDivider','Sidebar width');
+  const left=splitter('divider','Overview width');
+  const overview=splitter('heightDivider','Overview height');
+  const drawer=splitter('drawerDivider','Data panel height');
+  const controls=splitter('controlDivider','Gate controls width',gates.querySelector('.ge-left'));
+  const counts=splitter('countDivider','Gate counts width',gates.querySelector('.ge-right'));
+  const chart=splitter('chartDivider','Gate controls height',gates.querySelector('.ge-center'));
+  const tools=splitter('plotDivider','Scatter controls width',el('plotTools'));
+
+  // Update the outer boundary before the #work resize observer runs.
+  // Changing sidebar width inside that observer would resize #work again.
+  const narrow=matchMedia('(max-width:735px)');
+  function sizeSidebar(){
+    if(narrow.matches)side('mobile','y',gates.hidden?440:615,.76*innerHeight,Math.max(800,1.2*innerHeight),1,'Workspace height');
+    else side('sidebar','x',260,clamp(.22*innerWidth,276,330),Math.min(540,innerWidth-448),-1)
+  }
+  window.addEventListener('resize',sizeSidebar);
+  sizeSidebar();
+  function layout(usePlot){
+    tall=usePlot;
+    const mobile=narrow.matches;
+    const tab=!gates.hidden?'gate'+(gates.dataset.dim||1):!el('plotPanel').hidden?'scatter':'cells';
+    const two=tab==='gate2',gate=two||tab==='gate1';
+    const w=Math.max(1,work.clientWidth),h=work.clientHeight;
+    const stacked=!tall&&w<(mobile?608:740);
+    work.classList.toggle('stacked',stacked);
+    if(tall){
+      const width=left('plot','x',Math.max(23,25000/w),38,Math.min(55,100*(w-439)/w),100/w,'Plot width');
+      const detail=w*(1-width/100)-9,area=h-el('tabs').offsetHeight;
+      overview('overviewHeight','y',20,36,Math.min(66,100*(area-225)/area),100/area);
+      controls('tallControls','x',238,detail*5/9,detail-184);
+      drawer(tab+'Tools','y',two?208:gate?176:94,two?clamp(.27*innerHeight,220,290):gate?196:116,area-180,-1);
+      return
+    }
+    left('overview','x',Math.max(15,6600/w),23,40,100/w);
+    // Separate minima keep the field, the plot and the controls usable.
+    let min=tab==='scatter'?208:106,initial=clamp(.26*innerHeight,178,275);
+    if(gate&&stacked){
+      min=two?390:344;
+      initial=two?clamp(.66*innerHeight,440,525):390
+    }else if(gate){
+      min=two?274:226;
+      initial=two?clamp(.38*innerHeight,282,390):clamp(.32*innerHeight,242,315)
+    }
+    const size=drawer(tab+(stacked?'Stack':'Drawer'),'y',min,Math.min(initial,h-158),h-136,-1);
+    if(tab==='scatter')tools('scatterWidth','x',mobile?110:150,mobile?134:178,Math.min(w-184,410));
+    if(!gate)return;
+    // Use the actual grid's padding and gaps when bounding the inner tracks.
+    const css=getComputedStyle(gates),gap=parseFloat(css.columnGap);
+    const room=w-2*parseFloat(css.paddingLeft)-(stacked?1:2)*gap;
+    if(stacked){
+      controls('stackControls','x',w<=405?198:208,room*1.3/2.3,room-(w<=405?136:156));
+      chart(tab+'Height','y',two?194:157,two?205:165,size-el('tabs').offsetHeight-150,-1)
+    }else{
+      const small=innerWidth<=1000,limit=room-154;
+      const width=controls('gateControls','x',212,small?220:clamp(.21*innerWidth,240,288),limit-158);
+      counts('gateCounts','x',158,small?166:clamp(.16*innerWidth,188,228),limit-width,-1)
+    }
+  }
+  // A new tab or a 1D/2D switch can change the controls without resizing #work.
+  const observer=new MutationObserver(()=>{if(narrow.matches)sizeSidebar();layout(tall)});
+  for(const node of [gates,el('plotPanel')])observer.observe(node,{attributeFilter:['hidden','data-dim']});
+  return layout
 }

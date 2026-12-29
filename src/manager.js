@@ -34,11 +34,11 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
     <div id="gmRows"><table><thead><tr><th>Output</th><th>Rule</th><th>Positive</th><th>Status</th><th>Actions</th></tr></thead><tbody id="gmBody"></tbody></table></div>
     <p id="gmNotice" role="status"></p>
     <div class="line gm-actions"><button id="gmLoad">Load gates</button><input type="file" id="gmFile" accept=".json,.csv" hidden>
-      <button id="gmJson">Save gates.json</button><button id="gmCsv">Save gateTable.csv</button>
+      <button id="gmJson" title="Full v1 rules, pairs and review status">Save gates.json</button><button id="gmCsv" title="Single thresholds in natural log units">Save gateTable.csv</button>
       <span class="push"></span><button id="gmWrite" class="primary">Save CSV</button></div>
     <div id="gmLoadPanel" hidden>
       <label>Slide<select id="gmSlide"></select></label>
-      <label>Cutoffs<select id="gmUnits"><option value="cycif">CyCIF · x &gt; exp(gate)</option><option value="raw">Raw · x ≥ gate</option></select></label>
+      <label>Cutoffs<select id="gmUnits"><option value="ln">ln(x) ≥ gate</option><option value="cycif">CyCIF · ln(x) &gt; gate</option><option value="raw">Raw · x ≥ gate</option></select></label>
       <div class="line"><button id="gmImport" class="primary">Apply slide gates</button><button id="gmCancel">Cancel</button></div>
     </div>`;
   document.body.append(dialog);
@@ -125,9 +125,13 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
       const row=body.insertRow();row.dataset.gate=out;
       const cell=t=>{const td=row.insertCell();td.textContent=t;td.title=t;return td};
       cell(out);
-      const expr=rule?.pair?rule.pair.join(' AND '):rule?
-        ((rule.scale==='cycif'?'> exp('+rule.threshold+')':(rule.op==='>'?'> ':'≥ ')+rule.threshold)+' · '+GateMath.displayScale(rule.scale||'raw')):
-        (imported?'Supplied calls':'—');
+      let expr=imported?'Supplied calls':'—';
+      if(rule?.pair)expr=rule.pair.join(' AND ');
+      else if(rule){
+        const symbol=rule.scale==='cycif'||rule.op==='>'?' > ':' ≥ ';
+        const label=GateMath.rawCut(rule)>0?'ln(x)':'signed ln(1+x)';
+        expr=label+symbol+(+GateMath.logCut(rule).toPrecision(7))
+      }
       cell(expr);
       const stats=table.gateCounts[out],n=stats&&stats.positive+stats.negative;
       const counts=cell(stats?stats.positive.toLocaleString('en-US')+' · '+(n?(100*stats.positive/n).toFixed(1)+'%':'—'):'—');
@@ -159,13 +163,16 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
   }
   function saveWide(){
     const {cfg,table,image}=get(),singles=table.defs.filter(d=>!d.pair);
-    const log=singles.every(d=>d.scale==='cycif');
-    if(!log&&singles.some(d=>d.scale==='cycif'||d.op==='>'))return notice('Mixed units or strict raw comparisons require gates.json.');
+    const strict=singles.every(d=>d.scale==='cycif');
+    if(!strict&&singles.some(d=>d.scale==='cycif'||d.op==='>'))
+      return notice('Use gates.json to preserve mixed or strict comparison rules.');
+    if(singles.some(d=>GateMath.rawCut(d)<=0))
+      return notice('Use gates.json for nonpositive thresholds. The wide table requires positive boundaries for ln(x).');
     const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
     const slide=cfg.table?.name.replace(/\.csv$/i,'')||image.title;
-    download('gateTable.csv',[['slideName',...singles.map(d=>d.marker)],[slide,...singles.map(d=>d.threshold)]]
+    download('gateTable.csv',[['slideName',...singles.map(d=>d.marker)],[slide,...singles.map(d=>GateMath.logCut(d))]]
       .map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n','text/csv');
-    notice('Single thresholds exported in '+(log?'CyCIF natural log':'raw')+' units. Use gates.json for pairs and review status.')
+    notice('Single thresholds saved in '+(strict?'CyCIF natural log (>)':'ln(x) (≥)')+' units. Use gates.json for pairs and review status.')
   }
   function loadDefs(defs,meta){
     invariant(Array.isArray(defs)&&defs.length,'No gates to load.');
@@ -200,11 +207,21 @@ function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
         return row.flatMap((v,i)=>!i||!v.trim()||/^nan$/i.test(v)?[]:[{marker:head[i],threshold:Number(v)}])
       });
       $('gmSlide').replaceChildren(...rows.map((r,i)=>new Option(r[0],i)));
-      $('gmLoadPanel').hidden=false;notice('Select the slide and cutoff units. Loading replaces the current rule set in memory.')
+      $('gmUnits').value='ln';
+      $('gmLoadPanel').hidden=false;notice('Check the units before applying. Use Raw for older measurement cutoffs or CyCIF for strict log gates.')
     }catch(e){error(e)}
   };
   $('gmImport').onclick=()=>{
-    try{loadDefs(slides[+$('gmSlide').value].map(d=>$('gmUnits').value==='raw'?d:{...d,scale:'cycif',op:'>'}))}catch(e){error(e)}
+    try{
+      const units=$('gmUnits').value;
+      loadDefs(slides[+$('gmSlide').value].map(d=>{
+        if(units==='raw')return d;
+        if(units==='cycif')return {...d,scale:'cycif',op:'>'};
+        const threshold=GateMath.fromLogCut(d.threshold);
+        invariant(Number.isFinite(threshold),'Invalid ln cutoff for '+d.marker+'. Check cutoff units.');
+        return {...d,threshold}
+      }))
+    }catch(e){error(e)}
   };
   $('gmCancel').onclick=()=>$('gmLoadPanel').hidden=true;
   $('gmJson').onclick=()=>download('gates.json',JSON.stringify({version:1,gates:get().table.defs.map(({replace,...d})=>d),locks:[...locks],approved:[...approved]},null,2),'application/json');

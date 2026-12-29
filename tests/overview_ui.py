@@ -1,10 +1,10 @@
-"""Check the default upper overview, resizing and navigation on both Exemplar-001 stories."""
+"""Check the floating overview, pane dividers and navigation on both Exemplar-001 stories."""
 import math
 import os
 
 from playwright.sync_api import sync_playwright
 from integration import DEMO, Viewer, applied, idle, until
-from gating_v03 import RULES
+from gating_v03 import RULES, check_cut, log_cut
 from focus_ui import counts, focus, pixels
 
 
@@ -16,10 +16,60 @@ def height(page, selector):
     return page.locator(selector).bounding_box()['height']
 
 
+def check_overview(page):
+    # The title, channel and hint share the canvas area, leaving only the
+    # horizontal handle outside it. An overlay must not catch pan/zoom events.
+    gap = height(page, '#heightDivider') if page.is_visible('#heightDivider') else 0
+    assert height(page, '#overview') >= height(page, '#overviewPanel') - gap - 2
+    assert width(page, '#overview') >= width(page, '#overviewPanel') - 2
+    for selector in ('.overviewTitle h2', '#overviewGroup', '.overviewHint'):
+        label = page.locator(selector)
+        if selector == '.overviewHint' and label.is_hidden():
+            continue
+        label.wait_for(state='visible')
+        assert label.evaluate("""el=>{
+          const r=el.getBoundingClientRect();
+          return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id==='overview'
+        }"""), selector
+
+
+def check_divider(page, handle, before, delta, after=None):
+    """Resize the pane above or left of the handle, then restore it."""
+    divider = page.locator(handle)
+    assert divider.is_visible() and divider.get_attribute('role') == 'separator', handle
+    assert divider.get_attribute('aria-label'), handle
+    vertical = divider.get_attribute('aria-orientation') == 'vertical'
+    dimension = width if vertical else height
+    initial = dimension(page, before)
+    if after:
+        other = dimension(page, after)
+    direction = 1 if delta > 0 else -1
+    backward, forward = ('ArrowLeft', 'ArrowRight') if vertical else ('ArrowUp', 'ArrowDown')
+    divider.press(forward if delta > 0 else backward)
+    assert (dimension(page, before) - initial) * direction > 1, handle
+    divider.press('Enter')
+    assert abs(dimension(page, before) - initial) < 1, handle
+    rect = divider.bounding_box()
+    x, y = rect['x'] + rect['width']/2, rect['y'] + rect['height']/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + (delta if vertical else 0), y + (0 if vertical else delta), steps=5)
+    page.mouse.up()
+    moved = dimension(page, before) - initial
+    assert moved * direction > abs(delta)/2, (handle, delta, moved)
+    if after:
+        assert (other - dimension(page, after)) * direction > abs(delta)/2, handle
+    divider.dblclick()
+    assert abs(dimension(page, before) - initial) < 1, handle
+    if after:
+        assert abs(dimension(page, after) - other) < 1, handle
+
+
 def check_layout(page, chart):
     box = lambda k: page.locator(k).bounding_box()
     plot, overview, divider, image = map(box, (chart, '#overview', '#heightDivider', '#field'))
-    assert plot['height'] > 300 and overview['height'] > 170
+    check_overview(page)
+    assert plot['height'] > 300 and overview['height'] > 210
     assert plot['x'] + plot['width'] <= image['x']
     assert overview['y'] + overview['height'] <= divider['y']
     assert divider['y'] + divider['height'] <= plot['y']
@@ -111,9 +161,10 @@ def check_layers(page, viewer, ids):
     page.select_option('#gateFilter', 'both')
     both = sample()
     assert both['both'] == y['both'] and both['yOnly'] == 0
-    page.fill('#cutY', '3906.315')
+    cutoff = page.input_value('#cutY')
+    page.fill('#cutY', log_cut(3906.315))
     assert 0 < sample()['both'] < both['both']
-    page.fill('#cutY', '1500')
+    page.fill('#cutY', cutoff)
     assert sample() == both
     slider('#alpha', 0)
     assert sample() == gray
@@ -193,6 +244,7 @@ def test_story(browser, small):
         assert page.get_attribute('#splitView', 'aria-pressed') == 'true'
         assert page.is_visible('aside') and page.is_visible('#overview')
         assert original['dataset']['splitView']
+        check_overview(page)
         page.click('#gateTab')
         page.select_option('#marker', 'CD45')
         check_layout(page, '#hist')
@@ -202,7 +254,7 @@ def test_story(browser, small):
         assert page.get_attribute('#toggleSidebar', 'aria-expanded') == 'false'
         assert width(page, '#field') > field + 150
         assert width(page, '#hist') > hist + 90
-        assert page.input_value('#cut') == '1500'
+        check_cut(page, 1500)
         page.keyboard.press('b')
         page.locator('aside').wait_for(state='visible')
         page.click('#gate2D')
@@ -239,29 +291,16 @@ def test_story(browser, small):
         current = viewer.state()['viewport']
         page.mouse.wheel(0, -110)
         until(lambda: viewer.state()['viewport'][2] < .9 * current[2])
-        # Each divider changes only its own dimension. Neither changes the gate.
-        plot_height, overview_height = height(page, '#gateScatter'), height(page, '#overview')
-        page.press('#heightDivider', 'ArrowDown')
-        assert height(page, '#overview') > overview_height + 10
-        assert height(page, '#gateScatter') < plot_height - 10
-        page.press('#heightDivider', 'Enter')
-        assert abs(height(page, '#overview') - overview_height) < 1
-        handle = page.locator('#heightDivider').bounding_box()
-        x, y = handle['x'] + handle['width']/2, handle['y'] + handle['height']/2
-        page.mouse.move(x, y)
-        page.mouse.down()
-        page.mouse.move(x, y+40, steps=5)
-        page.mouse.up()
-        assert height(page, '#overview') > overview_height + 30
-        assert height(page, '#gateScatter') < plot_height - 30
-        page.dblclick('#heightDivider')
-        assert abs(height(page, '#gateScatter') - plot_height) < 1
+        # Dragging a panel edge must not move the gate or the viewport center.
+        camera = viewer.state()['viewport']
+        check_divider(page, '#heightDivider', '#overview', 40, '#gateScatter')
         assert width(page, '#field') == field
-        initial = width(page, '#overview')
-        page.press('#divider', 'ArrowRight')
-        until(lambda: width(page, '#overview') > initial + 10)
-        page.press('#divider', 'Enter')
-        until(lambda: abs(width(page, '#overview') - initial) < 1)
+        check_divider(page, '#divider', '#overview', 40, '#field')
+        check_divider(page, '#drawerDivider', '#field', -40, '.ge-left')
+        check_divider(page, '#sidebarDivider', '#work', -40, '#sidebar')
+        check_divider(page, '#controlDivider', '.ge-left', 30, '.ge-right')
+        idle(page)
+        until(lambda: math.dist(viewer.state()['viewport'], camera) < 1)
         assert page.input_value('#markerY') == 'ECAD'
         assert abs(width(page, '#gateScatter') - chart) < 1
         page.keyboard.press('b')
@@ -270,7 +309,8 @@ def test_story(browser, small):
         page.set_viewport_size({'width':1024, 'height':768})
         idle(page)
         assert page.is_visible('#overview') and page.is_visible('#gateScatter')
-        assert page.is_checked('#gateLock') and page.input_value('#cutY') == '1500'
+        assert page.is_hidden('#sidebarDivider') and page.is_checked('#gateLock')
+        check_cut(page, 1500, '#cutY')
         assert counts(page) == (3396, 1688, 5397, 510)
         assert viewer.get_selection() == ids
         page.keyboard.press('m')
@@ -295,21 +335,46 @@ def test_story(browser, small):
         check_layout(page, '#plot')
         assert full_height > height(page, '#plot') + 200
         assert page.is_visible('#plotInk')
+        check_divider(page, '#drawerDivider', '#field', -32, '#plotTools')
         page.click('#collapse')
+        assert page.is_hidden('#drawerDivider')
         assert page.is_hidden('#plot') and page.is_hidden('#heightDivider')
         page.click('#collapse')
         page.click('#expand')
         assert page.is_hidden('#plot') and page.is_visible('#field')
+        assert page.is_hidden('#drawerDivider') and page.is_hidden('#sidebarDivider')
         page.click('#expand')
         check_layout(page, '#plot')
         page.click('#gridTab')
         assert page.is_visible('#sheet') and page.is_hidden('#heightDivider')
         assert page.get_attribute('#divider', 'aria-valuenow') == '23'
-        assert viewer.get_selection() == ids
+        check_divider(page, '#divider', '#overview', 40, '#field')
+        check_divider(page, '#drawerDivider', '#field', -32, '#drawer')
+        # Compact screens move the plot below the tissue and may stack
+        # the two sets of gate controls under the plot.
+        page.click('#toggleSidebar')
+        page.set_viewport_size({'width':900, 'height':820})
+        page.click('#plotTab')
+        idle(page)
+        check_divider(page, '#plotDivider', '#plotTools', 28, '.plotCanvas')
+        page.click('#gateTab')
+        idle(page)
+        assert page.is_hidden('#heightDivider') and page.is_hidden('#countDivider')
+        check_divider(page, '#drawerDivider', '#field', -30, '#drawer')
+        check_divider(page, '#chartDivider', '.ge-center', -25, '.ge-left')
+        check_divider(page, '#controlDivider', '.ge-left', 30, '.ge-right')
+        page.set_viewport_size({'width':710, 'height':920})
+        idle(page)
+        assert page.is_hidden('#chartDivider')
+        check_divider(page, '#controlDivider', '.ge-left', 24, '.ge-center')
+        check_divider(page, '#countDivider', '.ge-center', -24, '.ge-right')
+        check_divider(page, '#sidebarDivider', '#work', -28)
+        assert counts(page) == (3396, 1688, 5397, 510)
+        assert viewer.get_selection() == ids and viewer.state()['gates'] == RULES
         assert not errors, errors
         page.close()
         print(story.name, 'passed sidebar, default overview above histogram and scatter plots, '
-              'divider resizing, navigation, rotation, synchronized masks, focus and gates')
+              'floating labels, wide and compact dividers, navigation, rotation, synchronized masks, focus and gates')
 
 
 if __name__ == '__main__':

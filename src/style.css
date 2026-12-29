@@ -79,7 +79,7 @@ input[type=range]::-moz-range-thumb{border:1.5px solid #242637;width:11px;height
 #selection small{display:block;font-size:11px;color:var(--dim);margin-top:10px}
 .spacer{flex:1}#hint{display:flex;align-items:flex-start;gap:9px;font-size:11.5px;color:#a7aebf;padding:16px 19px;line-height:1.6}
 #hint svg{margin-top:2px;width:15px;height:15px}
-#drawer{height:clamp(178px,26vh,275px);display:flex;flex-direction:column;background:#14161d;border-top:1px solid #404451}
+#drawer{height:var(--drawerDivider,clamp(178px,26vh,275px));display:flex;flex-direction:column;background:#14161d;border-top:1px solid #404451}
 #drawer.shut{height:auto}#drawer.shut #sheet,#drawer.shut #plotPanel{display:none}#drawer.shut #collapse svg{transform:rotate(180deg)}
 #tabs{height:46px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--line);padding:0 11px 0 16px;gap:9px;color:#aeb4c4;font-size:12px}
 #gridTab,#plotTab{height:100%;border-radius:0;border-width:0 0 2px;padding:0 5px;font-size:13px}
@@ -204,32 +204,50 @@ dialog button{background:#313746}button.primary{background:#c7b6ff;color:#1e182f
 #splitView[aria-pressed=true],#toggleSidebar[aria-expanded=false]{background:#3b3256;color:#e9e3ff;border-color:#7667a9}
 #splitView[aria-pressed=true] svg,#toggleSidebar[aria-expanded=false] svg{color:#d6c9ff}
 #toggleSidebar[aria-expanded=false] svg{transform:scaleX(-1)}
-#overviewPanel{
-  display:flex;flex:0 0 23%;min-width:0;flex-direction:column;
-  container-type:inline-size;background:#0c0e15;padding:0 10px;
-}
+#overviewPanel{display:flex;flex:0 0 var(--divider,23%);min-width:0;flex-direction:column;background:#0c0e15}
 #overviewPanel[hidden]+#divider{display:none}
-.overviewTitle,.overviewHint{display:flex;align-items:center;color:var(--dim);white-space:nowrap}
-.overviewTitle{height:43px;gap:10px;justify-content:space-between}
-.overviewTitle h2{color:#e5e7f0;font-size:12px;gap:6px}
-.overviewTitle h2 svg{color:var(--green);width:16px}
-#overviewGroup{overflow:hidden;text-overflow:ellipsis;font-size:11px}
-#overviewFrame{position:relative;flex:1;min-height:0}
+#overviewFrame{position:relative;flex:1;min-height:0;container-type:inline-size}
 #overview{cursor:crosshair;outline-offset:1px}
 #overview:active{cursor:grabbing}
-#overviewStatus{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);text-align:center;background:#151824ee;color:#f6d392;font-size:11px;width:max-content;max-width:96%;border-radius:5px;padding:5px 8px;pointer-events:none}
-.overviewHint{justify-content:center;height:34px;font-size:11px}
+/* The canvas extends behind these labels. Pan and zoom work through them. */
+.overviewTitle,.overviewHint,#overviewStatus{
+  position:absolute;pointer-events:none;display:flex;align-items:center;
+  gap:6px;white-space:nowrap;padding:4px 7px;border:1px solid #ffffff24;border-radius:6px;
+  max-width:calc(100% - 16px);background:#0e111cce;color:#d8ddeb;font-size:11px
+}
+.overviewTitle{top:8px;left:8px}
+.overviewTitle h2{color:#f1f3fa;font-size:12px;gap:5px}
+.overviewTitle h2 svg{color:var(--green);width:16px}
+#overviewGroup{overflow:hidden;text-overflow:ellipsis}
+#overviewGroup:not(:empty){padding-left:7px;border-left:1px solid #ffffff42}
+.overviewHint{bottom:8px;left:8px;gap:0}
 .overviewHint i{display:flex;margin-right:5px}
 .overviewHint i svg{width:13px}
 .overviewHint span{white-space:pre}
-#divider{width:9px;flex:none;cursor:col-resize;touch-action:none;display:grid;place-items:center;border-inline:1px solid #333746;background:#1b1e28}
-#divider::after{content:'';border-inline:1px solid #747a8d;height:32px;width:2px}
-#divider:is(:hover,:focus-visible,:active){background:#42385e;outline:0}
-#divider:is(:hover,:focus-visible,:active)::after{border-color:#e8e3ff}
-@container(max-width:183px){.overviewHint span{display:none}}
-@container(max-width:154px){#overviewGroup{display:none}.overviewTitle{justify-content:center}}
-@container(max-width:103px){.overviewTitle h2 svg,.overviewHint i{display:none}.overviewTitle h2{font-size:11px}}
-@container(max-width:66px){.overviewTitle,.overviewHint{display:none}}
+#overviewStatus{bottom:8px;left:50%;transform:translateX(-50%);color:#f6d392;white-space:normal}
+#overviewFrame:has(#overviewStatus:not([hidden])) .overviewHint{display:none}
+#overview:active~:is(.overviewTitle,.overviewHint){opacity:0}
+@container(max-width:198px){.overviewHint span{display:none}}
+@container(max-width:168px){#overviewGroup{display:none}}
+@container(max-width:128px){.overviewTitle h2 svg,.overviewHint i{display:none}.overviewTitle h2{font-size:11px}}
+@container(max-width:94px){.overviewTitle,.overviewHint{display:none}}
+
+/* Shared pointer and keyboard affordance for all workspace separators. */
+.splitter{
+  flex:none;display:grid;place-items:center;touch-action:none;user-select:none;
+  background:#1b1e28;border:0 solid #333746;color:#747a8d
+}
+.splitter::after{content:'';border:0 solid currentColor}
+.splitter[aria-orientation=vertical]{width:8px;border-inline-width:1px;cursor:col-resize}
+.splitter[aria-orientation=vertical]::after{height:32px;width:2px;border-inline-width:1px}
+.splitter[aria-orientation=horizontal]{height:8px;border-block-width:1px;cursor:row-resize}
+.splitter[aria-orientation=horizontal]::after{height:2px;width:32px;border-block-width:1px}
+.splitter:is(:hover,:focus-visible,:active){background:#42385e;color:#e8e3ff;outline:0}
+#divider{width:9px}
+#sidebarDivider:has(+#sidebar[hidden]),body.max :is(#sidebarDivider,#drawerDivider),
+#work:has(#drawer:is([hidden],.shut)) #drawerDivider{display:none}
+@media(min-width:736px){#sidebar{width:var(--sidebarDivider,clamp(276px,22vw,330px))}}
+@media(max-width:735px){#work{height:var(--sidebarDivider,76dvh)}}
 @container(max-width:710px){.stage #raw span{display:none}}
 @container(max-width:465px){.stage #cursor{display:none}.stage #gateLegend{bottom:10px;left:auto;right:8px;transform:none;max-width:min(55%,calc(100% - 145px))}}
 @container(max-width:315px){
@@ -244,7 +262,6 @@ dialog button{background:#313746}button.primary{background:#c7b6ff;color:#1e182f
 @media(max-width:735px){
   body:has(#sidebar[hidden]) #work{height:calc(100dvh - 56px)}
   #splitView svg,#toggleSidebar svg{display:block}
-  #overviewPanel{padding:0 5px;min-width:66px}
   #manageGates:after{display:none}#manageGates svg{display:block}
 }
 @media(max-width:600px){

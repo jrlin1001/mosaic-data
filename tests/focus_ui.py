@@ -4,7 +4,7 @@ import os
 
 from playwright.sync_api import sync_playwright
 from integration import DEMO, Viewer, applied, idle, until
-from gating_v03 import RULES, ROWS, BOTH, download
+from gating_v03 import RULES, ROWS, BOTH, check_cut, download, log_cut
 
 
 def pixels(page, selector='#field'):
@@ -64,30 +64,36 @@ def test_story(browser, small):
         idle(page)
         page.click('#gateTab')
         page.select_option('#marker','CD45')
-        assert page.input_value('#gateScale')=='log1p'
-        assert page.input_value('#cut')=='1500'
-        assert '7.314' in page.inner_text('#gateUnits')  # ln(1501)
+        assert page.input_value('#gateScale')=='ln'
+        check_cut(page, 1500)
+        assert '7.313' in page.inner_text('#gateUnits')  # ln(1500)
         count=page.inner_text('#positive b')
         assert count.replace(',','')=='2198'
         log_hist=pixels(page,'#hist')
         page.select_option('#gateScale','raw')
         assert log_hist!=pixels(page,'#hist') and page.inner_text('#positive b')==count
+        check_cut(page, 1500)
         page.select_option('#gateScale','log1p')
-        assert page.input_value('#cut')=='1500'
-        # Dragging half way across the log axis sets the raw geometric midpoint of x+1.
+        assert math.isclose(float(page.input_value('#cut')), math.log1p(1500), abs_tol=1e-6)
+        assert '7.314' in page.inner_text('#gateUnits')  # ln(1501)
+        assert page.inner_text('#positive b') == count
+        # Halfway across ln(1+x), the field should contain the axis midpoint.
         values=[float(r['CD45']) for r in ROWS]
-        middle=math.sqrt((min(values)+1)*(max(values)+1))-1
+        middle=(math.log1p(min(values))+math.log1p(max(values)))/2
         box=page.locator('#hist').bounding_box()
         page.mouse.click(box['x']+box['width']/2,box['y']+18)
-        assert math.isclose(float(page.input_value('#cut')),middle,rel_tol=.012)
+        assert math.isclose(float(page.input_value('#cut')),middle,abs_tol=.012)
+        page.select_option('#gateScale','ln')
         page.click('#gateRevert')
+        check_cut(page, 1500)
         page.focus('#gate1D')
         page.keyboard.press('g')
         page.keyboard.press('m')
         focus(page,v,'CD45')
         page.click('#gate2D')
         page.select_option('#markerY','ECAD')
-        assert page.input_value('#gateScaleY')=='log1p'
+        assert page.input_value('#gateScaleY')=='ln'
+        check_cut(page, 1500, '#cutY')
         assert page.is_checked('#gateLock') and page.is_disabled('#cut')
         assert page.input_value('#gateFilter')=='y'
         gray=focus(page,v,'ECAD')
@@ -108,19 +114,19 @@ def test_story(browser, small):
         page.click('#gateFull')
         assert counts(page)==(3396,1688,5397,510)
         page.click('#gateFit')
-        page.fill('#cutY','3906.315')
-        assert page.input_value('#cut')=='1500'
+        page.fill('#cutY', log_cut(3906.315))
+        check_cut(page, 1500)
         page.uncheck('#gateLock')
-        page.fill('#cut','872.0919')
+        page.fill('#cut', log_cut(872.0919))
         assert counts(page)==(5619,4706,448,218)
-        assert 'X 6.772 · Y 8.271' in page.inner_text('#gateUnits')
+        assert 'X 6.771 · Y 8.27' in page.inner_text('#gateUnits')
         check_density(page,'#gateScatter')
         page.click('#gateOptions')
         page.check('#gateRawTicks')
         page.click('#gateOptionsClose')
         assert counts(page)==(5619,4706,448,218)
-        page.fill('#cut','1500')
-        page.fill('#cutY','1500')
+        page.fill('#cut', log_cut(1500))
+        page.fill('#cutY', log_cut(1500))
         page.check('#gateLock')
         saved=download(page,'#exportAll')
         # Filtering changes the tissue, never the underlying calls.
@@ -138,11 +144,15 @@ def test_story(browser, small):
         page.click('#qPP')
         until(lambda:len(v.get_selection())==510)
         page.click('#plotTab')
-        assert page.input_value('#plotScale')=='log1p'
+        assert page.input_value('#plotScale')=='ln'
         assert page.is_checked('#plotRawTicks')
         # Scatter computes the fitted extent on the first animation frame after opening.
         page.locator('#plotFit').wait_for(state='visible')
-        assert '30 at edge' in page.inner_text('#plotFit')
+        assert '15 at edge' in page.inner_text('#plotFit')
+        page.select_option('#plotScale', 'log1p')
+        page.locator('#plotFit').filter(has_text='30 at edge').wait_for()
+        page.select_option('#plotScale', 'ln')
+        page.locator('#plotFit').filter(has_text='15 at edge').wait_for()
         raw_labels=pixels(page,'#plot')
         assert page.input_value('#plotInk')=='density'
         check_density(page,'#plot')

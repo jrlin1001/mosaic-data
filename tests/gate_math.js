@@ -19,6 +19,21 @@ for(const v of [-1500,-1,0,.01,1,1500]){
 close(M.transform(Math.E-1,'log1p'),1);
 close(M.transform(Math.E,'ln'),1);
 assert.equal(M.displayScale('log10'),'ln');
+for(const threshold of [.5,.75,1,1200,1500,2000,3906.315]){
+  const label=M.logCut({threshold});
+  assert.equal(label,Math.log(threshold));
+  const restored=M.fromLogCut(label);
+  assert.equal(restored,threshold);
+  assert.equal(M.call(threshold,{threshold:restored}),1);
+  assert.equal(M.call(threshold,{threshold:restored,op:'>'}),0)
+}
+for(const threshold of [-2,-.5,0]){
+  const units=M.cutoffUnits('ln',threshold);
+  assert.equal(units,'log1p');
+  assert.equal(M.fromLogCut(M.logCut({threshold}),units),threshold)
+}
+assert.equal(M.logCut({threshold:5,scale:'cycif'}),5);
+for(const v of [NaN,Infinity,-Infinity,1500,-1000])assert.ok(Number.isNaN(M.fromLogCut(v)));
 close(M.transform(Math.E,'log10'),1);
 assert.ok(Number.isNaN(M.transform(-1,'log10')));
 const span=Math.log(1501);

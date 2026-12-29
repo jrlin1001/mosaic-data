@@ -97,9 +97,9 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The default **ln(1+x)** view uses `sign(x) × ln(1 + |x|)`. The viewer labels axes with natural logs unless Raw ticks is on. For CD45 ≥ 1,500, send `{"marker":"CD45","threshold":1500}` even when the axis shows 7.314. The editor stores the original cutoff. The `ln` option plots the unshifted natural log of positive coordinates. Legacy `log10` rules remain valid and now display on the `ln` axis. Their raw thresholds, calls and exported classifications stay unchanged.
+The v0.7.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
 
-The browser reports `state.dataset.splitView` and `state.dataset.sidebarVisible` as booleans. Split view starts enabled in v0.6.1. The API's `viewport` always refers to the detail view in original mask coordinates. Panning in the overview updates this same viewport. Changing the layout, grayscale focus or tissue filter preserves gates, counts and selected IDs.
+The browser reports `state.dataset.splitView` and `state.dataset.sidebarVisible` as booleans. Split view starts enabled. The API's `viewport` always refers to the detail view in original mask coordinates. Panning in the overview updates this same viewport. Changing the layout, grayscale focus or tissue filter preserves gates, counts and selected IDs.
 
 Each rule creates one output. All rows are classified, regardless of the viewport or selection. A missing input yields a blank call, excluded from positive and negative selections and all quadrants. `selectGate="CD45pECADp=0"` selects **all three** measured quadrants other than double-positive. To select only double-negatives, use the − − button in the 2D editor or send explicit IDs.
 
@@ -116,15 +116,15 @@ Wait for the browser to apply the revision, then inspect `state.gates`, `state.d
 
 In **Gate manager**, **Save gates.json** writes a versioned object with `gates`, `approved` and `locks`. Single rules use their marker names as review keys. Pairs use their complete output names. The viewer also accepts a bare list of rules. Loading a file uses the current table’s replacement permissions. To send rules through the API, pass just the `gates` array, stripping any `replace` flags unless you intend to replace matching calls.
 
-**Save gateTable.csv** exports one slide and the applied single thresholds. A multi-slide input may look like this.
+**Save gateTable.csv** exports one slide with natural-log cutoffs for the applied single-marker gates. The default comparison is inclusive. CyCIF tables use a strict comparison. Use JSON for mixed operators, nonpositive intensity boundaries or exact numeric round trips. A multi-slide input may look like this.
 
 ```csv
 slideName,CD45,ECAD
-slide-A,1500,1500
-slide-B,1800,1600
+slide-A,7.313220387090301,7.313220387090301
+slide-B,7.495541943884256,7.3777589082278725
 ```
 
-Use **Load gates**, select a row by slide name and choose the cutoff units. This example uses **Raw · x ≥ gate**. For natural-log gate tables choose **CyCIF · x > exp(gate)**. Blank and NaN cutoff cells are skipped. A CSV contains no pair definitions, review metadata or per-marker operators. Gate definition files must be smaller than 8 MiB. Imports replace the rule set on one active field. Use the manager’s Undo action to restore the prior set.
+Use **Load gates**, select a row by slide name and choose the cutoff units. This example uses **ln(x) ≥ gate**. For old measurement tables choose **Raw · x ≥ gate**. For strict CyCIF natural-log tables choose **CyCIF · ln(x) > gate**. These files lack unit metadata, so confirm the correct option before applying. Blank and NaN cutoff cells are skipped. A CSV contains no pair definitions, review metadata or per-marker operators. Gate definition files must be smaller than 8 MiB. Imports replace the rule set on one active field. Use the manager’s Undo action to restore the prior set.
 
 ## Other languages
 

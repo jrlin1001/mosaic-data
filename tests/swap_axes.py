@@ -4,7 +4,7 @@ import os
 from playwright.sync_api import sync_playwright
 
 from focus_ui import counts, pixels
-from gating_v03 import BOTH, ROWS, RULES, download
+from gating_v03 import BOTH, ROWS, RULES, download, log_cut
 from integration import DEMO, Viewer, applied, idle, until
 
 
@@ -37,11 +37,11 @@ def check_gates(page, viewer, saved):
     # Deliberately use different cutoffs, comparisons and axis scales.
     page.select_option('#gateScale', 'raw')
     page.select_option('#gateOp', '>')
-    page.fill('#cut', '872.0919')
-    page.fill('#cutY', '3906.315')
+    page.fill('#cut', log_cut(872.0919))
+    page.fill('#cutY', log_cut(3906.315))
     x, y = gate_axis(page, ''), gate_axis(page, 'Y')
-    assert x == ('CD45', '872.0919', 'raw', '>')
-    assert y == ('ECAD', '3906.315', 'log1p', '>=')
+    assert x == ('CD45', log_cut(872.0919), 'raw', '>')
+    assert y == ('ECAD', log_cut(3906.315), 'ln', '>=')
     before = pixels(page, '#gateScatter')
     page.click('#swapGate')
     assert (gate_axis(page, ''), gate_axis(page, 'Y')) == (y, x)

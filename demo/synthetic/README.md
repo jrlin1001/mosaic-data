@@ -4,7 +4,7 @@ This 1,024 × 768 field contains 656 simulated cells. An algorithm generated all
 
 ## Try a CD3 gate
 
-Open `story.html` in Mosaic Data with `cell.tif`, `nuclei.tif` and `cells.csv`. Use the **T cells** group. Gate CD3 at **0.5** with an inclusive comparison to create `CD3p`. The source CSV contains the original CD3 measurements only.
+Open `story.html` in Mosaic Data with `cell.tif`, `nuclei.tif` and `cells.csv`. Use the **T cells** group. Use the default **ln(x)** cutoff of **−0.6931472** (CD3 intensity 0.5) with an inclusive comparison to create `CD3p`. The source CSV contains the original CD3 measurements only.
 
 | Result | Count | Example |
 | --- | ---: | --- |
@@ -12,7 +12,7 @@ Open `story.html` in Mosaic Data with `cell.tif`, `nuclei.tif` and `cells.csv`. 
 | Negative, CD3 < 0.5 | 491 | Cell 2 is 0 |
 | Missing | 1 | Cell 3 has a blank CD3 value |
 
-Raise the threshold to 0.75 to get 116 positive cells. The first four cells are controls near the middle of the opening view. The other cells have simulated phenotype names.
+Enter **−0.2876820724517809** for ln(CD3) (intensity 0.75) to get 116 positive cells. The first four cells are controls near the middle of the opening view. The other cells have simulated phenotype names.
 
 ## Explore the groups
 

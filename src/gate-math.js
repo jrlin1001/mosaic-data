@@ -32,6 +32,22 @@ const GateMath=(()=>{
     }
   }
   function rawCut(d){return d.scale==='cycif'?Math.exp(d.threshold):d.threshold}
+  // The public v1 model keeps raw thresholds (except CyCIF). The editor,
+  // gate manager and wide gate table show natural logarithms.
+  function cutoffUnits(scale,raw){
+    return scale==='log1p'||raw<=0?'log1p':'ln'
+  }
+  function logCut(d,units=cutoffUnits(d.scale,rawCut(d))){
+    return d.scale==='cycif'?d.threshold:transform(d.threshold,units)
+  }
+  function fromLogCut(value,units='ln'){
+    const raw=inverse(value,units);
+    if(!finite(raw)||units==='ln'&&raw<=0)return NaN;
+    // exp(ln(1500)) can be one ULP off. Prefer a simple decimal only
+    // if it maps back to the very same log coordinate (exact ties matter).
+    const decimal=+raw.toPrecision(15);
+    return transform(decimal,units)===value?decimal:raw
+  }
   function displayCut(d,dim=1){return transform(rawCut(d),d.scale,dim)}
   function fromDisplay(x,scale='raw',dim=1){
     const raw=inverse(x,scale,dim);
@@ -194,5 +210,5 @@ const GateMath=(()=>{
     return {threshold,peak:xi(peak),low:xi(Math.max(0,left-1)),
       high:Math.max(xi(right),quantile(a,.99)),n,bandwidth:h}
   }
-  return {scales,name,displayScale,transform,inverse,rawCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest}
+  return {scales,name,displayScale,transform,inverse,rawCut,cutoffUnits,logCut,fromLogCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest}
 })();

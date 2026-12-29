@@ -6,6 +6,7 @@ Only the OS directory chooser is substituted in the browser-file test.
 import csv
 import io
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -18,6 +19,16 @@ ROWS = list(csv.DictReader(io.StringIO(ORIGINAL.decode('utf-8-sig'))))
 X, Y, BOTH = 'CD45p', 'ECADp', 'CD45pECADp'
 RULES = [dict(marker='CD45', threshold=1500), dict(marker='ECAD', threshold=1500),
          dict(pair=['CD45', 'ECAD'])]
+
+
+def log_cut(raw):
+    """Enter the natural log of a measurement without rounding it for display."""
+    return str(math.log(raw))
+
+
+def check_cut(page, raw, selector='#cut'):
+    value = float(page.input_value(selector))
+    assert math.isclose(value, math.log(raw), abs_tol=1e-6), (selector, value, raw)
 
 
 def verify(data, threshold=1500, pair=True):
@@ -57,12 +68,13 @@ def workbench(p, v, full):
     assert not v.state()['gates']
     p.select_option('#gateScale', 'raw')
     p.select_option('#gateOp', '>=')
-    p.fill('#cut', '1500')
+    # The plot can be linear while the editor and gate manager use ln.
+    p.fill('#cut', log_cut(1500))
     p.click('#saveGate')
     until(lambda: v.state()['gates'] == RULES[:1])
     p.click('#gate2D')
     p.select_option('#markerY', 'ECAD')
-    p.fill('#cutY', '1500')
+    p.fill('#cutY', log_cut(1500))
     p.check('#gateLock')
     assert p.is_disabled('#cut') and p.is_disabled('#marker')
     rect = p.locator('#gateScatter').bounding_box()
@@ -70,9 +82,10 @@ def workbench(p, v, full):
     p.mouse.down()
     p.mouse.move(rect['x']+rect['width']*.48, rect['y']+rect['height']*.55, steps=4)
     p.mouse.up()
-    assert p.input_value('#cut') == '1500' and p.input_value('#cutY') != '1500'
+    check_cut(p, 1500)
+    assert not math.isclose(float(p.input_value('#cutY')), math.log(1500), abs_tol=1e-6)
     p.uncheck('#gateLock')
-    p.fill('#cutY', '1500')
+    p.fill('#cutY', log_cut(1500))
     p.click('#gateWrite')
     assert p.is_disabled('#confirmWrite')
     p.click('#cancelSave')
@@ -101,13 +114,18 @@ def workbench(p, v, full):
 
 def manage(p, v):
     p.click('#gateManage')
+    for output in (X, Y):
+        rule = p.locator(f'#gmBody [data-gate="{output}"] td').nth(1).inner_text()
+        assert 'ln(x) ≥ 7.313' in rule and '1500' not in rule
     gate_button(p, X, 'Approve')
     gate_button(p, X, 'Lock')
     assert p.is_disabled('#cut')
     doc = download(p, '#gmJson')
     assert json.loads(doc) == dict(version=1,gates=RULES,locks=['CD45'],approved=['CD45'])
     wide = download(p, '#gmCsv')
-    assert next(csv.reader(io.StringIO(wide.decode()))) == ['slideName', 'CD45', 'ECAD']
+    header, row = list(csv.reader(io.StringIO(wide.decode())))
+    assert header == ['slideName', 'CD45', 'ECAD']
+    assert len(row) == len(header) and all(math.isclose(float(v), math.log(1500)) for v in row[1:])
     gate_button(p, X, 'Unlock')
     gate_button(p, X, 'Remove')
     until(lambda: v.state()['gates'] == RULES[1:2])
@@ -119,6 +137,15 @@ def manage(p, v):
     until(lambda: v.state()['gates'] == RULES)
     assert p.is_disabled('#cut')
     gate_button(p, X, 'Unlock')
+    # The wide file contains only single-marker gates. Reimport it with
+    # the default units and confirm the same measurement-space cutoffs.
+    p.set_input_files('#gmFile', dict(name='gateTable.csv', mimeType='text/csv', buffer=wide))
+    p.locator('#gmLoadPanel').wait_for(state='visible')
+    assert p.input_value('#gmUnits') == 'ln'
+    p.click('#gmImport')
+    until(lambda: v.state()['gates'] == RULES[:2])
+    p.click('#gmUndo')
+    until(lambda: v.state()['gates'] == RULES)
     p.set_input_files('#gmFile', dict(name='gateTable.csv', mimeType='text/csv',
                                      buffer=b'slideName,CD45,ECAD\na,1,2\nb,2000,1500\n'))
     p.select_option('#gmSlide', label='b')
@@ -150,7 +177,7 @@ def direct(p, v, path):
     first = path.read_bytes()
     verify(first)
     assert [b.read_bytes() for b in path.parent.glob('*.bak')] == [ORIGINAL]
-    p.fill('#cut','2000')
+    p.fill('#cut', log_cut(2000))
     p.click('#saveGate')
     until(lambda: v.state()['dataset']['gateCounts'][X]['positive'] == 927)
     save(p)
@@ -166,7 +193,7 @@ def direct(p, v, path):
     gate_button(p, X, 'Allow replacement')
     gate_button(p, BOTH, 'Allow replacement')
     gate_button(p, BOTH, 'Set')
-    p.fill('#cut','1500')
+    p.fill('#cut', log_cut(1500))
     p.click('#saveGate')
     until(lambda: v.state()['dataset']['gateCounts'][X]['positive'] == 2198)
     save(p)
@@ -198,7 +225,7 @@ def browser_file(p, v, path):
     }""")
     p.click('#gateTab')
     p.select_option('#marker','CD45')
-    p.fill('#cut','1500')
+    p.fill('#cut', log_cut(1500))
     p.click('#saveGate')
     save(p)
     files=p.evaluate("""async () => {
