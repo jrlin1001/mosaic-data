@@ -8,6 +8,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from bridge import VERSION
+from demo_rois import write_story
 
 NAME = 'Mosaic-Data-' + VERSION
 FOLDERS = ('src', 'vendor/mosaic', 'matlab', 'python', 'R', 'launcher', 'demo', 'tests', 'tools')
@@ -47,9 +48,12 @@ def main():
     args = parser.parse_args()
     dest = args.destination
     dest.mkdir(parents=True, exist_ok=True)
+    write_story()
     files = {f: ROOT / f for f in FILES}
     for folder in FOLDERS:
         files.update(tree(ROOT, folder))
+    # An optional full-size annotated copy may contain local edits.
+    files.pop('demo/Exemplar-001-ROIs.html', None)
     for name in ('demo/Exemplar-001.html', 'demo/Exemplar-001-4x.html', 'demo/cell.ome.tif',
                  'demo/nuclei.ome.tif', 'demo/quantification.csv', 'src/index.html', 'vendor/mosaic/codecs.js',
                  'demo/synthetic/story.html', 'demo/synthetic/cell.tif', 'demo/synthetic/nuclei.tif',
@@ -57,11 +61,14 @@ def main():
                  'src/contrast.js', 'src/contrast.css', 'src/hover.js', 'src/hover.css', 'src/plot-nav.css',
                  'src/gate-ledger.js', 'src/gate-book.js', 'src/gate-records.js', 'src/manager.js', 'src/manager.css', 'src/join.js', 'src/join.css',
                  'src/compare.js', 'src/compare-stats.js', 'src/compare.css', 'src/annotations.js', 'src/annotations.css',
+                 'src/roi-exchange.js', 'src/roi-story.js', 'src/roi-geometry.js', 'demo/Exemplar-001-4x-ROIs.html',
+                 'demo/Exemplar-001-rois.geojson', 'demo/Exemplar-001-rois.csv',
                  'src/roi.js', 'src/roi.css', 'src/embedding.js', 'src/analysis.css', 'demo/Exemplar-001-umap.csv', 'src/gate-math.js',
                  'src/gate-mixture.js', 'src/gate-analysis.js', 'src/gate-compare.js', 'src/csv.js'):
         if name not in files:
             raise FileNotFoundError(name)
     demo = {name: files['demo/' + name] for name in (
+        'Exemplar-001-4x-ROIs.html', 'Exemplar-001-rois.csv', 'Exemplar-001-rois.geojson',
         'Exemplar-001.html', 'Exemplar-001-4x.html', 'cell.ome.tif', 'nuclei.ome.tif',
         'quantification.csv', 'Exemplar-001-umap.csv', 'Exemplar-001.gates.json', 'README.md')}
     demo['NOTICE.txt'] = files['vendor/mosaic/NOTICE.txt']

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 1.5.0</title>
+<title>Mosaic Data 1.6.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 <link href="contrast.css" rel="stylesheet"><link href="hover.css" rel="stylesheet"><link href="plot-nav.css" rel="stylesheet">
@@ -163,7 +163,7 @@
  <label>Mask bounds<input id="bounds" placeholder="Auto or x, y, width, height"></label>
  <small>For cropped stories, enter the rectangle in the original mask using zero-based coordinates. Leave blank for the same full field at different resolutions.</small>
  <p class="error" id="loadError" role="alert"></p>
- <div class="line"><button id="demoSynthetic">Synthetic gates</button><button id="demoFull">Exemplar-001</button><button id="demoLow" title="Exemplar-001 with full-resolution labels and an editable CD45p example">4× preview</button><button id="openNow" class="primary">Open files</button></div>
+ <div class="line"><button id="demoSynthetic">Synthetic gates</button><button id="demoFull">Exemplar-001</button><button id="demoLow" title="Exemplar-001 with full-resolution labels and an editable CD45p example">4× preview</button><button id="demoRois" title="Open four practice regions on Exemplar-001">ROI demo</button><button id="openNow" class="primary">Open files</button></div>
  </div>
  <div id="info" hidden>
  <p id="dimensions"></p><p id="geometry"></p><p id="warnings"></p>
@@ -182,7 +182,8 @@
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p><strong>Add data</strong> matches CSV or TSV columns by cell ID. Choose a slide for multi-slide files. Check the match counts, then add the columns. Try <strong>Exemplar-001 UMAP</strong> with the bundled demo. Use <strong>Data → Export merged CSV</strong> to keep a copy. Remove the attachment to enable direct CSV updates again.</p>
  <p><strong>UMAP / t-SNE</strong> opens precomputed coordinates in your table or prompts you to add them by cell ID. Use numeric UMAP1 and UMAP2 or tSNE1 and tSNE2 columns. If both pairs are present, switch between them with <strong>Map</strong>. Click or drag over points to select cells. Change <strong>Color</strong> to see the same groups or measurements on the tissue.</p>
- <p>Click <strong>ROI</strong> and place at least three corners on the tissue. Press Enter to finish, Backspace to undo a corner or Esc to cancel. The outline selects cells by centroid. Click its count to reselect the region or × to remove the outline. Draw more polygons and open <strong>ROIs</strong> to name, compare or combine them. Export <strong>Membership CSV</strong> before closing the session.</p>
+ <p>Click <strong>ROI</strong> and place at least three corners on the tissue. Press Enter to finish, Backspace to undo a corner or Esc to cancel. The outline selects cells by centroid. Click its count to reselect the region or × to remove the outline. Open the arrow beside <strong>ROI</strong> to import or export Mosaic CSV or GeoJSON. The viewer reads embedded areas, points and lines from Mosaic Viewer and Slideport stories. <strong>Analyze checked</strong> uses the union of the checked areas in Gates, UMAP and the table. Click the ROIs scope button to return to all cells. Gate updates still classify every row.</p>
+ <p><strong>Files → ROI demo</strong> opens four regions on Exemplar-001. Export checked shapes to keep geometry or <strong>Membership CSV</strong> for cell IDs. Changes stay in this session until exported.</p>
  <p><strong>Compare</strong> groups cells by cluster, gate, selection or checked ROIs. Click a heatmap value to select those cells and inspect its marker. Pick a reference for the overlaid histograms. Marker rank shows the largest differences in distributions first. <strong>Annotate</strong> lets you label clusters and export a separate CSV.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Switch to Gates to see and adjust cutoff lines. Click the selected count to filter rows.</p>
  <p>Hover over a cell or a point in Scatter or 2D Gates. Cyan rings mark the same cell across views. The floating card starts off. Click Inspector beside Image only to show or hide it. This tab remembers your choice across reloads. The inspector shows raw measurements, ln(x) and gate calls. A dot means no gate, a question mark means a missing call and a dash indicates an unavailable value.</p>
@@ -208,11 +209,12 @@
  <p><button id="shutdown">End local session</button></p>
  </div>
 </dialog>
-<script src="codecs.js"></script><script src="mask-reader.js"></script><script src="sources.js"></script>
-<script src="data.js"></script><script src="gate-math.js"></script><script src="gates.js"></script><script src="density.js"></script>
+<script src="codecs.js"></script><script src="mask-reader.js"></script><script src="data.js"></script>
+<script src="roi-exchange.js"></script><script src="roi-story.js"></script><script src="sources.js"></script>
+<script src="gate-math.js"></script><script src="gates.js"></script><script src="density.js"></script>
 <script src="gate-mixture.js"></script><script src="gate-analysis.js"></script><script src="gate-compare.js"></script><script src="workbench.js"></script>
 <script src="gate-ledger.js"></script><script src="gate-book.js"></script><script src="gate-records.js"></script>
-<script src="embedding.js"></script><script src="join.js"></script><script src="roi.js"></script>
+<script src="embedding.js"></script><script src="join.js"></script><script src="roi-geometry.js"></script><script src="roi.js"></script>
 <script src="manager.js"></script><script src="csv.js"></script><script src="overlay.js"></script><script src="overview.js"></script><script src="contrast.js"></script><script src="hover.js"></script><script src="compare-stats.js"></script><script src="annotations.js"></script><script src="compare.js"></script>
 <script src="app.js"></script>
 </body></html>

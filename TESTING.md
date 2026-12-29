@@ -1,4 +1,11 @@
-# Mosaic Data 1.5.0 validation
+# Mosaic Data 1.6.0 validation
+
+## Check v1.6 ROI exchange
+
+- Run `python tools/prepare_demo.py` and `python tools/demo_rois.py` in the project root. Run `python tests/test_demo_rois.py -v` to check both embedded stories, geometry files, overlap and marker counts against the full-resolution measurements.
+- Run `node tests/roi_story.js`, `node tests/roi_exchange.js` and `node tests/roi_geometry.js` to check story annotations, interchange and spatial calculations. Run `python tests/roi_interop_ui.py` for the browser workflow.
+- Follow [Compare four practice regions](demo/README.md#compare-four-practice-regions). Check that both resolutions yield 406, 221, 451 and 513 cells, including 99 shared by the first and third regions. Expect 1,492 distinct IDs across all four.
+- Open `demo/Exemplar-001-4x-ROIs.html` directly in a browser. In Mosaic Viewer, export the current waypoint's CSV and GeoJSON, then import each file into a fresh copy of the unannotated story. Inspect the four names, colors, layers and the southern exclusion. Repeat with the geometry exported from Mosaic Data.
 
 ## Check v1.5 comparisons, regions and cluster labels
 
@@ -93,7 +100,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.5.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.6.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 
@@ -124,6 +131,10 @@ Run from the project root in a separate development environment with a current N
 python -m pip install numpy pandas tifffile imagecodecs pillow playwright
 python -m playwright install chromium
 python tools/prepare_demo.py
+python tools/demo_rois.py
+node tests/roi_story.js
+node tests/roi_exchange.js
+node tests/roi_geometry.js
 node tests/join.js
 node tests/compare_stats.js
 node tests/annotations.js
@@ -139,6 +150,7 @@ python tests/sources.py
 python tests/integration.py
 python tests/roi_ui.py
 python tests/multiple_roi_ui.py
+python tests/roi_interop_ui.py
 python tests/compare_ui.py
 python tests/linked_umap_ui.py
 python tests/clients_browser.py

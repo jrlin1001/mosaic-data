@@ -149,6 +149,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
   let dim=1,density=null,drag=null,autoText='',pairRule=null,existingPair=false,fitPlots=true;
   let subset=null,hoverCache=null;
   const rows=()=>subset?.rows??table.rows;
+  const scopeName=()=>subset?.roi?'Checked ROIs':subset?'Visible cells':'All cells';
   const axes=()=>two?[X,Y]:[X];
   // Axis changes alone must not rewrite gates or change calls. Remember each
   // marker's display preference through rebinds without changing the API.
@@ -506,14 +507,14 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     if(two){
       const value=valid?GateAnalysis.oddsText(counts):'—';
       ratio.textContent='OR '+value;
-      ratio.title='Odds ratio (++ × −−) / (+− × −+) · '+(subset?'Visible cells':'All cells')+
+      ratio.title='Odds ratio (++ × −−) / (+− × −+) · '+scopeName()+
         (valid?' · ('+counts[3]+' × '+counts[0]+') / ('+counts[2]+' × '+counts[1]+')':'')+
         (value==='—'?' · Undefined':'');
       ratio.setAttribute('aria-label','Odds ratio '+(value==='—'?'undefined':value))
     }
     if(two&&method.value==='conditional'&&valid)parentSummary();
     const details=[];
-    if(subset)details.push(fmt(count)+' in view');
+    if(subset)details.push(fmt(count)+(subset.roi?' in ROIs':' in view'));
     if(!valid)details.push(axes().some(a=>a.conflict)?'Output name already in use':'Enter a valid log cutoff');
     else {
       if(!applied)details.push(autoText||'Preview');
@@ -602,7 +603,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     button.title=kind==='independent'?'Estimate each editable cutoff from its density peak':
       target().cut.disabled?'Choose an editable target.':two&&!X.rule?'Enter a valid X cutoff first.':
       methodNames[kind]+(two?' · Keep X fixed and suggest Y':' · Suggest X');
-    if(subset)button.title+=' · Visible cells only'
+    if(subset)button.title+=' · '+scopeName()+' only'
   }
   function parentSummary(){
     const [, ,pn,pp]=state.counts;
@@ -664,7 +665,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     if(!validSettings())return;
     const a=target();
     comparison.open({engine:estimator(),two,context:(two?equation(X)+' fixed  ·  Y = ':'X = ')+key(a)+
-      '  ·  '+(subset?'Visible cells':'All cells')+' ('+fmt(rows().length)+')',
+      '  ·  '+scopeName()+' ('+fmt(rows().length)+')',
       current:a.rule,scale:a.scale.value,op:a.op.value,units:a.scale.value==='log1p'?'ln(1+x)':'ln',
       negative:referenceLabel(),preview:previewEstimate})
   };
@@ -786,7 +787,7 @@ function gateEditor({el,records,markerColor,onApply,onSelect,onView,onPreview,on
     }
     if(!X.plotted){
       ctx.textAlign='center';ctx.font='12px system-ui';ctx.fillStyle='#b1b6c5';
-      ctx.fillText(subset&&!subset.rows.length?'No cells in view':'No values on this scale',l+pw/2,t+ph/2,pw)
+      ctx.fillText(subset?.roi&&!subset.rows.length?'No cells in checked ROIs':subset&&!subset.rows.length?'No cells in view':'No values on this scale',l+pw/2,t+ph/2,pw)
     }
     for(const a of axes()){
       if(!a.suggestion)continue;

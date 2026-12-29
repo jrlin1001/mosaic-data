@@ -1,15 +1,17 @@
-# Mosaic Data 1.5.0
+# Mosaic Data 1.6.0
 
-[**Interactive v1.5 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
+[**Interactive v1.6 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
 
 View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP to the tissue](#link-cell-data-and-umap), [select regions](#select-a-tissue-region) and [compare marker distributions across regions or clusters](#compare-regions-and-clusters). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.5.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
-- **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. On a GitHub checkout, run `python tools/prepare_demo.py` once to assemble the optional full-resolution story.
+- **Windows x64** — Extract all of `Mosaic-Data-1.6.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. In a GitHub checkout, run `python tools/prepare_demo.py` for the full-resolution story and `python tools/demo_rois.py` for the annotated 4× preview.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
+**Try four practice regions.** Choose **Files → ROI demo**. Open the arrow beside **ROI** and click **Compare**. The [Exemplar-001 exercise](demo/README.md#compare-four-practice-regions) includes an overlapping pair and a polygon with a hole.
 
 ## Link cell data and UMAP
 
@@ -27,11 +29,26 @@ Click **ROI** on the tissue image. Click three or more corners without crossing 
 
 The polygon selects cells by their registered centroids. The summary shows the cell count, area and, when calibrated, cells/mm². Set **Color** in UMAP or **Color by** under Segmentation to see a mean, the percentage positive for a binary call, or the most frequent category. These summaries use measured values inside the polygon, even after the selection changes.
 
-Draw another polygon to keep both regions. Click **ROIs** on the image to rename regions or check the ones to compare. Click a region's cell count to reselect its cells. **×** removes a region and keeps the current selection.
+Open the arrow beside **ROI** to manage all shapes. Change a name, category, layer or outline color. Use the locator to zoom to a shape. Click its count to select those cells. **×** removes a shape and keeps the current selection.
 
-- **Compare** shows each checked region separately. A cell inside two regions contributes to both rows.
-- **Select union** selects each cell once across all checked regions. Use **CSV** beside the selected count to export their measurements.
-- **Membership CSV** saves all cell IDs with a 0/1 column for each checked region. Save this before replacing the table or closing the viewer. The outlines live only in the session.
+| Action | Result |
+| --- | --- |
+| **Compare** | See each checked area in its own heatmap row. A shared cell contributes to each overlapping region. |
+| **Analyze checked** | Limit the table, plots, UMAP, automatic threshold estimates and gate counts to the union of checked areas. Each cell contributes once. Click **ROIs** on the data bar for all cells. |
+| **Select union** | Highlight each cell once. Use **CSV** beside the selected count to export these measurements. |
+| **Membership CSV** | Save all cell IDs with a separate 0/1 column for each checked area. |
+| **Export checked** | Save reusable geometry and labels in GeoJSON, QuPath GeoJSON or Mosaic CSV. |
+
+**Apply gates** and direct CSV updates still cover every row. To export only the cells in one region, click its count and use the selected-cell **CSV** button.
+
+## Exchange ROIs with Mosaic Viewer and Slideport
+
+1. In [Mosaic Viewer](https://github.com/jrlin1001/mosaic-viewer/blob/v2.6.0/docs/ROIs.md), save the waypoint and export the story. In [Slideport](https://github.com/jrlin1001/slideport/tree/v1.3), keep **Annotations → Include** checked when converting the OMERO or PathViewer image.
+2. In Mosaic Data, open the story with the matching masks and measurement table. Shapes from all waypoints load automatically. Identical copies across waypoints appear once. Rectangles, circles, ellipses and polygons can select cells by centroid. Polygon holes exclude their interior cells. Points and lines remain annotations.
+3. For a separate geometry file, open the arrow beside **ROI** and choose **Import file**. Keep **Original pixels** for source-image coordinates, including when viewing a cropped or reduced story. Choose **Story pixels** only for coordinates measured directly on that unrotated display image. Check a recognizable boundary against the mask before analyzing cells.
+4. To take your edits back to the story, check the shapes, choose **GeoJSON** or **Mosaic CSV**, then **Export checked**. In the Viewer, choose **ROIs → Import file** and add the regions to the intended waypoint. Save the waypoint and story. Import appends to the active view, so use a clean waypoint to avoid duplicates.
+
+Export your edits before switching data or closing the session. The original HTML and OMERO annotations stay unchanged. Geometry files can contain names, authors and source metadata. Review them before sharing. The receiving viewer may reuse its existing category colors.
 
 ## Compare regions and clusters
 
