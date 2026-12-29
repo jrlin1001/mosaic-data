@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mosaic Data v1.3 tutorial · From tissue to UMAP</title>
-  <meta name="description" content="Follow 10,991 Exemplar-001 cells between tissue and UMAP in Mosaic Data v1.3. Join a table, draw a region of interest and export selected cells.">
+  <title>Data integration and gating · Mosaic Data v1.3 tutorial</title>
+  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive 1D and 2D gating, compare automatic cutoffs, review a batch and export calls in Mosaic Data v1.3.1.">
   <link rel="icon" href="assets/mosaic.svg">
-  <link rel="stylesheet" href="style.css">
-  <script src="tutorial.js" defer></script>
+  <link rel="stylesheet" href="style.css?guide=2">
+  <script src="tutorial.js?guide=2" defer></script>
 </head>
 <body id="top">
   <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -23,9 +23,13 @@
     <nav class="wrap" aria-label="Main navigation">
       <a class="brand" href="#top"><img src="assets/mosaic.svg" alt="" width="34" height="34">Mosaic Data <span>v1.3</span></a>
       <div class="links">
-        <a href="#start">Walkthrough</a>
-        <a href="#your-data">Your data</a>
+        <a href="#start">Start</a>
+        <a href="#gate-1d">Gating</a>
+        <a href="#batch">Batch</a>
+        <a href="#umap">UMAP</a>
+        <a href="#export">Export</a>
         <a href="#help">Help</a>
+        <label class="jump" hidden>All steps<select aria-label="Jump to any tutorial section"></select></label>
       </div>
       <a class="repo" href="https://github.com/jrlin1001/mosaic-data">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     </nav>
@@ -34,36 +38,39 @@
     <div class="hero">
       <div class="wrap">
         <div class="intro">
-          <p class="eyebrow">Interactive tutorial</p>
-          <h1>From tissue <br>to <span>UMAP</span></h1>
-          <p class="lede">Follow the same 10,991 cells across a tissue image and a UMAP plot. Link measurements, draw a region of interest and export the cells inside it.</p>
+          <p class="eyebrow">Interactive tutorial · v1.3.1</p>
+          <h1>Data integration <span>and gating</span></h1>
+          <p class="lede">Link cell measurements to tissue, set marker cutoffs and check which cells pass both gates. Try it here with 10,991 cells from MCMICRO Exemplar-001.</p>
           <div class="actions">
             <a href="#start" class="button primary">Start tutorial <svg aria-hidden="true" class="down"><use href="#right"/></svg></a>
             <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.1/Mosaic-Data-1.3.1-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
           </div>
         </div>
-        <div class="interactive" role="group" aria-label="Interactive preview of MCMICRO Exemplar-001">
-          <div id="example" hidden>
-            <div class="panes">
-              <div class="pane" id="tissue">
-                <div class="pane-label">Tissue</div>
-                <img src="assets/exemplar.webp" width="814" height="814" alt="Fluorescence image of Exemplar-001 with the selected cell circled." draggable="false">
-                <i class="target"></i>
-              </div>
-              <div class="pane" id="embedding">
-                <div class="pane-label">UMAP</div>
-                <canvas width="768" height="768" role="img" aria-label="UMAP of all 10,991 cells, colored by example group. The ring follows the cell selected on the tissue."></canvas>
-                <i class="target"></i>
-              </div>
-              <svg class="connector" aria-hidden="true"><use href="#link"/></svg>
+        <div class="practice" role="group" aria-label="Practice a two-marker gate on Exemplar-001">
+          <div id="lab" hidden>
+            <div class="lab-head">
+              <span>CD45 × ECAD</span>
+              <span>10,991 cells</span>
             </div>
-            <div class="readout">
-              <output id="cell"></output>
-              <button id="next" type="button">Next cell <svg aria-hidden="true"><use href="#right"/></svg></button>
+            <div class="panes">
+              <div class="map">
+                <img src="assets/exemplar.webp" width="814" height="814" alt="Exemplar-001 tissue. Yellow dots mark the centers of cells positive for both markers." draggable="false">
+                <canvas id="centers" aria-hidden="true" width="814" height="814"></canvas>
+                <div class="pane-label">Tissue</div>
+              </div>
+              <canvas id="gate-plot" width="800" height="800" role="img" aria-label="Fitted natural-log scatter plot. CD45 is fixed at 7.31322. Adjust the ECAD slider to move the horizontal cutoff. Double positives are in the upper right."></canvas>
+            </div>
+            <div class="lab-controls">
+              <div class="slider">
+                <label for="threshold">ln(ECAD) ≥ <span id="cutoff">7.31322</span></label>
+                <input id="threshold" type="range" min="6.65" max="8.96" step="0.000001" value="7.31322">
+                <button id="restart" type="button">Reset</button>
+              </div>
+              <output id="results" for="threshold" aria-atomic="true"></output>
             </div>
           </div>
-          <img id="fallback" alt="A region of Exemplar-001 and its selected UMAP points." width="1320" height="744" src="assets/roi.jpg">
-          <p id="hint">MCMICRO Exemplar-001 · Region selected in Mosaic Data</p>
+          <img id="lab-still" alt="CD45 × ECAD at the two default exercise cutoffs. The upper right quadrant contains 510 cells." width="1320" height="744" src="assets/ecad.jpg">
+          <p id="lab-note">CD45 and ECAD at ln(1,500) · 510 double positives</p>
         </div>
       </div>
     </div>
@@ -74,20 +81,27 @@
           <p class="eyebrow">On this page</p>
           <ol>
             <li><a href="#start">Open the demo</a></li>
-            <li><a href="#join">Link cell data</a></li>
-            <li><a href="#umap">Explore UMAP</a></li>
-            <li><a href="#roi">Draw an ROI</a></li>
-            <li><a href="#export">Export results</a></li>
+            <li><a href="#join">Integrate cell data</a></li>
+            <li><a href="#gate-1d">Set a 1D gate</a></li>
+            <li><a href="#gate-2d">Read a 2D gate</a></li>
+            <li><a href="#tissue-check">Check the tissue</a></li>
+            <li><a href="#auto">Compare Auto methods</a></li>
+            <li><a href="#manager">Manage applied gates</a></li>
+            <li><a href="#batch">Record a batch</a></li>
+            <li><a href="#gate-range">Fit, Full and CyCIF</a></li>
+            <li><a href="#umap">Link gates to UMAP</a></li>
+            <li><a href="#roi">Measure an ROI</a></li>
+            <li><a href="#export">Save and export</a></li>
           </ol>
-          <a href="#gate-range">2D gate ranges</a>
           <a href="#your-data">Use your own data</a>
           <a href="#help">Help &amp; shortcuts</a>
         </nav>
       </aside>
       <article>
         <section id="start">
-          <p class="eyebrow">Step 1 of 5</p>
+          <p class="eyebrow">01 · Getting started</p>
           <h2>Open the <span style="white-space:nowrap">Exemplar-001</span> demo</h2>
+          <p>Start with the bundled demo to follow the same cells from image to table, gate and UMAP. The example cutoffs teach the software. Use your own controls to establish biological thresholds.</p>
           <ol>
             <li><a href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.3.1/Mosaic-Data-1.3.1-Win64.zip">Download Mosaic Data v1.3.1 for Windows x64</a> (41 MB). The ZIP includes Python, both image resolutions, masks, measurements and UMAP coordinates.</li>
             <li>Extract the entire ZIP. Double-click <code>MosaicData.exe</code> and keep the console open while you work. The viewer opens in your browser.</li>
@@ -97,6 +111,7 @@
             <a class="shot" href="assets/start.jpg"><img src="assets/start.jpg" width="1320" height="744" alt="The opening 4× preview with Add data in the top toolbar, the overview above the CD45 histogram, and tissue in the center."></a>
             <figcaption>The MCMICRO Exemplar-001 preview uses full-resolution masks. The example CD45 gate marks 2,198 of 10,991 cells positive (20.0%).</figcaption>
           </figure>
+          <p>Click the tissue to select a cell. To find cell <strong>2221</strong>, type its number in <strong>Cell ID</strong> and press <kbd>Enter</kbd>. Its CD45 intensity is about 1,711.04. Use <strong>Selection → Clear</strong> to clear the highlight. If you already have a story, masks and measurements, see <a href="#your-data">Use your own data</a>.</p>
           <details>
             <summary>Windows warning or another operating system?</summary>
             <p>The Windows launcher is unsigned. If you see an unknown-publisher warning, keep your security settings enabled and check with your IT team on managed devices.</p>
@@ -105,9 +120,9 @@
         </section>
 
         <section id="join">
-          <p class="eyebrow">Step 2 of 5</p>
-          <h2>Link cell data by ID</h2>
-          <p>The demo includes a second table with UMAP coordinates and a group for each cell. Mosaic Data matches the rows by <code>CellID</code>, so their order can differ.</p>
+          <p class="eyebrow">02 · Data integration</p>
+          <h2>Join measurements and annotations by cell ID</h2>
+          <p>Each segmented cell has a numeric label. Its number connects the mask to a row of measurements. The demo adds a second table with UMAP coordinates and a group label. Mosaic Data matches <code>CellID</code> values even if the row order differs.</p>
           <div class="join-row">
             <ol>
               <li>Choose <strong>Add data</strong> in the toolbar, or <strong>+</strong> in a narrow window.</li>
@@ -118,12 +133,306 @@
             <a class="shot" href="assets/join.png"><img src="assets/join.png" alt="Add data dialog with all three columns checked and no unmatched cells or extra IDs." width="1100" height="988" loading="lazy"></a>
           </div>
           <div class="check"><svg aria-hidden="true"><use href="#check"/></svg><span><strong>Expected match</strong> &nbsp; 10,991 matched · 0 unmatched cells · 0 extra IDs</span></div>
+          <p>Find cell <strong>2221</strong> again. It belongs to <strong>Group 1</strong>, near (2.065, −3.331) on UMAP. Clear the selection. We’ll return to this map after making a two-marker gate.</p>
+          <details>
+            <summary>Which table belongs in which dialog?</summary>
+            <dl class="terms">
+              <dt>Files</dt><dd>Open a story or image with its original masks and quantification table. Each row describes one segmented cell.</dd>
+              <dt>Add data</dt><dd>Attach one extra CSV or TSV by cell ID. Add numeric measurements to explore or gate, or categories such as cluster labels to color the tissue. <a href="#your-data">See an example table</a>.</dd>
+              <dt>Gate manager</dt><dd>Load saved rules or a table of thresholds with one row per slide. Use the original marker names as headers. <a href="#batch">Try a practice gate table</a>.</dd>
+            </dl>
+            <p>Choose the matching slide when a file has a <code>slideName</code> column. Missing IDs leave blanks, extra IDs are ignored and existing columns are protected. Duplicate IDs on one slide must be resolved before joining. Use the same segmentation run even if two tables have similar IDs.</p>
+          </details>
+        </section>
+
+        <section id="gate-1d">
+          <p class="eyebrow">03 · Single-marker gating</p>
+          <h2>Turn CD45 intensity into a binary call</h2>
+          <p>A gate is a rule for deciding which cells count as positive. The 4× demo opens with a CD45 rule already applied. You can experiment with its cutoff without changing the original intensities.</p>
+          <div class="join-row">
+            <ol>
+              <li>Return to <strong>Gates → 1D</strong>. Keep the toolbar scope on <strong>All cells</strong>. Set X to <strong>CD45</strong> and the scale to <strong>ln(x)</strong>.</li>
+              <li>Read the histogram from left to right. Each bar counts cells in an intensity range. Drag the yellow line right to raise the cutoff and watch the positive fraction fall.</li>
+              <li>Press <kbd>Esc</kbd> to discard the preview. The original rule is <strong>ln(CD45) ≥ 7.31322</strong>, equivalent to a raw intensity of 1,500.</li>
+              <li>Click <strong>Positive</strong> to select the matching cells. Use <strong>Selection → Clear</strong> before inspecting the gate colors.</li>
+            </ol>
+            <figure>
+              <a class="shot" href="assets/histogram.png"><img loading="lazy" src="assets/histogram.png" width="502" height="654" alt="CD45 histogram with a yellow vertical cutoff at 7.31322 and pink positive bars on its right."></a>
+              <figcaption>At the demo cutoff, 2,198 cells are positive (20.0%) and 8,793 are negative.</figcaption>
+            </figure>
+          </div>
+          <p>To keep an edit, choose <strong>Update CD45p</strong>. For a new marker, use <strong>Create</strong> followed by its call name. Apply a 1D draft before selecting its positives. Mosaic Data adds a <code>p</code> to the marker name. For example, CD3 gives <code>CD3p</code> and CD45 gives <code>CD45p</code>. A positive call is <strong>1</strong>, a negative call is <strong>0</strong> and a missing measurement leaves the call blank. Choose <strong>≥</strong> to include values exactly at the cutoff or <strong>&gt;</strong> to exclude them.</p>
+          <details>
+            <summary>Which number should I enter on each scale?</summary>
+            <p>Use the unit beside the cutoff field. <strong>ln</strong> means natural log. For an intensity of 1,500, enter <strong>7.31322</strong>. Entering 1,500 in an ln field would put the line far outside the plot.</p>
+            <dl class="terms">
+              <dt>ln(x)</dt><dd>The plot shows positive measurements. Finite zero and negative values still count when the rule is evaluated.</dd>
+              <dt>ln(1+x)</dt><dd>Includes zero and negative measurements. Both plot and <strong>ln+</strong> field use the signed transform sign(x) × ln(1 + |x|).</dd>
+              <dt>Raw or asinh</dt><dd>The plot spacing changes. Positive cutoffs still use ln. The field switches to the signed transform at nonpositive boundaries.</dd>
+              <dt>CyCIF</dt><dd>Enter a natural log. The rule is strict. See <a href="#gate-range">why the plotted ticks have an offset</a>.</dd>
+            </dl>
+            <p>To label the axes with original intensities, open the sliders icon beside Auto and check <strong>Label log axes in raw measurement units</strong>. This only changes the labels. Auto estimates can change when you switch the plot scale itself.</p>
+          </details>
+        </section>
+
+        <section id="gate-2d">
+          <p class="eyebrow">04 · Two-marker gating</p>
+          <h2>Which CD45+ cells are also ECAD+?</h2>
+          <p>Use CD45 as the reference on X and ECAD as the target on Y. Holding X fixed lets you change the ECAD rule while following the same 2,198 CD45+ cells.</p>
+          <ol>
+            <li>Choose <strong>Gates → 2D</strong>. Set X to <strong>CD45</strong> and Y to <strong>ECAD</strong>. Clear <strong>Lock X reference</strong> if you need to edit X.</li>
+            <li>Use <strong>ln(x)</strong>, <strong>≥</strong> and <strong>7.31322</strong> on both axes. Check <strong>Lock X reference</strong>. Drag the horizontal line up to make ECAD more selective, then return Y to <strong>7.31322</strong>.</li>
+            <li>Check <strong>CD45pECADp</strong> and choose <strong>Apply gates</strong>. This creates the two single-marker calls and their intersection in memory. Click the <strong>+ +</strong> card to select the double positives.</li>
+          </ol>
+          <figure>
+            <div class="compare" hidden role="group" aria-label="Compare channel group and target">
+              <button type="button" aria-pressed="true" data-image="ecad">Channel group</button>
+              <button type="button" aria-pressed="false" data-image="ecad-focus">Focus Y</button>
+            </div>
+            <a class="shot" href="assets/ecad.jpg"><img loading="lazy" src="assets/ecad.jpg" width="1320" height="744" alt="The Gates workspace with X locked on CD45, Y on ECAD, the double-positive output checked and 510 cells in the upper right."></a>
+            <figcaption>The vertical line separates CD45− from CD45+. The horizontal line separates ECAD− from ECAD+. Press V and B to give the plot more room, as shown. Click any screenshot to enlarge it.</figcaption>
+          </figure>
+          <h3>Read the four cards in plot order</h3>
+          <p>The first sign is X and the second is Y. Click any populated card to replace the selection. Use <strong>% ⇄ #</strong> beside Gates to emphasize counts or percentages.</p>
+          <table class="quadrants">
+            <caption>Exemplar-001 · 10,991 measured pairs</caption>
+            <thead><tr><th scope="col">ECAD ↓  CD45 →</th><th scope="col">CD45−</th><th scope="col">CD45+</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">ECAD+</th><td><b>− +</b>5,397 <small>49.1%</small></td><td><b>+ +</b>510 <small>4.6%</small></td></tr>
+              <tr><th scope="row">ECAD−</th><td><b>− −</b>3,396 <small>30.9%</small></td><td><b>+ −</b>1,688 <small>15.4%</small></td></tr>
+            </tbody>
+          </table>
+          <div class="check"><svg aria-hidden="true"><use href="#check"/></svg><span><strong>Check the denominator.</strong> The same 510 cells are <strong>4.6%</strong> of all 10,991 cells and <strong>23.2%</strong> of the 2,198 CD45+ cells. The second percentage answers the question in the heading.</span></div>
+          <p>Try the <a href="#top">live gate above</a>. The colors on the practice plot match the four cards. Yellow dots on the tissue show the centers of double-positive cells. Each change is local to this page. The app uses colored mask outlines and a density plot for closer inspection.</p>
+          <details>
+            <summary>What does the odds ratio tell me?</summary>
+            <p>The odds ratio (OR) compares the odds of Y positivity in X+ cells with the odds in X− cells. Multiply the double-positive and double-negative counts, then divide by the product of the two single-positive counts.</p>
+            <p><strong>OR = (510 × 3,396) / (1,688 × 5,397) = 0.190.</strong> ECAD positivity is less common in CD45+ cells (23.2%) than in CD45− cells (61.4%). An OR above 1 indicates enrichment, 1 indicates equal odds and below 1 indicates depletion.</p>
+            <p>Missing pairs are excluded. The viewer adds no pseudocount. A positive numerator divided by zero displays ∞ and 0/0 displays a dash. OR describes this gate and population. It gives no significance test. Compare the actual percentages, especially when one quadrant is small.</p>
+          </details>
+          <details>
+            <summary>Why do I see fewer points than cells?</summary>
+            <p>In this example 15 cells have ECAD = 0, so the ln plot can show 10,976 points. Fit also hides 15 points in a sparse tail, leaving 10,961 visible. Full restores those 15. Choose <strong>ln(1+x)</strong> and Full to see zeros too. The quadrant counts include all 10,991 measured pairs throughout.</p>
+          </details>
+          <details>
+            <summary>How do I swap the reference and target?</summary>
+            <p>Clear <strong>Lock X reference</strong>, then choose <strong>X ⇄ Y</strong>. The cutoffs, comparisons and scales travel with the markers. Single-positive quadrants exchange places. The same cells remain double positive. With both axes unlocked you can drag their intersection to move both lines. Swap back before continuing.</p>
+          </details>
+        </section>
+
+        <section id="tissue-check">
+          <p class="eyebrow">05 · Image review</p>
+          <h2>Check the gate against the staining</h2>
+          <p>Clear the selection so the yellow selection highlight does not obscure the gate overlay. Inspect several fields, including weakly stained cells and cells near the cutoff.</p>
+          <ol>
+            <li>Choose <strong>Focus Y</strong> or press <kbd>G</kbd>. ECAD appears alone in grayscale and X locks. In 1D, <strong>Focus</strong> isolates X. Adjust <strong>Gain</strong> for visibility. Press <kbd>M</kbd> to hide the overlay and again to restore it.</li>
+            <li>Under <strong>Segmentation → Show</strong>, choose <strong>CD45+ (X)</strong> to see the reference population, then <strong>Double positive</strong> to inspect the overlap. Switch between <strong>Cell</strong> and <strong>Nucleus</strong> to check the same IDs against the signal.</li>
+            <li>Hover over a point near the line. Cyan rings locate that cell in the image and overview. Turn on <strong>Inspector</strong> beside <strong>Image only</strong> for raw values, natural logs and calls. The floating card starts off.</li>
+            <li>Return to <strong>All calls</strong> and leave Focus. Compare <strong>All cells</strong> with <strong>Visible cells</strong> while you pan. Return to <strong>All cells</strong> for the examples below.</li>
+          </ol>
+          <h3>Know which cells you are counting</h3>
+          <dl class="terms">
+            <dt>Show</dt><dd>Changes the overlay. X+ and Y+ each include double positives. Entering Focus Y from All calls shows Y+. The counts stay fixed.</dd>
+            <dt>Visible cells</dt><dd>Restricts plots, gate percentages, Auto and Compare to centroids in the detail view. Panning can change those results. Applying gates still classifies every row.</dd>
+            <dt>Selection</dt><dd>Marks specific IDs. A quadrant, a box on UMAP or an ROI can select cells. Selecting cells alone leaves the gating population unchanged. Click the quadrant again after moving a cutoff to refresh the selected IDs.</dd>
+          </dl>
+          <details>
+            <summary>How do Gates, Intensity and Density differ?</summary>
+            <p><strong>Gates</strong> colors cells by their calls. The legend identifies each population. In 1D, choose <strong>Positive only</strong> to hide negative calls. <strong>Intensity</strong> shows measurement strength for X, or for Y while Focus Y is on.</p>
+            <p><strong>Density</strong> draws white contours around concentrations of positive cells in 1D or double positives in 2D. Under <strong>Segmentation → Contours</strong>, choose 5, 10, 15 or 20 levels and adjust opacity. Levels are relative to the peak smoothed density across the tissue.</p>
+            <p>The colored dots on the 2D plot describe density in marker space. Blue means fewer nearby points and red means more. Compare counts across slides, since the color scale adjusts to each plot.</p>
+          </details>
+          <details>
+            <summary>Can I gate markers outside the displayed channel group?</summary>
+            <p>Yes. Choose <strong>Myeloid</strong> and try CD11B on X and ECAD on Y. ECAD remains available. With ln(x) ≥ 7.090077 for CD11B and ≥ 7.31322 for ECAD, expect 2,400 double positives. Focus Y can show ECAD without changing the Myeloid mix.</p>
+            <p><strong>Link data</strong> follows visible channels in Cells and Selection. Turn it off to see all columns. The gate menus offer eligible numeric measurements across groups. IDs, centroids and existing binary calls are excluded. Grayscale focus requires a matching, separately stored image channel.</p>
+          </details>
+          <details>
+            <summary>How do I improve contrast or give the Y axis more space?</summary>
+            <p>Click the half-circle by a channel or the focus gain control. Set black and white levels or use <strong>Auto 1–99%</strong>. Gamma above 1 brightens midtones. These adjustments change both image panes while preserving the measurements and cutoffs.</p>
+            <p>Drag the divider below the overview upward, or press <kbd>V</kbd> to hide it. Drag other dividers to resize panes. Double-click a divider to reset it. <strong>Reset view</strong> restores the camera, channels and layout while retaining your selection, draft cutoffs, gates and locks.</p>
+          </details>
+        </section>
+
+        <section id="auto">
+          <p class="eyebrow">06 · Automatic gating</p>
+          <h2>Compare proposed cutoffs before applying</h2>
+          <p>Keep the CD45 reference fixed. See how the suggested ECAD cutoff changes when you ask different questions about the same cells.</p>
+          <ol>
+            <li>Use <strong>All cells</strong> and the <a href="#gate-2d">CD45 × ECAD setup</a>. Keep the positive-values-only option off. Choose <strong>Compare</strong> next to Gate manager.</li>
+            <li>Read <strong>Y+</strong> for the overall rate and <strong>Y+ in X+</strong> and <strong>Y+ in X−</strong> for the two groups. Click <strong>Preview</strong> beside <strong>Conditional peak</strong>. Expect 493 double positives, or 22.4% of CD45+ cells.</li>
+            <li>Press <kbd>Esc</kbd> to revert. Choose <strong>Detect relationship</strong> beside <strong>Auto</strong> and click <strong>Auto</strong>. Expect a cutoff near <strong>7.212045</strong> and 628 double positives. ECAD+ is less frequent in CD45+ cells (28.6%) than in CD45− cells (69.1%). The viewer calls this pattern mutual exclusion even though some cells pass both gates.</li>
+            <li>Inspect <strong>Focus Y</strong> before accepting a suggestion. Choose <strong>Apply gates</strong> to keep a new result or the curved arrow to discard it. For the rest of this guide, discard the preview to keep the original 510 double positives.</li>
+          </ol>
+          <figure>
+            <a class="shot" href="assets/ecad-compare.png"><img loading="lazy" src="assets/ecad-compare.png" width="878" height="568" alt="Compare gates for ECAD at a fixed CD45 reference. The candidate rows show conditional percentages, odds ratios and stability."></a>
+            <figcaption>Each row tests a different rule on the same population. The Co-expression row explains why it cannot suggest a supported cutoff for this pair.</figcaption>
+          </figure>
+          <h3>Choose a method for your question</h3>
+          <p>In 1D, Auto estimates X. In 2D it estimates Y with X held fixed, except when you choose <strong>Independent peaks</strong>. Choosing a method alone leaves the lines in place until you click Auto.</p>
+          <dl class="terms">
+            <dt>Density peak</dt><dd>For a dominant background peak, estimate its width on the selected scale and place the cutoff on the high side. The dashed line marks the peak. Adjust <strong>Peak bound (%)</strong> in settings to change how the width is measured. The default is 5% of peak height.</dd>
+            <dt>Gaussian mixture</dt><dd>For two visible populations, fit two Gaussian components and use the crossing of their weighted densities between the means. An overlapping or weak fit may give no suggestion.</dd>
+            <dt>Independent peaks</dt><dd>Estimate a separate density cutoff for each editable axis. Lock X first if you want to preserve the reference.</dd>
+            <dt>Conditional peak</dt><dd>Estimate Y inside the X+ parent. For CD3 and CD8, the child population is <code>CD3pCD8p</code>. The single <code>CD8p</code> column still describes CD8 across the whole table.</dd>
+            <dt>Negative reference</dt><dd>Use an X group you have reason to expect is negative for Y. The default uses the 99th percentile of Y in X+. Set the reference and estimator under the sliders icon beside Auto.</dd>
+            <dt>Detect relationship</dt><dd>Find the Y cutoff with the largest absolute gap between the two groups’ Y+ rates. Choose <strong>Co-expression</strong> to seek a higher Y+ rate in X+, or <strong>Mutual exclusion</strong> to seek a lower one.</dd>
+          </dl>
+          <details>
+            <summary>How should I interpret Stability and missing suggestions?</summary>
+            <p>Stability reports how often a refit reproduces at least 98% of target calls. The viewer draws 12 repeat samples with replacement, each with up to 2,500 observations. A failed fit counts as a miss. The ECAD conditional peak scores 11/12 here.</p>
+            <p>Estimation uses up to 50,000 observations. Relationship methods need at least 20 usable cells in each X group. Conditional peak and negative reference need at least 20 in their reference group. Weak separation, limited spread or a small field can prevent a fit. Try All cells, check the reference, or inspect a manual gate.</p>
+            <p>A rare population can yield high agreement even if many of its positive calls move. Choosing a cutoff to maximize separation can also inflate the apparent association. Check the tissue, controls and absolute counts before interpreting the result.</p>
+          </details>
+          <details>
+            <summary>How do I set a negative control or exclude zeros from Auto?</summary>
+            <p>In <strong>Gate and plot settings</strong>, choose <strong>Reference cells → X+ cells</strong> or <strong>X− cells</strong>. Under <strong>Estimate</strong>, Percentile uses raw Y values. <strong>Median + scaled MAD</strong> uses positive Y values and sets the log cutoff to median(ln Y) + k × 1.4826 × MAD(ln Y). MAD is the median absolute deviation. The default k is 3.</p>
+            <p>Check <strong>Estimate from rows with positive marker values only</strong> to limit the estimation sample. The resulting gate still evaluates all measured values. With the original CD45 cutoff and X+ as an illustrative negative reference, the 99th percentile leaves 22 double positives.</p>
+          </details>
+          <details>
+            <summary>Can I try a co-expression example?</summary>
+            <p>In 2D, clear the X lock, choose CD11B on X and CD16 on Y, and set X to ln(x) ≥ 7.31322. With both scales on ln(x) and All cells selected, click <strong>Detect relationship → Auto</strong>. At a Y cutoff near 6.422704, expect 81.2% Y+ in X+ and 26.4% Y+ in X−. Discard the draft to keep your applied rules.</p>
+          </details>
+        </section>
+
+        <section id="manager">
+          <p class="eyebrow">07 · Gate manager</p>
+          <h2>Keep rules, cutoffs and calls separate</h2>
+          <p>Open <strong>Gate manager → Apply gates</strong> and choose <strong>With calls</strong>. Find <code>CD45p</code>, <code>ECADp</code> and <code>CD45pECADp</code>. These are the applied rules for the entire table. The plot may show a different result if you are previewing edits or using Visible cells.</p>
+          <figure>
+            <a class="shot" href="assets/ecad-applied.png"><img loading="lazy" src="assets/ecad-applied.png" width="970" height="444" alt="Applied gates filtered to With calls. CD45p and ECADp feed the paired CD45pECADp rule, with 510 positives."></a>
+            <figcaption>Use Edit on the pair row to reopen both axes. Save gates.json keeps the rules for your next session.</figcaption>
+          </figure>
+          <dl class="terms">
+            <dt>Preview</dt><dd>Move the line and inspect the tissue. Exports still use the last applied calls. Esc discards pending edits.</dd>
+            <dt>Apply gates</dt><dd>Calculate per-cell 0/1 calls in memory. A separate export or CSV update keeps them after the session.</dd>
+            <dt>Record only</dt><dd>Keep one cutoff per slide and marker in a separate gate table. Existing calls and quantification files stay unchanged.</dd>
+          </dl>
+          <details>
+            <summary>How do I review, protect or remove a gate?</summary>
+            <p>Search for a marker or filter by <strong>Needs review</strong>. Use <strong>Set</strong> for an unset rule or <strong>Edit</strong> for an applied rule. <strong>Approve</strong> marks a reviewed rule. Editing it resets approval. <strong>Lock</strong> prevents changes. Locking a pair also protects its inputs. Lock X reference only holds that axis during editing.</p>
+            <p>Imported calls start protected. Choose <strong>Allow replacement</strong> only for a column you intend to recalculate. <strong>Remove</strong> on a single rule removes its dependent pairs in memory. Previously written disk columns remain. Use <strong>Undo</strong> and <strong>Redo</strong> for session edits.</p>
+          </details>
+          <details>
+            <summary>How do I reopen the same gates on another slide?</summary>
+            <p>Click <strong>Save gates.json</strong> for thresholds, comparison operators, pairs, locks and approvals. In the next session, choose <strong>Apply gates → Load gates</strong> and open the JSON file. Practice with <code>demo/Exemplar-001.gates.json</code> from the ZIP.</p>
+            <p>For single-marker cutoffs only, <strong>Save gateTable.csv</strong> in Apply mode writes the current slide. Use JSON to preserve pairs, mixed operators or nonpositive boundaries. Loading a wide table through <strong>Load gates</strong> requires a slide and units. <strong>Apply slide gates</strong> replaces the applied list. Save your current rules first.</p>
+          </details>
+        </section>
+
+        <section id="batch">
+          <p class="eyebrow">08 · Batch gating</p>
+          <h2>Review several targets against one reference</h2>
+          <p>Try a separate CyCIF review with CD45 as a fixed X reference. You will review FOXP3 and ECAD in sequence. The table below stores cutoffs, with one row per slide. The cell table you joined earlier has one row per cell.</p>
+          <div class="sample">
+            <div><strong>Practice gate table</strong><a href="assets/Exemplar-001-gateTable.csv" download>Download CSV <svg aria-hidden="true"><use href="#download"/></svg></a></div>
+            <pre>slideName,CD45,FOXP3,ECAD,SMA,CD16
+quantification,6.964,5.445,7.1,6.4,5.9</pre>
+          </div>
+          <ol>
+            <li>Download the example CSV. Choose <strong>Gate manager → Record only → Load CSV / Excel</strong>. Open the downloaded file. Set <strong>Slide</strong> to <code>quantification</code> and <strong>Cutoffs</strong> to <strong>CyCIF · ln(x) &gt; gate</strong>. Choose <strong>Open gate table</strong>.</li>
+            <li>Use <strong>Clear selection</strong> because matching markers start checked. Check only <strong>FOXP3</strong> and <strong>ECAD</strong>. Choose <strong>CD45</strong> under <strong>X reference</strong>. Confirm the ln cutoff is <strong>6.964</strong>.</li>
+            <li>Leave CD45 unchecked and click <strong>Review selected (2)</strong>. The plot opens with X locked and FOXP3 on Y. The next section shows what to check before you advance.</li>
+          </ol>
+          <figure>
+            <a class="shot" href="assets/record-full.png"><img loading="lazy" src="assets/record-full.png" width="970" height="792" alt="Record only with FOXP3 and ECAD checked as Y targets and unchecked CD45 chosen as X reference with cutoff 6.964."></a>
+            <figcaption>Checking CD45 as well, or leaving its cutoff empty, puts a 1D CD45 review first. Choose None · 1D for a sequence of independent histograms.</figcaption>
+          </figure>
+          <details>
+            <summary>How should I prepare my own CSV or Excel gate table?</summary>
+            <p>Begin with <code>slideName</code> followed by unique marker headers matching the measurements. Use one unique row name per slide. For a macro-free <code>.xlsx</code> workbook use one sheet or name the relevant sheet <strong>Gating</strong>. Paste numeric values in place of formulas. Blank or NaN entries mean no cutoff. A log cutoff of zero means raw intensity 1.</p>
+            <p>For strict comparisons choose CyCIF. For inclusive log thresholds choose <strong>ln(x) ≥ gate</strong>. Choose <strong>Raw · x ≥ gate</strong> to convert positive raw thresholds to logs. Reopen a converted table as ln(x). A wide file does not store the comparison operator.</p>
+            <p>Use <strong>Add slide</strong> to create a row. Selecting a row changes the recorded cutoffs for the image already open. Check that the row matches your slide. A batch reviews markers on one image at a time.</p>
+          </details>
+        </section>
+
+        <section id="gate-range">
+          <p class="eyebrow">09 · CyCIF and plot ranges</p>
+          <h2>Compare Fit and Full in 2D Gates</h2>
+          <p>On the first batch target, check CD45 at <strong>6.964</strong> and FOXP3 at <strong>5.445</strong>. To try this independently, choose <strong>Gates → 2D</strong>, set both scales to <strong>CyCIF</strong> and enter those cutoffs with the scope on <strong>All cells</strong>.</p>
+          <div class="join-row">
+            <div>
+              <p><strong>Fit</strong> hides sparse tails so you can see the main population. <strong>Full</strong> shows extreme measurements at their original positions. Switch between the two screenshots to see the change in the Y axis.</p>
+              <p>The controls appear below the plot when a sparse tail stretches an axis. Fit checks whether fewer than 0.5% of values occupy an outer 35% of the axis. In 2D Gates, hidden points disappear from the plot and hover lookup. They still contribute to Auto, gate counts and exports.</p>
+            </div>
+            <figure>
+              <div class="compare" hidden role="group" aria-label="Compare 2D gate ranges">
+                <button type="button" aria-pressed="true" data-image="fit">Fit</button>
+                <button type="button" aria-pressed="false" data-image="full">Full</button>
+              </div>
+              <a class="shot" href="assets/fit.png"><img loading="lazy" src="assets/fit.png" width="480" height="438" alt="CD45 versus FOXP3 in Fit mode, with 36 outliers hidden and 10,955 cells plotted."></a>
+              <figcaption>Fit hides 36 outliers and plots 10,955 cells.</figcaption>
+            </figure>
+          </div>
+          <div class="check"><svg aria-hidden="true"><use href="#check"/></svg><span>Both views count all 10,991 cells. Expect <strong>3,967 double positives (36.1%)</strong> and an odds ratio of <strong>7.43</strong>.</span></div>
+          <details>
+            <summary>Why is the FOXP3 axis offset from the number I entered?</summary>
+            <p>CyCIF calls a cell positive when its raw value exceeds exp(cutoff). The plot uses ln(x + 3) in 1D and ln(x + 5) in 2D. For FOXP3, entering 5.445 means raw FOXP3 &gt; 231.6. The horizontal line sits at about 5.466 on the offset axis. Enter the original natural log directly.</p>
+          </details>
+          <details>
+            <summary>How can the OR be 7.43 when almost all cells are FOXP3+?</summary>
+            <p>At these example thresholds, 3,967 of 3,977 CD45+ cells pass the FOXP3 cutoff (99.7%). So do 6,885 of 7,014 CD45− cells (98.2%). Only 10 cells are CD45+ and FOXP3−. That small quadrant makes the odds ratio large even with a small gap between the positive rates. Review the Y cutoff on the tissue before interpreting these calls.</p>
+          </details>
+          <figure>
+            <a class="shot" href="assets/review.jpg"><img loading="lazy" src="assets/review.jpg" width="1320" height="744" alt="Record only review with CD45 locked on X, FOXP3 on Y and the Record and next button below the tissue."></a>
+            <figcaption>In a batch, the progress bar identifies the current target. The primary button records the cutoff in the gate table.</figcaption>
+          </figure>
+          <h3>Finish the batch and keep the thresholds</h3>
+          <ol>
+            <li>Choose <strong>Record &amp; next</strong> or press <kbd>Enter</kbd> to record the FOXP3 cutoff. CD45 stays fixed and ECAD moves onto Y. Change the ECAD cutoff from <strong>7.1</strong> to <strong>7.05</strong> and choose <strong>Record &amp; finish</strong>.</li>
+            <li>In Record only, choose <strong>Save gateTable.csv</strong> or <strong>Save gateTable.xlsx</strong>. Check the row below. Both formats retain all slide rows in natural-log units. An Excel copy retains the other worksheets.</li>
+            <li>Return to <strong>Apply gates</strong> and click <strong>Done</strong> without applying the recorded values. The original CD45 × ECAD calls stay available for UMAP.</li>
+          </ol>
+          <div class="sample"><div><strong>Expected recorded row</strong></div><pre>quantification,6.964,5.445,7.05,6.4,5.9</pre></div>
+          <details>
+            <summary>How do I skip a marker or apply just the recorded gates I want?</summary>
+            <p>During review, <strong>Back</strong> revisits a target, <strong>Skip</strong> keeps its previous value and <strong>End review</strong> returns to the manager early. Record only saves the current Y cutoff during a locked batch. Use Undo or Redo to revise records. Download the table before you leave the session.</p>
+            <p>To make calls later, check the desired markers in Record only. Include the reference if you want its recorded cutoff too. Switch to <strong>Apply gates</strong>, check the selected summary, then click <strong>Apply selected</strong>. A skipped marker may still have an earlier cutoff. This merges selected single-marker rules into memory. To create a new AND column, open the pair in 2D, check its output and apply it.</p>
+          </details>
         </section>
 
         <section id="umap">
-          <p class="eyebrow">Step 3 of 5</p>
-          <h2>Find the same cells in both views</h2>
+          <p class="eyebrow">10 · Linked analysis</p>
+          <h2>Find the gated cells on UMAP</h2>
           <p>Each UMAP point represents one cell. Nearby points tend to have similar marker profiles. To see whether those cells also sit near each other on the slide, select a group of points and inspect the tissue.</p>
+          <ol>
+            <li>Choose <strong>Gate manager → Apply gates → With calls</strong>. Click <strong>Edit</strong> beside <code>CD45pECADp</code> and select the <strong>+ +</strong> card. Confirm <strong>510 selected</strong> in the toolbar.</li>
+            <li>Switch to <strong>UMAP</strong>. Choose <strong>Color → CD45pECADp</strong> to see the applied call. Switch to <strong>Cluster</strong> to see how the selected cells are distributed across groups.</li>
+          </ol>
+          <figure>
+            <div class="compare" hidden role="group" aria-label="Compare coloring for the same selection">
+              <button type="button" aria-pressed="true" data-image="ecad-umap">By gate</button>
+              <button type="button" aria-pressed="false" data-image="ecad-selection">By cluster</button>
+            </div>
+            <a class="shot" href="assets/ecad-umap.jpg"><img loading="lazy" src="assets/ecad-umap.jpg" width="1320" height="744" alt="UMAP colored by CD45pECADp with 510 selected IDs highlighted in yellow on the tissue and map."></a>
+            <figcaption>The same 510 double positives stay selected as you change the color field.</figcaption>
+          </figure>
+          <h3>Trace one cell between views</h3>
+          <p>Try the linked example below. Choose a point on the map or a location in the tissue. The white rings track the same cell ID. <strong>Next cell</strong> visits an example from each group.</p>
+          <div class="interactive" role="group" aria-label="Interactive preview of MCMICRO Exemplar-001">
+            <div id="example" hidden>
+              <div class="panes">
+                <div class="pane" id="tissue">
+                  <div class="pane-label">Tissue</div>
+                  <img src="assets/exemplar.webp" width="814" height="814" alt="Fluorescence image of Exemplar-001 with the selected cell circled." draggable="false">
+                  <i class="target"></i>
+                </div>
+                <div class="pane" id="embedding">
+                  <div class="pane-label">UMAP</div>
+                  <canvas width="768" height="768" role="img" aria-label="UMAP of all 10,991 cells, colored by example group. The ring follows the cell selected on the tissue."></canvas>
+                  <i class="target"></i>
+                </div>
+                <svg class="connector" aria-hidden="true"><use href="#link"/></svg>
+              </div>
+              <div class="readout">
+                <output id="cell"></output>
+                <button id="next" type="button">Next cell <svg aria-hidden="true"><use href="#right"/></svg></button>
+              </div>
+            </div>
+            <img id="fallback" alt="A region of Exemplar-001 and its selected UMAP points." width="1320" height="744" src="assets/roi.jpg">
+            <p id="hint">MCMICRO Exemplar-001 · Region selected in Mosaic Data</p>
+          </div>
+          <h3>Select a group in the app</h3>
           <ol>
             <li>With <strong>Color</strong> set to <strong>Cluster</strong>, drag a rectangle over the lower green tip of the plot. Yellow highlights mark your selection in both views.</li>
             <li>Click a cell on the tissue to find its UMAP point. Hover to preview a different cell without changing the selection. For a specific example, type <strong>2221</strong> in <strong>Cell ID</strong> and press <kbd>Enter</kbd> to find a cell in Group 1.</li>
@@ -144,13 +453,13 @@
         </section>
 
         <section id="roi">
-          <p class="eyebrow">Step 4 of 5</p>
+          <p class="eyebrow">11 · Region of interest</p>
           <h2>Draw a region of interest</h2>
           <p>Now start on the tissue. Which marker profiles occur in one small region?</p>
           <ol>
             <li>Click <strong>ROI</strong> above the image. Place at least three corners around the area you want to study. Keep the edges from crossing.</li>
             <li>Press <kbd>Enter</kbd> or choose <strong>Finish</strong>. Cells whose centers fall inside the polygon replace the current selection. Look for their highlighted points on UMAP.</li>
-            <li>Read the cell count, area and density in the ROI panel. Change <strong>Color</strong> from <strong>Cluster</strong> to <strong>CD45</strong> to see the mean for the same cells.</li>
+            <li>Read the cell count, area and density in the ROI panel. Choose <strong>Color → CD45pECADp</strong> for the percentage positive among measured cells in this region. Choose <strong>CD45</strong> to see the mean intensity, or <strong>Cluster</strong> to see the most frequent group.</li>
           </ol>
           <figure>
             <div class="compare" hidden role="group" aria-label="Compare region screenshots">
@@ -165,36 +474,22 @@
         </section>
 
         <section id="export">
-          <p class="eyebrow">Step 5 of 5</p>
-          <h2>Export your results</h2>
+          <p class="eyebrow">12 · Output files</p>
+          <h2>Save thresholds or export cell calls</h2>
+          <p><strong>For repeatable gates</strong>, choose <strong>Gate manager → Apply gates → Save gates.json</strong>. To share a record-only review, use <strong>Record only → Save gateTable.csv</strong> or <strong>Save gateTable.xlsx</strong>. These files contain thresholds. Cell-level results need a separate export.</p>
+          <p><strong>For a gated population</strong>, apply the rules and click the matching quadrant. Choose <strong>CSV</strong> beside the selected count. The CD45 × ECAD example gives 510 data rows with <code>CD45pECADp</code> equal to 1. Selection can follow a preview, so apply any new cutoffs and reselect the quadrant before exporting.</p>
           <p><strong>For the region only</strong>, click the cell count in the ROI panel to reselect its cells. Click <strong>CSV</strong> beside the selected count in the toolbar. Check that the number of data rows matches the count in the polygon.</p>
           <p><strong>For the whole slide</strong>, choose <strong>Data · 3 → Export merged CSV</strong>. The file contains all 10,991 rows, including the added coordinates, cluster labels and applied gate calls.</p>
           <figure class="small">
             <a class="shot" href="assets/export.png"><img loading="lazy" src="assets/export.png" width="1100" height="412" alt="Added data dialog showing the Remove data and Export merged CSV buttons."></a>
           </figure>
-          <p>Direct updates to the original table are disabled while data is attached. Export before closing the session or choosing <strong>Remove data</strong>. If a gate uses an attached column, remove that gate before detaching.</p>
-        </section>
-
-        <section id="gate-range">
-          <p class="eyebrow">Optional · v1.3.1</p>
-          <h2>Compare Fit and Full in 2D Gates</h2>
-          <p>If a few extreme measurements stretch a gate axis, <strong>Fit</strong> focuses on the main population. <strong>Full</strong> restores the entire range. Try the two buttons below to see how the FOXP3 axis changes.</p>
-          <div class="join-row">
-            <ol>
-              <li>In Exemplar-001, choose <strong>Gates → 2D</strong>. Set X to <strong>CD45</strong> and Y to <strong>FOXP3</strong>. Use <strong>All cells</strong> for the whole slide.</li>
-              <li>Select <strong>CyCIF</strong> for both axes. Enter <strong>6.964</strong> for X and <strong>5.445</strong> for Y. These example cutoffs use natural logs. The plot uses ln(x+5).</li>
-              <li>Switch between <strong>Fit</strong> and <strong>Full</strong> below the plot. The controls appear when the viewer detects a sparse tail, including during batch review with a locked X reference.</li>
-            </ol>
-            <figure>
-              <div class="compare" hidden role="group" aria-label="Compare 2D gate ranges">
-                <button type="button" aria-pressed="true" data-image="fit">Fit</button>
-                <button type="button" aria-pressed="false" data-image="full">Full</button>
-              </div>
-              <a class="shot" href="assets/fit.png"><img loading="lazy" src="assets/fit.png" width="480" height="438" alt="CD45 versus FOXP3 in Fit mode, with 36 outliers hidden and 10,955 cells plotted."></a>
-              <figcaption>Fit hides 36 outliers and plots 10,955 cells.</figcaption>
-            </figure>
-          </div>
-          <div class="check"><svg aria-hidden="true"><use href="#check"/></svg><span>Both views count all 10,991 cells. Expect <strong>3,967 double positives (36.1%)</strong> and an odds ratio of <strong>7.43</strong>.</span></div>
+          <p>Direct updates to the original table are disabled while data is attached. Finish any batch and apply, record or discard draft edits before changing the attachment. Export before closing the session or choosing <strong>Remove data</strong>. If a gate uses an attached column, remove that gate before detaching.</p>
+          <details>
+            <summary>How do I write calls back to my quantification CSV?</summary>
+            <p>Use a writable local table without an attachment. In <strong>Apply gates</strong> mode, apply your rules, then click <strong>Save CSV</strong> or press <kbd>Ctrl</kbd> + <kbd>S</kbd>. Review the Add, Replace and Keep on disk lists. <strong>Save As</strong> or the download button labeled <strong>All cells</strong> makes a separate copy. The bundled demos use copies.</p>
+            <p>If you opened a local file via Files in Chrome or Edge, choose <strong>Choose folder &amp; update</strong> and select its containing folder. If you launched with a writable table path, choose <strong>Update CSV</strong>. The viewer checks the table and creates a <code>.bak</code> backup beside the original. Reapply dependent pairs after changing their inputs. <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/README.md#save-calls-to-your-csv">Try this on a working copy</a>.</p>
+            <p>In <strong>Record only</strong>, Ctrl + S downloads the gate table instead. Always check the active mode before saving.</p>
+          </details>
         </section>
 
         <section id="your-data">
@@ -205,6 +500,12 @@
             <li>Include a unique positive integer <code>CellID</code> per cell and <code>X_centroid</code> and <code>Y_centroid</code> in the measurement table for ROI selection. Use the original mask’s pixel coordinates.</li>
             <li>Compute UMAP in your analysis software. Save the coordinates as two numeric columns in the measurements or in a separate CSV or TSV. The example below shows three rows from the demo.</li>
           </ol>
+          <details>
+            <summary>Which files and coordinate systems can I use?</summary>
+            <p>Images include self-contained Mosaic HTML, supported Mosaic or Minerva ZIPs, grayscale TIFF or OME-TIFF channels, single-page RGB TIFF, PNG and JPEG. For masks use a single-channel integer TIFF, BigTIFF or grayscale PNG. Zero denotes background.</p>
+            <p>Use UTF-8 CSV or TSV for the measurements. Keep untransformed intensities if you want to use the log examples. Centroids use the mask’s zero-based coordinates, with X increasing right and Y down. For MATLAB indices, subtract one from the column and row.</p>
+            <p>A 4× preview can use the original masks and measurements. The demo pairs a 628 × 785 image with 2,511 × 3,139 labels. To compare the same gate on the full story, save its JSON, open <strong>Files → Exemplar-001</strong>, then load the rules.</p>
+          </details>
           <div class="sample">
             <div><strong>Exemplar-001-umap.csv</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/demo/Exemplar-001-umap.csv">View full table <svg aria-hidden="true"><use href="#external"/></svg></a></div>
             <pre>CellID,UMAP1,UMAP2,Cluster
@@ -220,8 +521,16 @@
           <p class="eyebrow">Reference</p>
           <h2>Help &amp; shortcuts</h2>
           <details>
+            <summary>Why can’t I move a line or see my new gate?</summary>
+            <p>Clear <strong>Lock X reference</strong> for a manual X edit. A batch reference stays fixed during target review. In Gate manager, check for a locked pair or a protected imported call. Enable replacement only when you intend to overwrite supplied calls. To see an applied column in Cells, turn <strong>Link data</strong> off. For a missing overlay, return to Gates, enable Segmentation and turn Image only off.</p>
+          </details>
+          <details>
+            <summary>How do I explore the data without moving a gate?</summary>
+            <p>Open <strong>Scatter</strong>. Drag a rectangle to select points. Scroll to zoom at the pointer, hold Shift for X or Alt for Y, and right-drag to pan. Double-click to reset the range. Scatter keeps threshold lines hidden. Switch to Gates to edit cutoffs.</p>
+          </details>
+          <details>
             <summary>Why is the UMAP tab missing?</summary>
-            <p>Check that you added both numeric columns, <code>UMAP1</code> and <code>UMAP2</code>. Negative values and zero are valid. Cells missing either coordinate remain in the table but do not appear on the plot. The viewer reads precomputed coordinates.</p>
+            <p>Check that you added both numeric columns, <code>UMAP1</code> and <code>UMAP2</code>. The viewer also recognizes <code>UMAP0</code> with <code>UMAP1</code>, or <code>UMAP_X</code> with <code>UMAP_Y</code>. Negative values and zero are valid. Cells missing either coordinate remain in the table but do not appear on the plot. The viewer reads precomputed coordinates.</p>
           </details>
           <details>
             <summary>Why are some cells unmatched?</summary>
@@ -232,16 +541,23 @@
             <p><strong>Reset view</strong> restores the layout, channels and camera while retaining your selection and gates. To compare resolutions, export any results first. Choose <strong>Files → Exemplar-001</strong> for the full-resolution story, then repeat <a href="#join">the attachment step</a>. Both stories use the same full-resolution labels.</p>
           </details>
           <details>
-            <summary>How can I check a gate or record thresholds?</summary>
-            <p>In the 4× preview, open <strong>Gates → 1D</strong> and choose <strong>CD45</strong>. The demo uses a natural-log cutoff of 7.31322, equivalent to a raw intensity of 1,500. Choose <strong>Gate manager → Record only</strong> to save cutoffs separately. See the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/demo/README.md#double-positive-example">CD45 × ECAD example</a> and the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/README.md#record-a-batch-of-gates">batch guide</a>. These cutoffs are examples for learning the software.</p>
-          </details>
-          <details>
-            <summary>Can I retrieve selected cells from a script?</summary>
+            <summary>Can I retrieve gated cells in MATLAB, Python or R?</summary>
             <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/R/README.md">R</a>.</p>
+            <p>Choose a quadrant, a UMAP group or a tissue region. The connected client reads the same selected cell IDs. Match these to <code>CellID</code> in your analysis table.</p>
+            <dl class="terms">
+              <dt>MATLAB</dt><dd><code>ids = viewSession.getSelection()</code></dd>
+              <dt>Python</dt><dd><code>ids = v.get_selection()</code></dd>
+              <dt>R</dt><dd><code>ids &lt;- v$getSelection()</code></dd>
+            </dl>
+            <p>When defining a gate from code, check the <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.3.1/API.md#single-and-paired-gates">API rule format</a>. A standard API rule uses the raw intensity <strong>1500</strong> for the CD45 example. The viewer displays <strong>7.31322</strong>. The CyCIF API rule takes a natural log and uses strict comparison.</p>
           </details>
           <details>
             <summary>Which keyboard shortcuts are useful?</summary>
             <dl>
+              <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Step through markers or Y targets.</dd>
+              <dt><kbd>Enter</kbd></dt><dd>Apply and advance, or record the current cutoff during batch review.</dd>
+              <dt><kbd>Esc</kbd></dt><dd>Discard a gate preview or cancel a polygon.</dd>
+              <dt><kbd>F</kbd></dt><dd>Expand the image by hiding the sidebar and data drawer.</dd>
               <dt><kbd>V</kbd></dt><dd>Toggle the overview.</dd>
               <dt><kbd>B</kbd></dt><dd>Toggle the sidebar.</dd>
               <dt><kbd>M</kbd></dt><dd>Hide or show image overlays.</dd>
