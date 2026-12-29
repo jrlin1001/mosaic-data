@@ -27,6 +27,8 @@ def check_story(browser, story):
         page.goto(viewer.url)
         applied(viewer, setup)
         tip = page.locator('#cellInspector')
+        toggle = page.get_by_role('button', name='Floating cell inspector')
+        assert toggle.is_visible() and toggle.get_attribute('aria-pressed') == 'true'
         page.click('#plotTab')
         page.select_option('#xCol','ECAD')
         page.select_option('#yCol','CD45')
@@ -80,6 +82,23 @@ def check_story(browser, story):
             assert abs(a-x) < 6 and abs(b-y) < 6, (x,y,a,b)
             assert tip.inner_text()==text
             leave()
+
+            # Suppress only the tooltip. Links and tissue readout stay active.
+            toggle.click()
+            assert toggle.get_attribute('aria-pressed') == 'false'
+            for u,v in ((x,y), (px,py)):
+                page.mouse.move(u,v)
+                page.locator(ring).wait_for(state='visible', timeout=4000)
+                assert page.is_visible('#fieldHover') and page.is_visible('#overviewHover')
+                assert tip.is_hidden()
+                if (u,v)==(x,y):
+                    assert 'Cell 1520' in page.inner_text('#cursor')
+                leave()
+            toggle.press('Space')
+            assert toggle.get_attribute('aria-pressed') == 'true'
+            hover(x,y)
+            assert tip.inner_text()==text
+            leave()
             assert viewer.state()['viewport'] == before['viewport']
             assert viewer.get_selection() == [4278] and viewer.state()['gates']==RULES
             if graph == 'plot':
@@ -90,9 +109,16 @@ def check_story(browser, story):
                 assert page.is_hidden('#fieldHover') and page.is_visible('#overviewHover')
                 assert 'Outside the detail view' in tip.inner_text()
                 leave()
+        toggle.click()
+        page.click('#gridTab')
+        page.click('#resetView')
+        assert toggle.is_visible() and toggle.get_attribute('aria-pressed') == 'false'
+        page.reload()
+        idle(page)
+        assert toggle.get_attribute('aria-pressed') == 'false'
         assert not errors, errors
         page.close()
-        print(story,'passed linked hover, marker values, gate previews and unchanged selection')
+        print(story,'passed linked hover, marker values, gate previews and unchanged selection, inspector toggle and reload')
 
 
 if __name__ == '__main__':

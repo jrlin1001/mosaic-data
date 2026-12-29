@@ -1,7 +1,7 @@
 'use strict';
 // Smooth positive cell centroids on a fixed story-space grid. Both image
 // panes reuse the path across zoom levels and mask resolutions.
-function gateContours(rows,test,pos,image){
+function gateContours(rows,test,pos,image,levels){
   const s=160/Math.max(image.width,image.height);
   const w=Math.max(2,Math.round(image.width*s)),h=Math.max(2,Math.round(image.height*s));
   const counts=new Float32Array(w*h),a=new Float32Array(w*h),b=new Float32Array(w*h);
@@ -14,7 +14,7 @@ function gateContours(rows,test,pos,image){
     if(i%w+j>=0&&i%w+j<w)a[i]+=counts[i+j]*kernel[j+7]
   }
   for(let i=0;i<b.length;i++)for(let j=-7;j<=7;j++)b[i]+=(a[i+j*w]||0)*kernel[j+7];
-  return Density.contours(b,w,h,image.width,image.height)
+  return Density.contours(b,w,h,image.width,image.height,levels)
 }
 function gateManager({get,onEdit,onRender,onWrite,toast,dirty}){
   const $=id=>document.getElementById(id);

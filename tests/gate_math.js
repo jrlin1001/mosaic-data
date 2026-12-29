@@ -188,3 +188,43 @@ for(const dim of [1,2]){
   console.log('Exemplar-001 CD45, CycIF',dim+'D, suggestion',a.threshold,'on',a.n,'cells')
 }
 console.log('Passed single, paired, CycIF, missing, replacement, CSV round-trip and Exemplar checks.');
+
+// Relationship Auto keeps X fixed and scores all valid Y splits, including
+// zeros off the ln axes. Verify both directions against the original CSV.
+function autoPair(data,x,y,options={}){
+  return M.suggestPair(data,{x,y,reference:r=>+(r[x]>=1500),...options})
+}
+for(const [x,y,mode,raw,pos,neg,yes,no] of [
+  ['CD45','ECAD','exclusive',1355.6619730611615,2198,8793,628,6077],
+  ['CD11B','CD16','coexpress',615.6657525007474,1969,9022,1598,2385]
+]){
+  const a=autoPair(ex,x,y);
+  assert.equal(a.mode,mode);
+  assert.deepEqual([a.positive,a.negative,a.yes,a.no,a.n],[pos,neg,yes,no,10991]);
+  close(a.threshold,raw);
+  close(a.delta,yes/pos-no/neg);
+  assert.deepEqual(autoPair({...ex,rows:ex.rows.slice().reverse()},x,y,{mode}),a);
+  const cyc=autoPair(ex,x,y,{mode,scale:'cycif'});
+  close(cyc.threshold,Math.log(raw));
+  const rule={marker:y,threshold:cyc.threshold,scale:'cycif'};
+  assert.equal(ex.rows.filter(r=>r[x]>=1500&&M.call(r[y],rule)).length,yes);
+  assert.equal(ex.rows.filter(r=>r[x]<1500&&M.call(r[y],rule)).length,no)
+}
+assert.match(autoPair(ex,'CD45','CD16').reason,/Weak/);
+assert.match(autoPair(ex,'CD45','ECAD',{mode:'coexpress'}).reason,/unsupported/);
+const groups=Array.from({length:80},(_,i)=>({A:i%2+1,B:i%2?9:0}));
+const small={rows:groups,cols:['A','B'],numeric:['A','B']};
+const compare=(data,options={})=>autoPair(data,'A','B',{reference:r=>M.call(r.A,{threshold:2}),...options});
+const separation=compare(small);
+assert.equal(separation.delta,1);
+assert.ok(separation.threshold>0&&separation.threshold<9);
+assert.equal(compare(small,{reference:r=>M.call(r.A,{threshold:2,op:'>'})}).positive,0);
+assert.equal(compare(small,{removeZero:true}).negative,0);
+assert.equal(compare(small,{reference:r=>+(r.A===1)}).mode,'exclusive');
+assert.deepEqual(compare({rows:[...groups,{A:null,B:0},{A:1,B:NaN},{A:1,B:null}]}),separation);
+assert.match(compare({rows:groups.slice(0,39)}).reason,/at least 20/);
+assert.match(compare({rows:groups.map(r=>({...r,B:3}))}).reason,/Weak/);
+assert.match(compare({rows:groups.map((r,i)=>({...r,B:i%4<2?1:2}))}).reason,/Weak/);
+const paired=M.sample(big,'CD3',false,r=>r.CD3%2);
+assert.deepEqual(paired,s.map(value=>({value,group:value%2})));
+console.log('Passed paired sampling, group support, ties, weak evidence and Exemplar-001 relationship cutoffs.');

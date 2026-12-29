@@ -6,6 +6,20 @@ function createCellHover({el,get,hasPoint,pos,transform,cancelHit}){
   const tip=document.createElement('div'),rings=new Map(),indexes=new WeakMap();
   tip.id='cellInspector';tip.hidden=true;tip.setAttribute('role','tooltip');
   document.body.append(tip);
+  const toggle=el('toggleInspector'),preference='mosaicData.inspector';
+  let enabled=true;
+  function setInspector(on){
+    enabled=on;
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.title=(on?'Hide':'Show')+' floating cell inspector';
+    if(!on)tip.hidden=true
+  }
+  // Remember only the toggle in this tab. Storage can be disabled in private windows.
+  try{setInspector(sessionStorage.getItem(preference)!=='off')}catch{setInspector(true)}
+  toggle.onclick=()=>{
+    setInspector(!enabled);
+    try{sessionStorage.setItem(preference,enabled?'on':'off')}catch{}
+  };
   for(const canvas of [field,mini,plot,gate]){
     const ring=document.createElement('i');
     ring.className='hoverRing';ring.hidden=true;
@@ -107,6 +121,7 @@ function createCellHover({el,get,hasPoint,pos,transform,cancelHit}){
         }
       }else if(canvas!==field)note='Outside this image'
     }else if(canvas!==field)note='No cell coordinates';
+    if(!enabled)return;
     if(tip.dataset.id!==String(id)||tip.dataset.note!==note){
       describe(state,row,note);
       tip.dataset.id=id;tip.dataset.note=note
