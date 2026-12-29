@@ -55,7 +55,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 0.8.1');
+$('about').onclick=()=>show('help','Mosaic Data · 0.9.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -226,7 +226,9 @@ function changeMask(k){
   missing.clear();syncAlignment();setOn($('cell'),k==='cell');setOn($('nucleus'),k==='nucleus');
   for(const o of $('mode').options)o.disabled=o.value==='center'?!table.xy:!overlay
 }
+const contrast=createContrast({redraw,toast});
 function channelUI(){
+  contrast.connect(image);
   $('channels').replaceChildren();$('other').replaceChildren();
   channels=image.channels.map((c,i)=>({...c,...mix[i]}));
   channels.forEach((c,i)=>{
@@ -244,6 +246,7 @@ function channelUI(){
     gain.oninput=()=>{const off=!c.on;c.gain=+gain.value;c.on=true;update();if(off)bindData();redraw();reportSoon()};
     color.oninput=()=>{c.color=color.value;update();changeColor();redraw()};
     color.onchange=()=>bindData();
+    contrast.attach(el,i);
     $(c.on||channels.length<=4?'channels':'other').append(el);update()
   });
   $('extra').hidden=!$('other').children.length;$('extra').querySelector('summary').textContent='Other channels ('+$('other').children.length+')';
@@ -267,6 +270,7 @@ function countMode(counts){
 }
 $('gateCountMode').onclick=()=>countMode($('gates').dataset.primary!=='counts');
 function setTable(t,preferred=''){
+  resetPlotZoom();resetScope(t);
   countMode(false);
   focused=false;reference=null;focusGains.clear();focusIndex=-1;
   filterKeys='';autoY=false;$('gateFilter').replaceChildren();$('plotScale').value='ln';plotFitted=true;
@@ -353,6 +357,7 @@ function focusControls(){
     reference=null
   }
   $('mixPanel').hidden=focused;$('focusPanel').hidden=!focused;
+  contrast.focus(focused?focusIndex:-1);
   setOn(button,focused);
   put('focusButton',a.two?'Focus Y':'Focus');
   button.title=button.disabled?'This marker has no separate grayscale image plane':
@@ -476,7 +481,8 @@ function bindPlots(markers,reset){
     unique([...markers.filter(k=>!/^(DNA|DAPI|Hoechst)/i.test(k)),...markers,...axes]);
   $('gateTab').disabled=!markers.length;$('manageGates').disabled=!markers.length&&!table.binary.size;
   $('gateCount').hidden=!table.binary.size;put('gateCount',table.binary.size);
-  editor.configure(table,baseTable,markers,defaults);
+  updateRegion(transform());
+  editor.configure(table,baseTable,markers,defaults,region);
   const old=[$('xCol').value,$('yCol').value];
   const pair=!reset&&old.every(k=>axes.includes(k))?old:defaults;
   for(const [i,id] of ['xCol','yCol'].entries()){
@@ -532,7 +538,11 @@ function changeGroup(i){
   $('group').value=String(i);mix=structuredClone(image.groups[i].mix);channelUI()
 }
 $('group').onchange=()=>{changeGroup(+$('group').value);bindData()};
-$('reset').onclick=()=>$('group').onchange();
+$('reset').onclick=()=>{
+  const group=image.groups[+$('group').value];
+  contrast.reset(mix.flatMap((v,i)=>v.on||group.mix[i].on||group.order?.includes(i)?[i]:[]));
+  $('group').onchange()
+};
 $('waypoint').onchange=()=>{visit(+$('waypoint').value);bindData()};
 function changeColor(){
   palette=GateData.palette(table,$('color').value,matched.links);
@@ -683,12 +693,48 @@ function drawLayers(ctx,view,labels,miniature=false){
   }
   return pending
 }
+// Viewport analysis is a display filter. Retain all raw measurements,
+// selections and rules for the API, Gate manager and CSV write-back.
+let region=null,regionKey='',localScope=false;
+const scopeButton=$('cellScope'),analysisRows=()=>region?.rows??table.rows;
+function scopeLabel(){
+  setOn(scopeButton,localScope);
+  scopeButton.querySelector('span').textContent=localScope?'Visible cells':'All cells';
+  scopeButton.title=scopeButton.disabled?'Visible cells requires X and Y centroids.':
+    localScope?fmt(region.rows.length)+' of '+fmt(table.rows.length)+' cells in the image viewport. Click for all cells.':
+    'Limit the table, plots, Auto and gate counts to visible cells. Gates and CSV writes always apply to all cells.'
+}
+function resetScope(t){
+  cellHover.clear();
+  localScope=false;region=null;regionKey='';scopeButton.disabled=!t.xy;scopeLabel()
+}
+function updateRegion(matrix){
+  if(!localScope)return false;
+  const key=[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f,screenW,screenH].join(',');
+  if(key===regionKey&&region?.source===table)return false;
+  regionKey=key;
+  const next=cellsInView(table,g,matrix,screenW,screenH);
+  if(region?.source===table&&next.rows.length===region.rows.length&&
+     next.indices.every((n,i)=>n===region.indices[i]))return false;
+  region={...next,source:table};scopeLabel();cellHover.clear();
+  return true
+}
+scopeButton.onclick=()=>{
+  if(!table.xy)return;
+  if(localScope)resetScope(table);
+  else{
+    localScope=true;updateRegion(transform());
+    toast('Visible cells · Applied gates and CSV writes still cover all cells.',3500)
+  }
+  $('sheet').scrollTop=0;resetPlotZoom();editor.setSubset(region);refreshRows()
+};
 function paint(){
   frame=0;if(!image||!screenW||!screenH||stopped)return;
   constrain();const view=limits(),matrix=transform(),dpr=field.width/screenW;
+  if(updateRegion(matrix)){editor.setSubset(region);refreshRows()}
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=focused?'#080808':'#05060a';ctx.fillRect(0,0,field.width,field.height);
   ctx.setTransform(new DOMMatrix().scale(dpr).multiply(matrix));
-  const layers=focused?focusMix():mix;
+  const layers=contrast.layers(focused?focusMix():mix);
   if(focused){ctx.save();ctx.filter='grayscale(1)'}
   const result=image.draw(ctx,{...view,scale:view.scale*dpr},layers,redraw);
   if(focused)ctx.restore();
@@ -738,22 +784,29 @@ field.onpointerdown=e=>{
   if(e.button||!image)return;field.setPointerCapture(e.pointerId);
   drag={x:e.offsetX,y:e.offsetY,cx,cy,inverse:transform().inverse()};field.style.cursor='grabbing'
 };
-let hoverTimer;
+let hoverFrame=0;
+const cellHover=createCellHover({
+  el:$,pos,transform,hasPoint,
+  get:()=>({image,g,z,table,matched,scatter,gating,editor,points}),
+  cancelHit(){hoverCount++;cancelAnimationFrame(hoverFrame);$('cursor').hidden=true}
+});
 field.onpointermove=e=>{
   if(!image)return;
   const x=e.offsetX,y=e.offsetY,num=++hoverCount;
-  clearTimeout(hoverTimer);
+  cancelAnimationFrame(hoverFrame);
   if(drag){
     const a=drag.inverse.transformPoint({x,y}),b=drag.inverse.transformPoint(drag);
     cx=drag.cx+b.x-a.x;cy=drag.cy+b.y-a.y;constrain();redraw();$('cursor').hidden=true;return
   }
-  hoverTimer=setTimeout(async()=>{
+  if(e.buttons||e.pointerType==='touch')return;
+  hoverFrame=requestAnimationFrame(async()=>{
     try{
       const r=await hit(x,y);if(num!==hoverCount)return;
       $('cursor').hidden=r.x==null;
-      put('cursor',(r.id?'Cell '+r.id+'  ·  ':'')+'X '+r.x+'   Y '+r.y)
-    }catch(e){warn(e)}
-  },38)
+      put('cursor',(r.id?'Cell '+r.id+'  ·  ':'')+'X '+r.x+'   Y '+r.y);
+      cellHover.tissue(r.id,e.clientX,e.clientY)
+    }catch(err){if(num===hoverCount)warn(err)}
+  })
 };
 field.onpointerup=async e=>{
   const prior=drag;drag=null;field.style.cursor='crosshair';
@@ -763,13 +816,13 @@ field.onpointerup=async e=>{
   }else reportSoon()
 };
 field.onlostpointercapture=field.onpointercancel=()=>{drag=null;field.style.cursor='crosshair'};
-field.onpointerleave=()=>{hoverCount++;$('cursor').hidden=true};
 $('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);$('fit').onclick=fit;
 $('home').onclick=()=>{if(image)$('waypoint').onchange()};
 // Reset presentation only. Reopening the table would discard drafts, locks,
 // review history and CSV write-back state.
 $('resetView').onclick=()=>{
   if(!image||loading)return;
+  contrast.reset();
   document.body.classList.remove('max');
   $('sidebar').hidden=false;
   overview.reset();
@@ -780,7 +833,7 @@ $('resetView').onclick=()=>{
   autoY=false;$('gateFilter').value='all';
   visible=true;raw=false;linkGroup=true;
   setOn($('visible'),true);setOn($('raw'),false);
-  countMode(false);
+  countMode(false);resetScope(table);resetPlotZoom();editor.setSubset(null);
   if(mask!==openingView.mask)changeMask(openingView.mask);
   $('mode').value=openingView.mode;$('alpha').value=openingView.opacity;
   $('plotScale').value='ln';plotFitted=true;plotCache=null;brush=null;
@@ -830,13 +883,17 @@ function inspect(){
 }
 // Render only a window of the table. One ordered ID set links all three views.
 let previous=-1,prevEnd=-1;
-function renderGrid(){
+function refreshRows(){
   const q=$('search').value.trim();
   plotCache=null;
-  activeRows=table.rows.filter(r=>(!only||selected.has(idOf(r)))&&String(idOf(r)).includes(q));
+  activeRows=analysisRows().filter(r=>(!only||selected.has(idOf(r)))&&String(idOf(r)).includes(q));
   activeRows.sort((a,b)=>order*(typeof a[sort]==='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]));
+  $('gridTab').title=fmt(activeRows.length)+' cells listed · '+fmt(table.rows.length)+' total';
   put('count',fmt(activeRows.length));$('noResults').hidden=!!activeRows.length;
-  put('noResults',table.rows.length?'No matching cells.':'No table loaded. Select a label and use CSV to export its ID.');
+  put('noResults',localScope&&!region.rows.length?'No cells in view. Zoom out or switch to All cells.':table.rows.length?'No matching cells.':'No table loaded. Select a label and use CSV to export its ID.');
+  drawRows(true);schedulePlot()
+}
+function renderGrid(){
   $('head').replaceChildren();
   for(const k of shown){
     const th=uiTag('th'),btn=uiTag('button',k+(sort===k?(order===1?' ↑':' ↓'):''));
@@ -846,7 +903,7 @@ function renderGrid(){
     if(channel){const dot=uiTag('i',null,'key');dot.style.setProperty('--c',channel.color);btn.prepend(dot)}
     th.append(btn);$('head').append(th)
   }
-  drawRows(true);schedulePlot()
+  refreshRows()
 }
 function drawRows(force){
   const sheet=$('sheet'),offset=Math.floor(sheet.scrollTop/29),from=Math.min(activeRows.length,Math.max(0,offset-12));
@@ -880,7 +937,7 @@ $('sheet').onscroll=()=>drawRows(false);
 function refresh(scrollID){
   if(!selected.size)only=false;
   if(scrollID&&!String(scrollID).includes($('search').value.trim()))$('search').value='';
-  if(only||activeRows.length!==table.rows.length||$('search').value)renderGrid();
+  if(only||activeRows.length!==analysisRows().length||$('search').value)refreshRows();
   if(scrollID&&!scatter){
     const i=activeRows.findIndex(r=>idOf(r)===scrollID);
     if(i>=0)$('sheet').scrollTop=Math.max(0,29*(i-Math.max(0,Math.floor(($('sheet').clientHeight/29-2)/2))))
@@ -909,7 +966,7 @@ $('export').onclick=()=>downloadRows(selected,'selection');
 
 let plotFitted=true,plotCache=null;
 const fitCache=new WeakMap();
-$('plotFit').onclick=()=>{plotFitted=!plotFitted;schedulePlot()};
+$('plotFit').onclick=()=>{plotFitted=!plotFitted;resetPlotZoom()};
 $('plotInk').onchange=()=>{$('jetKey').hidden=$('plotInk').value!=='density';schedulePlot()};
 $('gateRawTicks').addEventListener('change',()=>{
   $('plotRawTicks').checked=$('gateRawTicks').checked;schedulePlot()
@@ -918,7 +975,47 @@ $('plotRawTicks').onchange=()=>{
   $('gateRawTicks').checked=$('plotRawTicks').checked;
   $('gateRawTicks').dispatchEvent(new Event('change'))
 };
-function scatterScale(marker,scale,tickCount){
+// Independent windows in fractions of each fitted (or full) transformed axis.
+// A pan or wheel event never changes the tissue camera or cell selection.
+const fullAxis=()=>({start:0,span:1});
+let plotX=fullAxis(),plotY=fullAxis(),panMode=false,plotClick=0;
+function plotZoomed(){return plotX.span<1||plotY.span<1}
+function setPan(on){
+  panMode=on;setOn($('plotPan'),on);
+  plot.style.cursor=on?'grab':'crosshair'
+}
+function resetPlotZoom(){
+  clearTimeout(plotClick);brush=null;
+  plotX=fullAxis();plotY=fullAxis();setPan(false);schedulePlot()
+}
+function zoomPlot(e,factor,x=.5,y=.5){
+  if(brush)return;
+  clearTimeout(plotClick);
+  // Anchor a measurement at the same screen coordinate until we hit a limit.
+  function adjust(axis,at){
+    const span=clamp(axis.span/factor,1/64,1);
+    axis.start=clamp(axis.start+(axis.span-span)*clamp(at,0,1),0,1-span);
+    axis.span=span
+  }
+  const axis=e.shiftKey?'x':e.altKey?'y':y<0?'x':x<0?'y':'both';
+  if(axis!=='y')adjust(plotX,x);
+  if(axis!=='x')adjust(plotY,y);
+  if(!plotZoomed())setPan(false);
+  schedulePlot()
+}
+plot.onwheel=e=>{
+  e.preventDefault();
+  const W=plot.clientWidth-76,H=plot.clientHeight-36;
+  if(W<=0||H<=0)return;
+  const delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?H:1);
+  zoomPlot(e,wheelScale(delta),(e.offsetX-48)/W,1-(e.offsetY-12)/H)
+};
+plot.ondblclick=resetPlotZoom;
+$('plotPan').onclick=()=>setPan(!panMode);
+$('plotReset').onclick=resetPlotZoom;
+$('plotPlus').onclick=e=>zoomPlot(e,1.5);
+$('plotMinus').onclick=e=>zoomPlot(e,1/1.5);
+function scatterScale(marker,scale,tickCount,axis){
   let [lo,hi]=table.ranges.get(marker).map(v=>GateMath.transform(v,scale)),fit=null;
   if(scale==='ln'||scale==='log1p'){
     if(!fitCache.has(table))fitCache.set(table,new Map());
@@ -937,7 +1034,9 @@ function scatterScale(marker,scale,tickCount){
     ({lo,hi,fit}=cache.get(key));
     if(plotFitted&&fit)({lo,hi}=fit)
   }
-  return {ticks:GateMath.ticks(lo,hi,$('plotRawTicks').checked?scale:'raw',tickCount),fit,
+  const start=lo+axis.start*(hi-lo),end=start+axis.span*(hi-lo);
+  return {ticks:GateMath.ticks(start,end,$('plotRawTicks').checked?scale:'raw',tickCount),fit,
+    window:f=>hi===lo ? .5 : (clamp(f,0,1)-axis.start)/axis.span,
     fraction:value=>{
       const v=GateMath.transform(value,scale);
       if(!Number.isFinite(v))return NaN;
@@ -959,6 +1058,8 @@ function togglePanel(open){
 }
 $('collapse').onclick=()=>togglePanel($('drawer').classList.contains('shut'));
 function panel(showPlot,showGates=false){
+ cellHover.clear();
+ if(!showPlot){clearTimeout(plotClick);brush=null;setPan(false)}
  scatter=showPlot;gating=showGates;togglePanel(true);
  $('drawer').classList.toggle('editing',gating);
  $('sheet').hidden=scatter||gating;$('plotPanel').hidden=!scatter;$('gates').hidden=!gating;
@@ -981,8 +1082,8 @@ function drawPlot(){
  plot.width=Math.round(W*ratio);plot.height=Math.round(H*ratio);pc.scale(ratio,ratio);
  const k=$('xCol').value,l=$('yCol').value,scale=$('plotScale').value;
  put('plotXLabel','X · '+k);put('plotYLabel','Y · '+l);
- const X=scatterScale(k,scale,clamp(Math.floor(W/110),3,9));
- const Y=scatterScale(l,scale,clamp(Math.floor((H-36)/38)+1,3,14));
+ const X=scatterScale(k,scale,clamp(Math.floor(W/110),3,9),plotX);
+ const Y=scatterScale(l,scale,clamp(Math.floor((H-36)/38)+1,3,14),plotY);
  const px=f=>48+f*(W-76),py=f=>H-24-f*(H-36);
  pc.font='11px Interface, sans-serif';pc.fillStyle='#bdc6da';pc.strokeStyle='#2c3443';
  function line(x1,y1,x2,y2){
@@ -1000,22 +1101,35 @@ function drawPlot(){
  }
  // Keep individual point coordinates for click/brush selection. Only
  // recalculate density when the plotted rows or the mapping have changed.
- const mapping=JSON.stringify([k,l,scale,plotFitted,W,H,ratio]);
+ const mapping=JSON.stringify([k,l,scale,plotFitted,plotX,plotY,W,H,ratio]);
  if(plotCache?.mapping!==mapping){
    plotCache={mapping,atEdge:0};points=[];
    for(const r of activeRows){
      const x=X.fraction(r[k]),y=Y.fraction(r[l]);
      if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+     // Fit pins only sparse tails to the base range. Never pile up points
+     // outside a zoomed window along its edges, or let a brush pick them.
+     const u=X.window(x),v=Y.window(y);
+     if(u<0||u>1+1e-12||v<0||v>1+1e-12)continue;
      if(x<0||x>1||y<0||y>1)plotCache.atEdge++;
-     points.push({x:px(clamp(x,0,1)),y:py(clamp(y,0,1)),id:idOf(r)})
+     points.push({x:px(clamp(u,0,1)),y:py(clamp(v,0,1)),id:idOf(r)})
    }
  }
  const {atEdge}=plotCache;
  $('plotRawTicks').parentElement.hidden=scale==='raw';
  const hint=$('plotTools').querySelector('small');
- hint.textContent=scale==='ln'?fmt(points.length)+' plotted · positive X and Y only':'Drag to select. Shift adds cells.';
- if(scale==='ln'&&!points.length){
-   pc.textAlign='center';pc.fillText('No positive pairs. Choose ln(1+x) or Linear.',W/2,H/2,W-20)
+ const zoomed=plotZoomed(),magnification=axis=>fmt(1/axis.span,axis.span===1?0:1);
+ const xZoom=magnification(plotX),yZoom=magnification(plotY);
+ $('plotMinus').disabled=$('plotPan').disabled=$('plotReset').disabled=!zoomed;
+ $('plotPlus').disabled=plotX.span===1/64&&plotY.span===1/64;
+ put('plotMag',xZoom===yZoom?xZoom+'×':'X '+xZoom+'  Y '+yZoom);
+ $('plotReset').title='Restore plot range · X '+xZoom+'× · Y '+yZoom+'×';
+ hint.textContent=zoomed?fmt(points.length)+' in view · Double-click to reset':
+   scale==='ln'?fmt(points.length)+' plotted · positive X and Y only':'Drag to select. Shift adds cells.';
+ if(!points.length){
+   pc.textAlign='center';
+   pc.fillText(localScope&&!region.rows.length?'No cells in view':zoomed?'No points here. Double-click to reset.':
+     scale==='ln'?'No positive pairs. Choose ln(1+x) or Linear.':'No cells to plot.',W/2,H/2,W-20)
  }
  $('plotFit').hidden=!(X.fit||Y.fit);setOn($('plotFit'),plotFitted);
  put('plotFit',plotFitted?'Fit · '+fmt(atEdge)+' at edge':'Full range');
@@ -1038,24 +1152,52 @@ function drawPlot(){
    }
    pc.restore()
  }
- if(brush){
+ if(brush&&!brush.pan){
   const box=[brush.a,brush.b,brush.x-brush.a,brush.y-brush.b];pc.fillStyle='#ffea7d22';pc.fillRect(...box);pc.strokeStyle='#ffe688';pc.strokeRect(...box)
  }
 }
-plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);brush={a:e.offsetX,b:e.offsetY,x:e.offsetX,y:e.offsetY}};
-plot.onpointermove=e=>{if(brush){brush.x=e.offsetX;brush.y=e.offsetY;schedulePlot()}};
-plot.onpointerup=e=>{
- if(!brush)return;
- const {a,b}=brush,x=e.offsetX,y=e.offsetY;brush=null;
- if(Math.hypot(x-a,y-b)<4){
-  const d=p=>Math.hypot(x-p.x,y-p.y),p=points.filter(p=>d(p)<9).sort((p,q)=>d(p)-d(q))[0];
-  if(p)return choose(p.id,e.shiftKey,true)
+plot.oncontextmenu=e=>e.preventDefault();
+plot.onpointerdown=e=>{
+ if(brush||e.button>2)return;
+ clearTimeout(plotClick);
+ const pan=panMode||e.button!==0;
+ if(pan&&!plotZoomed())return;
+ plot.setPointerCapture(e.pointerId);
+ brush={a:e.offsetX,b:e.offsetY,x:e.offsetX,y:e.offsetY,pan,id:e.pointerId};
+ if(pan)plot.style.cursor='grabbing'
+};
+plot.onpointermove=e=>{
+ if(brush?.id!==e.pointerId)return;
+ if(brush.pan){
+   const dx=(e.offsetX-brush.x)/(plot.clientWidth-76),dy=(e.offsetY-brush.y)/(plot.clientHeight-36);
+   plotX.start=clamp(plotX.start-dx*plotX.span,0,1-plotX.span);
+   plotY.start=clamp(plotY.start+dy*plotY.span,0,1-plotY.span)
  }
- if(!e.shiftKey)selected.clear();if(raw)$('raw').click();
+ brush.x=e.offsetX;brush.y=e.offsetY;schedulePlot()
+};
+plot.onpointerup=e=>{
+ if(brush?.id!==e.pointerId)return;
+ const {a,b,pan}=brush,x=e.offsetX,y=e.offsetY,add=e.shiftKey;brush=null;
+ if(pan){setPan(panMode);return}
+ if(Math.hypot(x-a,y-b)<4){
+   let hit=null,best=9;
+   for(const p of points){
+     const d=Math.hypot(x-p.x,y-p.y);
+     if(d<best){best=d;hit=p.id}
+   }
+   // A double-click must reset the plot without selecting or navigating
+   // to either clicked point. Rectangular brushes are always immediate.
+   schedulePlot();
+   plotClick=setTimeout(()=>{if(scatter)choose(hit,add,true)},320);
+   return
+ }
+ if(!add)selected.clear();if(raw)$('raw').click();
  for(const p of points)if((p.x-a)*(p.x-x)<=0&&(p.y-b)*(p.y-y)<=0)selected.add(p.id);
  refresh()
 };
-plot.onpointercancel=()=>{brush=null;schedulePlot()};
+plot.onlostpointercapture=plot.onpointercancel=e=>{
+ if(brush?.id===e.pointerId){brush=null;setPan(panMode);schedulePlot()}
+};
 document.onkeydown=e=>{
  if(document.querySelector('dialog[open]'))return;
  if((e.ctrlKey||e.metaKey)&&table.rows.length){
@@ -1070,12 +1212,12 @@ document.onkeydown=e=>{
  const id=({b:'toggleSidebar',v:'splitView',f:'expand',m:'raw','+':'plus','=':'plus','-':'minus','0':'fit',escape:document.body.classList.contains('max')?'expand':'clear'})[e.key.toLowerCase()];
  if(id){e.preventDefault();$(id).click()}
 };
-function updateAxes(){brush=null;schedulePlot()}
-$('plotScale').onchange=$('xCol').onchange=$('yCol').onchange=updateAxes;
+$('plotScale').onchange=$('xCol').onchange=$('yCol').onchange=resetPlotZoom;
 $('swapPlot').onclick=()=>{
  const x=$('xCol'),y=$('yCol');
  [x.value,y.value]=[y.value,x.value];
- updateAxes()
+ [plotX,plotY]=[plotY,plotX];
+ clearTimeout(plotClick);brush=null;schedulePlot()
 };
 function stateReport(){
   const view={ids:[...selected],colorBy:$('color').value||'',mode:$('mode').value,mask,opacity:+$('alpha').value/100,
@@ -1104,6 +1246,7 @@ function reportSoon(){
   clearTimeout(reportTimer);if(!loading&&!restoring&&!applying&&!stopped)reportTimer=setTimeout(report,100)
 }
 async function apply(cmd,restoreDemo=false){
+  cellHover.clear();
   if(!image)throw Error('Open a dataset first.');
   // Prepare gates and resolve all identifiers before switching any panels.
   let src=baseTable,next=table,dropped=false;

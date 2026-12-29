@@ -17,13 +17,14 @@ from urllib.parse import urlsplit, parse_qs
 import writeback
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '0.8.1'
+VERSION = '0.9.0'
 TABLE_LIMIT = writeback.TABLE_LIMIT
 ROLES = ('story', 'mask', 'nuclei', 'table')
 PREVIEW_GATE = dict(marker='CD45', threshold=1500)
 ASSETS = {name: ROOT / 'src' / name for name in (
     'index.html', 'app.js', 'data.js', 'gates.js', 'overlay.js', 'overview.js', 'density.js', 'mask-reader.js',
-    'sources.js', 'style.css', '400Regular.woff', '700Bold.woff',
+    'sources.js', 'contrast.js', 'contrast.css', 'hover.js', 'hover.css', 'plot-nav.css',
+    'style.css', '400Regular.woff', '700Bold.woff',
     'workbench.js', 'workbench.css', 'manager.js', 'manager.css', 'csv.js', 'gate-math.js')}
 ASSETS['codecs.js'] = ROOT / 'vendor/mosaic/codecs.js'
 

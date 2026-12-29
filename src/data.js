@@ -127,3 +127,19 @@ function paletteFor(table,col){
     if(!cache.has(hex))cache.set(hex,rgb(hex));return cache.get(hex)
   }};
 }
+
+// A visible cell is defined by its registered centroid, even when part of
+// the mask crosses the edge. The inverse camera bounding box would also
+// include the four off-screen corners of a rotated field.
+function cellsInView(table,registration,matrix,width,height){
+  const {xi,yi}=table,{a,b,c,d,e,f}=matrix,{kx,ky}=registration;
+  const rows=[],indices=[];
+  for(let i=0;i<table.rows.length;i++){
+    const row=table.rows[i],x=row[xi],y=row[yi];
+    if(!Number.isFinite(x)||!Number.isFinite(y)||!registration.contains(x+.5,y+.5))continue;
+    const u=(x+.5-registration.x)/kx,v=(y+.5-registration.y)/ky;
+    const px=a*u+c*v+e,py=b*u+d*v+f;
+    if(px>=0&&px<width&&py>=0&&py<height){rows.push(row);indices.push(i)}
+  }
+  return {rows,indices}
+}
