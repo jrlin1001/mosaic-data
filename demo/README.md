@@ -23,6 +23,13 @@ In Mosaic Data, use **Files** to choose an HTML story, `cell.ome.tif` for cell l
 
 Choose **Gate manager → Apply gates → Load gates** and select **Exemplar-001.gates.json** from this folder. Choose **Edit** for CD45pECADp to view the two cutoffs and select quadrants. The thresholds are examples for testing software and have no biological calibration.
 
+## Inspect the DNA cycles
+
+1. Choose **Files → Exemplar-001** or **4× preview**. In Channels, select **DNA cycles**. Enable **QC → Cycle consistency** alone. Compare DNA_6 with both later DNA channels.
+2. The initial ±0.1696 centered log-ratio limits give 10,795 Pass, 181 Fail and 15 Review. Click **24 missing / ≤0** and open **Gallery** to inspect the 24 selected cells. All have zero DNA_7, CD11B, SMA and CD16. Fifteen also have zero DNA_8, ECAD, FOXP3 and NCAM. Nine have a measurable DNA_8 ratio beyond the suggested range.
+3. Choose a crop to locate the cell along the left edge. Check the image before interpreting zero intensity as marker negativity. **View flagged** includes all 196 Fail or Review cells. The statuses reflect the chosen limits and do not establish the cause of the signal loss.
+4. Disable cycle QC. In **Files → ROI demo**, assign Include to the CD45-rich rectangle and Exclude to Mixed interface. QC now passes 307 cells (406 minus 99 shared). Choose **Pass** beside QC to use these cells in Gates or Compare.
+
 ## Compare four practice regions
 
 1. Open **Files → ROI demo**. The **All tissue** waypoint displays a rectangle, an oval and two polygons. The southern polygon excludes its center. Open the arrow beside **ROI** to locate individual shapes and check which ones to include.
@@ -62,7 +69,7 @@ To compare only double positives, select the **+ +** quadrant in the [CD45 and E
 
 ### How the demo embedding was made
 
-[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
+[demo_umap.py](https://github.com/jrlin1001/mosaic-data/blob/v1.7.0/tools/demo_umap.py) uses nine non-DNA marker intensities from `quantification.csv`. Each marker is transformed with ln(1+x), clipped at the 0.5th and 99.5th percentiles and standardized. The script excludes location, cell ID and area. Its mini-batch UMAP uses exact Euclidean neighbors (k = 15), a fuzzy graph, spectral initialization, minimum distance 0.1 and 200 optimization epochs. Seed 42 fixes the random draws. Coordinates can vary across implementations and platforms.
 
 K-means independently divides the same nine standardized measurements into eight groups. **Group 1** through **Group 8** are examples for exploring linked selections. They carry no cell-type assignments. The viewer reads the supplied coordinates directly. To regenerate the CSV in a source checkout, run `python tools/demo_umap.py` with the package versions listed in the script.
 
@@ -148,7 +155,7 @@ To try **Density**, unlock X and enter ln(CD45) ≥ 6.445517 and ln(ECAD) ≥ 7.
 
 To inspect CD45 as the target, first restore both cutoffs to **7.31322**, then clear **Lock X reference** and click **X ⇄ Y** above the 2D plot. ECAD becomes X and CD45 becomes Y. The two single-positive quadrants trade places and the same 510 cells remain double positive. Click again to switch back.
 
-Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/README.md#save-calls-to-your-csv).
+Use **All cells** to export a new CSV. To test direct write-back on a copy, follow the [working-table example](https://github.com/jrlin1001/mosaic-data/blob/v1.7.0/README.md#save-calls-to-your-csv).
 
 ## Gate markers from different groups
 
@@ -166,6 +173,6 @@ Use **All cells** to export a new CSV. To test direct write-back on a copy, foll
 
 These labels come from a fresh S3segmenter run on the published probability image. A new table was calculated against these exact labels. The separate MCMICRO CI table contains 11,170 objects from another segmentation run. Do not combine its IDs with this demo. The registered image and probability input are external reproducibility inputs. No downloads are needed to view the included examples.
 
-To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.6.0/tests/validate_exemplar.py) checks the result independently.
+To regenerate the data, follow the pinned inputs in [regenerate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.7.0/tools/regenerate_exemplar.py) in a separate working directory, then run `python tools/demo.py path/to/that/directory` from a development copy of the project. This overwrites the five demo data files. The packaging step uses NumPy, tifffile, imagecodecs and Pillow. [validate_exemplar.py](https://github.com/jrlin1001/mosaic-data/blob/v1.7.0/tests/validate_exemplar.py) checks the result independently.
 
 The story generator and bundled offline image codecs come from [Mosaic Viewer 2.6](https://github.com/jrlin1001/mosaic-viewer/tree/ff651fce9a07af61e1abc58123441880d99a6f7a/tools). Its files are preserved in vendor/mosaic, with third-party notices there and in codecs.js. The Inter font license is in src/Inter-OFL.txt.

@@ -57,7 +57,8 @@ The MATLAB, Python and R clients read selections from Compare, tissue regions, U
 | `state.dataset.joined` | `{"columns":["UMAP1","UMAP2","Cluster"],"matched":10991,"missing":0,"extra":0}` |
 | `state.dataset.umap` | `["UMAP1","UMAP2"]` |
 | `state.dataset.tsne` | `null` |
-| `state.dataset.rois` | `[{"key":"roi-1","name":"Core","type":"polygon","category":"Mixed","layer":"Marker fields","color":"#ffcf59","waypoint":2,"count":48,"checked":true,"area":1200}]` |
+| `state.dataset.rois` | `[{"key":"roi-1","name":"Core","type":"polygon","category":"Mixed","layer":"Marker fields","color":"#ffcf59","waypoint":2,"count":48,"checked":true,"area":1200,"qcRole":"annotation"}]` |
+| `state.dataset.qc` | `null` until a check is active, then full-slide counts and settings |
 | `state.dataset.roiScope` | `true` after **Analyze checked** |
 | `state.dataset.clusterAnnotation` | `{"source":"Cluster","column":"ClusterAnnotation","labels":2}` |
 
@@ -66,6 +67,8 @@ The join summary counts matching IDs, base cells without a match and extra IDs i
 `rois` lists all loaded and drawn shapes, or `[]` when none exist. A session key survives renaming. `waypoint` follows the one-based ROI file convention. Rectangles (`box`), ellipses and polygons report area in **square story pixels**. The same area spans fewer story pixels in the 4× preview. Points, lines and polylines have `area: null` and `count: 0`. The API omits vertices and authors. Use **Export checked** in the region manager to share geometry.
 
 `roiScope` reports whether **Analyze checked** limits the interactive table, plots, UMAP, gate counts and automatic estimates to the checked areas. The API's applied gate counts and CSV updates still cover the full table. Each region's `count` includes cells shared with other regions. Choose **Select union** to read the distinct IDs through the selection endpoint. **Membership CSV** saves every cell ID with a 0/1 column per checked area.
+
+**Quality control.** `dataset.rois[].qcRole` is `annotation`, `include` or `exclude`. An active `dataset.qc` reports the current `filter`, full-slide `pass`, `fail` and `review` counts, per-rule `counts`, `enabled`, `limits` and `cycleMissing`. Rule counts include missing values and may overlap. QC uses original measurements before display scaling. A click on a QC count selects those IDs through the normal selection endpoint. Choosing a gallery tile selects and centers that cell. QC filters are local analysis controls. Programmatic gate results and writes include all rows.
 
 `clusterAnnotation` is `null` until the user applies [cluster labels](README.md#compare-regions-and-clusters). `labels` counts renamed source groups, so assigning two clusters the same name counts as two edits. Use `column` as the exact `colorBy` name. The viewer chooses a free name if the table already contains `ClusterAnnotation`. Use **Annotate → Export CSV** for the cell-level mapping. These state fields are read-only in API v1.
 
@@ -120,7 +123,7 @@ Send this command to either Exemplar-001 story to select the 510 double-positive
 | `pair` | Two distinct marker names in X, Y order. Each requires a single rule in the same list or a supplied binary column with the exact output name. The output concatenates the names of those calls and computes their AND. Pair rules take no scale, operator or threshold. |
 | `replace` | Optional boolean on either rule. Use `true` only to recalculate a matching, unambiguous binary input in the session. This does not authorize a disk save. |
 
-The v1.6.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
+The v1.7.0 viewer starts on **ln(x)**. In the viewer, the CD45 threshold for intensity 1,500 is ln(1500), displayed as 7.31322. In the **v1 API** and **gates.json**, keep sending `{"marker":"CD45","threshold":1500}`. Legacy `log10` rules display on the ln axis with their original calls. The optional signed ln(1+x) plot and cutoff field use `sign(x) × ln(1 + |x|)` to include zero and negative measurements. The default ln view plots positive values and uses all finite measurements to classify cells.
 
 The inspector toggle, contour level count, scatter zoom, visible-cell filter and contrast controls are browser display settings. Compare, resampling scores, odds ratios and automatic fitting run in the viewer. Conditional peak estimates Y inside X+ and uses the existing AND pair for the child population. A saved gate stores the resulting threshold. Changing X after estimation updates pair membership and leaves the Y cutoff fixed until another estimate or manual edit. The API receives the usual single-marker and optional pair rules only after Apply gates. The v1 schema and threshold units are unchanged. Hover leaves `ids` and `viewport` unchanged. The visible-cell filter uses the registered centroid and the actual rotated detail viewport. Applied rules, API gate counts and CSV writes cover the full table. Use `ids` to read a local population selected with a gate card.
 
@@ -229,6 +232,8 @@ Only story is required. If the story shows a crop, add `bounds` as four integers
 | src/data.js | Bounds and coordinate transforms, table parsing and palettes. |
 | src/join.js | Preview matches, choose fields and attach one table by slide and cell ID. |
 | src/embedding.js | Detect UMAP and t-SNE axes, set their linear range and choose an annotation. |
+| src/qc-math.js, src/qc.js | Estimate slide ranges, flag cells and filter linked views. |
+| src/gallery.js | Render image crops and registered outlines and navigate by cell ID. |
 | src/roi.js | Draw, manage and exchange regions, summarize cells and export memberships. |
 | src/roi-story.js | Read annotations embedded in Mosaic Viewer and Slideport waypoints. |
 | src/roi-geometry.js | Register outlines and determine cell membership from centroids. |

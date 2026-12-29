@@ -1,4 +1,12 @@
-# Mosaic Data 1.6.0 validation
+# Mosaic Data 1.7.0 validation
+
+## Check v1.7 quality control and gallery
+
+- Run `node tests/qc_math.js` to check reference ratios, missing values, overlap, inclusive limits and the 24 edge IDs in Exemplar-001.
+- Run `python tests/qc_ui.py` to compare exported flags against independent area, intensity and cycle calculations on both resolutions. Check filter changes, visible cells, gate totals, full exports, UMAP and Compare.
+- Run `python tests/roi_roles_ui.py` to check 307 passing cells after ROI subtraction, independent region checkboxes and all export formats.
+- Run `python tests/gallery_ui.py` to verify real crops on both stories and a flat RGB image, rotated nuclear outlines, gallery paging, navigation and exact review IDs.
+- Follow [Inspect the DNA cycles](demo/README.md#inspect-the-dna-cycles) in the extracted build.
 
 ## Check v1.6 ROI exchange
 
@@ -100,7 +108,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.6.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.7.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 

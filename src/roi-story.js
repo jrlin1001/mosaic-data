@@ -30,7 +30,7 @@ const RoiStory=(()=>{
       const original=!o?.originalCategory||o.originalCategory===category;
       const stroke=original&&(color(o?.stroke)||color(o?.fill));
       return RoiExchange.normalize({type,points:pixels(raw),holes:(meta?.holes??[]).map(pixels),
-        name:text(meta?.name)||text(o?.label),category,layer:meta?.layer,author:meta?.author,
+        name:text(meta?.name)||text(o?.label),category,layer:meta?.layer,author:meta?.author,qcRole:meta?.qcRole,
         color:color(meta?.ink)||color(meta?.color)||stroke||colors.get(category),
         style:paths.includes(type)?meta:undefined,note:meta?.note,number:meta?.number,omero:o})
     }catch{return null}

@@ -40,7 +40,7 @@ let z=1,cx=0,cy=0,angle=0,fx=1,fy=1,drag=null,brush=null,points=[],plotFrame=0,f
 let storyGroup=0,autoRGB=true,gateMix=null;
 let image,g,overlay,overviewMask,openingView,channels=[],mix=[],rasters={},table=measurements(null),palette=paletteFor(table,''),cfg={};
 let baseTable=GateData.source(table,[]),linkGroup=true,matched={cols:[],links:[],unmatched:[]},shown=table.cols,gating=false;
-let joined=null,comparing=false,mapOpen=false,mapPairs={},scatterSettings=null;
+let qcOpen=false,joined=null,comparing=false,mapOpen=false,mapPairs={},scatterSettings=null;
 const mapKind=$('mapKind'),mapAxes=()=>mapPairs[mapKind.value];
 let revision=0,loading=false,stopped=false,lastError='',lastMissing='',toastTimer,reportTimer,clickCount=0,hoverCount=0;
 const missing=new Set(), one=()=>selected.size===1?table.index.get(selected.values().next().value):null;
@@ -59,7 +59,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.6.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.7.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -292,8 +292,8 @@ function countMode(counts){
 }
 $('gateCountMode').onclick=()=>countMode($('gates').dataset.primary!=='counts');
 function setTable(t,preferred=''){
-  if(mapOpen||comparing)panel(false);
-  roi.reset();join.reset();annotations.reset();compare.reset();joined=null;scatterSettings=null;
+  if(mapOpen||comparing||qcOpen)panel(false);
+  qc.reset();roi.reset();join.reset();annotations.reset();compare.reset();joined=null;scatterSettings=null;
   $('joinData').disabled=!t.rows.length;
   resetPlotZoom();resetScope(t);
   countMode(false);
@@ -343,7 +343,7 @@ function attachData(result){
   cellHover.clear();
   if(mapOpen||comparing)panel(false);
   compare.reset();
-  baseTable=candidate;table=decorated;manager.rebind();
+  baseTable=candidate;table=decorated;manager.rebind();qc.rebind();regionKey="";
   bindData(target??before,{rules:true});
   if(result){
     const added=Object.keys(mapPairs).find(method=>mapPairs[method]?.some(k=>result.columns.includes(k)));
@@ -605,7 +605,7 @@ function bindPlots(markers,reset){
   mapKind.replaceChildren(...available.map(method=>new Option(Embedding.labels[method],method)));
   if(!reset&&available.includes(previous))mapKind.value=previous;
   mapKind.disabled=available.length<2;
-  $('compareTab').disabled=$('umapTab').disabled=!table.rows.length;
+  $('qcTab').disabled=$('compareTab').disabled=$('umapTab').disabled=!table.rows.length;
   $('umapTab').title=available.length?'View '+available.map(k=>Embedding.labels[k]).join(' or ')+' linked to tissue':
     'Add precomputed UMAP or t-SNE coordinates by cell ID';
   if(mapOpen&&!available.length)plotMode(false);
@@ -803,11 +803,11 @@ function redraw(){if(!frame)frame=requestAnimationFrame(paint)}
 // Both panes share display settings and classification. Read label tiles
 // independently to avoid replacing the detail view's queue during navigation.
 function drawLayers(ctx,view,labels,miniature=false){
-  const mode=$('mode').value,colors=previewLayer||palette;
+  const mode=$('mode').value,qcLayer=qcOpen&&qc.layer(),colors=qcLayer||previewLayer||palette;
   let pending=0;
   if(!raw){
     const before=missing.size,opacity=+$('alpha').value/100;
-    const gateStyle=!!colors.category&&gating&&!contours,positiveOnly=!!colors.positiveOnly;
+    const gateStyle=!!qcLayer||!!colors.category&&gating&&!contours,positiveOnly=!!colors.positiveOnly;
     if(gateStyle&&visible&&opacity){
       ctx.save();ctx.fillStyle='#000';ctx.globalAlpha=opacity*(focused ? .14 : .42);
       ctx.fillRect(0,0,image.width,image.height);ctx.restore()
@@ -863,29 +863,32 @@ function scopeLabel(){
 }
 function resetScope(t){
   cellHover.clear();
-  localScope=false;roiScope=false;region=null;regionKey='';scopeButton.disabled=!t.xy;scopeLabel()
+  localScope=false;roiScope=false;region=null;regionKey='';scopeButton.disabled=!t.xy;scopeLabel();
+  if(qc.filtered())updateRegion(transform())
 }
 function updateRegion(matrix){
-  if(!localScope)return false;
-  // ROI membership is independent of the camera. Rebind to the current
-  // rows after gate edits, data joins or annotation without changing IDs.
-  if(roiScope){
-    if(regionKey==='rois'&&region?.source===table)return false;
-    const ids=roi.union(),indices=[],rows=[];
-    for(let i=0;i<table.rows.length;i++){
-      const row=table.rows[i];
-      if(ids.has(row[table.key])){indices.push(i);rows.push(row)}
-    }
-    regionKey='rois';region={rows,indices,source:table,roi:true};scopeLabel();cellHover.clear();
-    return true
+  // Quality filters intersect the spatial scope. Keep original indices so the
+  // gates use the same rows as the table, Compare, scatter and linked UMAP.
+  const filter=qc.filtered(),view=localScope&&!roiScope;
+  if(!localScope&&!filter){
+    if(!region)return false;
+    region=null;regionKey='';cellHover.clear();scopeLabel();return true
   }
-  const key=[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f,screenW,screenH].join(',');
-  if(key===regionKey&&region?.source===table)return false;
+  const key=view?[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f,screenW,screenH,...g.bounds].join(','):roiScope?'rois':'all';
+  if(regionKey===key&&region?.source===table)return false;
+  const viewport=view?cellsInView(table,g,matrix,screenW,screenH):null;
+  const ids=roiScope?roi.union():null;
+  const indices=[],rows=[];
+  for(let j=0,n=viewport?.indices.length??table.rows.length;j<n;j++){
+    const index=view?viewport.indices[j]:j,row=table.rows[index],id=idOf(row);
+    if((!ids||ids.has(id))&&(!filter||filter.has(id))){indices.push(index);rows.push(row)}
+  }
+  const spatial=roiScope?'Checked ROIs':view?'Visible cells':'';
+  const scope=filter?[spatial,'QC '+qc.filterName()].filter(Boolean).join(' · '):spatial;
   regionKey=key;
-  const next=cellsInView(table,g,matrix,screenW,screenH);
-  if(region?.source===table&&next.rows.length===region.rows.length&&
-     next.indices.every((n,i)=>n===region.indices[i]))return false;
-  region={...next,source:table};scopeLabel();cellHover.clear();
+  if(region?.source===table&&region.scope===scope&&region.rows.length===rows.length&&
+    indices.every((n,i)=>n===region.indices[i]))return false;
+  region={rows,indices,source:table,roi:roiScope,qc:!!filter,scope};scopeLabel();cellHover.clear();
   return true
 }
 function useRoiScope(){
@@ -982,6 +985,7 @@ const roi=createRoi({
   },
   redraw(changed){if(changed)overview.invalidate();redraw()},
   onChange(){
+    qc.roisChanged();
     if(roiScope)useRoiScope();
     else if(comparing)compare.refresh(true);
     reportSoon()
@@ -1008,6 +1012,20 @@ const compare=createCompare({
   el:$,toast,onSelect:pickGate,onAnnotate:annotations.open,
   get:()=>({table,rows:analysisRows(),selected,rois:roi.list(),checked:roi.checked(),
     annotation:annotations.state(),axes:editor.axes()})
+});
+const gallery=createGallery({
+  el:$,toast,onPick:id=>choose(id,false,true),
+  get:()=>({image,g,table,selected,rows:analysisRows(),reader:overlay?.reader,mask,angle,fx,fy,focused,
+    layers:contrast.layers(focused?focusMix():gateMix?.layers||mix),qc:qc.result()})
+});
+const qc=createQc({
+  el:$,get:()=>({table:baseTable,rois:roi.list()}),toast,
+  manage:()=>roi.open(),onSelect:pickGate,onGallery:()=>gallery.open('flagged'),
+  onChange(){
+    regionKey='';updateRegion(transform());editor.setSubset(region);
+    $('sheet').scrollTop=0;resetPlotZoom();refreshRows();inspect();invalidateLayers();reportSoon()
+  },
+  onOverlay(){showMasks();invalidateLayers()}
 });
 field.onpointermove=e=>{
   if(!image)return;
@@ -1052,7 +1070,7 @@ $('resetView').onclick=()=>{
   autoY=false;$('gateFilter').value='all';
   visible=true;raw=false;linkGroup=true;
   setOn($('visible'),true);setOn($('raw'),false);
-  countMode(false);resetScope(table);resetPlotZoom();editor.setSubset(null);
+  countMode(false);qc.resetView();resetScope(table);resetPlotZoom();editor.setSubset(null);
   if(mask!==openingView.mask)changeMask(openingView.mask);
   $('mode').value=openingView.mode;$('alpha').value=openingView.opacity;
   $('plotScale').value=mapOpen?'raw':'ln';plotFitted=true;plotCache=null;brush=null;
@@ -1067,6 +1085,7 @@ $('resetView').onclick=()=>{
   schedulePlot();reportSoon()
 };
 function inspect(){
+  gallery.refresh();
   const n=selected.size,r=one(),area=$('selection');
   $('clear').disabled=$('export').disabled=$('only').disabled=!n;
   put('only',fmt(n)+' selected');setOn($('only'),only);area.replaceChildren();
@@ -1081,6 +1100,12 @@ function inspect(){
     const btn=uiTag('button',r?'Center':'Fit selection');btn.id='locate';btn.onclick=()=>{try{locate(selected)}catch(e){toast(e.message)}};head.append(btn)
   }
   area.append(head);
+  if(r&&qc.result()){
+    const id=idOf(r),result=qc.result(),status=result.status.get(id);
+    const line=uiTag('p','QC · '+(status==='pass'?'Pass':status==='review'?'Review':'Fail')+
+      (result.reasons.has(id)?' · '+result.reasons.get(id):''),'qcStatus');
+    line.dataset.status=status;area.append(line)
+  }
   if(n!==list.length)area.append(uiTag('p',fmt(n-list.length)+' selected IDs have no table row.'));
   if(!list.length)return;
   const meta=[];
@@ -1115,6 +1140,7 @@ function inspect(){
 // Render only a window of the table. One ordered ID set links all three views.
 let previous=-1,prevEnd=-1;
 function refreshRows(){
+  gallery.refresh();
   if(comparing)compare.refresh();
   const q=$('search').value.trim();
   plotCache=null;
@@ -1126,7 +1152,7 @@ function refreshRows(){
   });
   $('gridTab').title=fmt(activeRows.length)+' cells listed · '+fmt(table.rows.length)+' total';
   put('count',fmt(activeRows.length));$('noResults').hidden=!!activeRows.length;
-  put('noResults',roiScope&&!region.rows.length?'No cells in the checked ROIs.':localScope&&!region.rows.length?'No cells in view. Zoom out or switch to All cells.':table.rows.length?'No matching cells.':'No table loaded. Select a label and use CSV to export its ID.');
+  put('noResults',region?.qc&&!region.rows.length?'No cells match this QC filter in the current scope.':roiScope&&!region.rows.length?'No cells in the checked ROIs.':localScope&&!region.rows.length?'No cells in view. Zoom out or switch to All cells.':table.rows.length?'No matching cells.':'No table loaded. Select a label and use CSV to export its ID.');
   drawRows(true);schedulePlot()
 }
 function renderGrid(){
@@ -1320,8 +1346,9 @@ function plotMode(next){
   $('jetKey').hidden=ink.value!=='density';
   configurePlot()
 }
-function panel(showPlot,showGates=false,showMap=false,showCompare=false,useRois=false){
- comparing=showCompare;
+function panel(showPlot,showGates=false,showMap=false,showCompare=false,useRois=false,showQc=false){
+ comparing=showCompare;qcOpen=showQc;
+ $('qcPanel').hidden=!qcOpen;
  if(comparing)showPlot=showMap=!!mapAxes();
  plotMode(showMap);
  const beside=comparing&&showMap;
@@ -1334,17 +1361,19 @@ function panel(showPlot,showGates=false,showMap=false,showCompare=false,useRois=
  if(!showPlot){clearTimeout(plotClick);brush=null;setPan(false)}
  scatter=showPlot;gating=showGates;togglePanel(true);
  $('drawer').classList.toggle('editing',gating);
- $('sheet').hidden=scatter||gating||comparing;$('plotPanel').hidden=!scatter;$('gates').hidden=!gating;
- for(const [id,on] of [['plotTab',scatter&&!mapOpen],['umapTab',mapOpen&&!comparing],['gateTab',gating],['compareTab',comparing],['gridTab',!scatter&&!gating&&!comparing]]){
+ $('sheet').hidden=scatter||gating||comparing||qcOpen;$('plotPanel').hidden=!scatter;$('gates').hidden=!gating;
+ for(const [id,on] of [['plotTab',scatter&&!mapOpen],['umapTab',mapOpen&&!comparing],['gateTab',gating],['compareTab',comparing],['qcTab',qcOpen],['gridTab',!scatter&&!gating&&!comparing&&!qcOpen]]){
    $(id).classList.toggle('active',on);setOn($(id),on)
  }
  editor.setActive(gating);
  if(!gating){gateView='gates';updatePreview(null)}
  if(comparing)compare.open(useRois);
+ if(qcOpen){qc.open();if(qc.layer())showMasks()}
  if(scatter)schedulePlot();else if(gating)editor.draw();else refresh(one()?idOf(one()):null)
 }
 $('gridTab').onclick=()=>panel(false);$('plotTab').onclick=()=>panel(true);
 $('gateTab').onclick=()=>panel(false,true);
+$('qcTab').onclick=()=>panel(false,false,false,false,false,true);
 $('compareTab').onclick=()=>panel(false,false,false,true);
 $('umapTab').onclick=()=>{
   if(!mapAxes())return join.open({embedding:true});
@@ -1419,7 +1448,7 @@ function drawPlot(){
    scale==='ln'?fmt(points.length)+' plotted · positive X and Y only':'Drag to select. Shift adds cells.';
  if(!points.length){
    pc.textAlign='center';
-   pc.fillText(roiScope&&!region.rows.length?'No cells in checked ROIs':localScope&&!region.rows.length?'No cells in view':zoomed?'No points here. Double-click to reset.':
+   pc.fillText(region?.qc&&!region.rows.length?'No cells match this QC filter':roiScope&&!region.rows.length?'No cells in checked ROIs':localScope&&!region.rows.length?'No cells in view':zoomed?'No points here. Double-click to reset.':
      scale==='ln'?'No positive pairs. Choose ln(1+x) or Linear.':'No cells to plot.',W/2,H/2,W-20)
  }
  $('plotFit').hidden=!(X.fit||Y.fit);setOn($('plotFit'),plotFitted);
@@ -1524,8 +1553,8 @@ function stateReport(){
     focusChannel:focused?image.channels[focusIndex].name:null,splitView:overview.visible(),sidebarVisible:$('toggleSidebar').getAttribute('aria-expanded')==='true',
     joined:joined?{columns:joined.columns,matched:joined.matched,missing:joined.missing,extra:joined.extra}:null,
     umap:mapPairs.umap,tsne:mapPairs.tsne,clusterAnnotation:annotations.state(),
-    roiScope,rois:roi.all().map(({key,name,ids,checked,area,type,color,category,layer,waypoint})=>
-      ({key,name,count:ids.length,checked,area,type,color,category,layer,waypoint})),
+    qc:qc.report(),roiScope,rois:roi.all().map(({key,name,ids,checked,area,type,color,category,layer,waypoint,qcRole})=>
+      ({key,name,count:ids.length,checked,area,type,color,category,layer,waypoint,qcRole:qcRole||'annotation'})),
     written:writer.saved(),browserFile:!!cfg.fromBrowser,binaryColumns:[...table.binary.keys()],gateCounts:table.gateCounts,synthetic:!!cfg.synthetic,demoGate:!!cfg.demoGate,
     channelNames:image.channels.map(c=>c.name),maskNames:Object.keys(rasters).filter(k=>rasters[k]),
     waypoints:image.waypoints.map(w=>w.name),unmatchedLabelsObserved:missing.size}:{};
