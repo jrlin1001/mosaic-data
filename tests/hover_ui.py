@@ -45,6 +45,9 @@ def check_story(browser, story):
         def leave():
             page.mouse.move(4,4)
             tip.wait_for(state='hidden')
+            # With the card off, its hidden state is no longer a signal that
+            # the browser has handled pointerleave on the previous canvas.
+            page.locator('.hoverRing:visible').first.wait_for(state='hidden', timeout=4000)
             assert not page.locator('.hoverRing:visible').count()
 
         # Cell 1520 is isolated in the ECAD/CD45 scatter so even integer
@@ -86,12 +89,21 @@ def check_story(browser, story):
             # Suppress only the tooltip. Links and tissue readout stay active.
             toggle.click()
             assert toggle.get_attribute('aria-pressed') == 'false'
-            for u,v in ((x,y), (px,py)):
-                page.mouse.move(u,v)
+            # Wait for a stable, hit-testable canvas after clicking the
+            # toolbar button. Check the linked position in both directions.
+            for source in ('field', graph):
+                canvas = page.locator('#'+source)
+                if source == 'field':
+                    canvas.hover()
+                else:
+                    rect = canvas.bounding_box()
+                    canvas.hover(position={'x': px-rect['x'], 'y': py-rect['y']})
                 page.locator(ring).wait_for(state='visible', timeout=4000)
                 assert page.is_visible('#fieldHover') and page.is_visible('#overviewHover')
                 assert tip.is_hidden()
-                if (u,v)==(x,y):
+                a,b = center(page, '#fieldHover')
+                assert abs(a-x) < 6 and abs(b-y) < 6, (source,x,y,a,b)
+                if source == 'field':
                     assert 'Cell 1520' in page.inner_text('#cursor')
                 leave()
             toggle.press('Space')
