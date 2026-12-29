@@ -28,7 +28,8 @@ def check_story(browser, story):
         applied(viewer, setup)
         tip = page.locator('#cellInspector')
         toggle = page.get_by_role('button', name='Floating cell inspector')
-        assert toggle.is_visible() and toggle.get_attribute('aria-pressed') == 'true'
+        assert toggle.is_visible() and toggle.get_attribute('aria-pressed') == 'false'
+        assert toggle.get_attribute('title') == 'Show floating cell inspector'
         page.click('#plotTab')
         page.select_option('#xCol','ECAD')
         page.select_option('#yCol','CD45')
@@ -65,6 +66,15 @@ def check_story(browser, story):
             idle(page)
             before = viewer.state()
             x,y = center(page, '#field')
+            if graph == 'plot':
+                # The initial hover must still link all three views before opt-in.
+                page.locator('#field').hover()
+                page.locator('#plotHover').wait_for(state='visible', timeout=4000)
+                assert page.is_visible('#fieldHover') and page.is_visible('#overviewHover')
+                assert 'Cell 1520' in page.inner_text('#cursor') and tip.is_hidden()
+                leave()
+                toggle.click()
+                assert toggle.get_attribute('aria-pressed') == 'true'
             hover(x,y)
             ring = '#'+graph+'Hover'
             px,py = center(page, ring)
@@ -128,6 +138,11 @@ def check_story(browser, story):
         page.reload()
         idle(page)
         assert toggle.get_attribute('aria-pressed') == 'false'
+        toggle.click()
+        page.reload()
+        idle(page)
+        assert toggle.get_attribute('aria-pressed') == 'true'
+        assert toggle.get_attribute('title') == 'Hide floating cell inspector'
         assert not errors, errors
         page.close()
         print(story,'passed linked hover, marker values, gate previews and unchanged selection, inspector toggle and reload')

@@ -169,10 +169,15 @@ const GateMath=(()=>{
   // At every distinct Y split, the signed difference of positive fractions
   // is P(Y+ | X+) - P(Y+ | X-). Weight each group equally, even for rare X+.
   function suggestPair(table,{x,y,reference,mode='detect',scale='ln',removeZero=false}){
-    const pairs=sample(table,y,removeZero,r=>{
+    return splitPairs(pairedSample(table,x,y,reference,removeZero),mode,scale)
+  }
+  function pairedSample(table,x,y,reference,removeZero){
+    return sample(table,y,removeZero,r=>{
       if(!finite(r[x])||removeZero&&(r[x]<=0||r[y]<=0))return null;
       return reference(r)
     });
+  }
+  function splitPairs(pairs,mode,scale){
     const n=pairs.length,positive=pairs.reduce((s,r)=>s+r.group,0),negative=n-positive;
     const support={positive,negative,n};
     if(Math.min(positive,negative)<20)
@@ -254,5 +259,5 @@ const GateMath=(()=>{
     return {threshold,peak:xi(peak),low:xi(Math.max(0,left-1)),
       high:Math.max(xi(right),quantile(a,.99)),n,bandwidth:h}
   }
-  return {scales,name,displayScale,transform,inverse,rawCut,cutoffUnits,logCut,fromLogCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest,suggestPair}
+  return {scales,name,displayScale,transform,inverse,rawCut,cutoffUnits,logCut,fromLogCut,displayCut,fromDisplay,fitRange,ticks,call,sample,suggest,suggestPair,pairedSample,splitPairs}
 })();

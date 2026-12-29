@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mosaic Data 1.0.0</title>
+<title>Mosaic Data 1.1.0</title>
 <link rel="icon" href="data:,"><link href="style.css" rel="stylesheet">
 <link href="workbench.css" rel="stylesheet"><link href="manager.css" rel="stylesheet">
 <link href="contrast.css" rel="stylesheet"><link href="hover.css" rel="stylesheet"><link href="plot-nav.css" rel="stylesheet">
@@ -36,7 +36,7 @@
    <canvas id="field" aria-label="Tissue image. Click a cell, drag to pan or scroll to zoom."></canvas>
    <div class="zoom float"><button id="minus" title="Zoom out" data-icon="minus"></button><button id="fit" title="Fit sample to view">100%</button><button id="plus" title="Zoom in" data-icon="plus"></button><i class="pipe"></i><button id="home" title="Restore starting view" data-icon="fit"></button></div>
    <div class="float tools">
-    <button id="toggleInspector" type="button" aria-label="Floating cell inspector" aria-pressed="true" aria-controls="cellInspector">
+    <button id="toggleInspector" type="button" aria-label="Floating cell inspector" aria-pressed="false" aria-controls="cellInspector">
      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM7 9h10M7 13h6"/></svg><span>Inspector</span>
     </button>
     <button id="raw" data-icon="layers" aria-pressed="false" title="Toggle image without annotations (M)"><span>Image only</span></button>
@@ -168,13 +168,14 @@
  <div id="help" hidden>
  <p>Open a local Mosaic story, a Mosaic or Minerva ZIP, OME-TIFF, TIFF, PNG or JPEG in Files. Use integer labels and a table keyed by CellID.</p>
  <p>Click a cell to select it. Shift-click to add or remove IDs. Choose a row to navigate by centroid. In Scatter, drag a rectangle to select a group. Switch to Gates to see and adjust cutoff lines. Click the selected count to filter rows.</p>
- <p>Hover over a cell or a point in Scatter or 2D Gates. Cyan rings mark the same cell across views. Click Inspector beside Image only to turn the floating card off or on. The rings stay visible either way. The inspector shows raw measurements, ln(x) and gate calls. A dot means no gate, a question mark means a missing call and a dash indicates an unavailable value.</p>
+ <p>Hover over a cell or a point in Scatter or 2D Gates. Cyan rings mark the same cell across views. The floating card starts off. Click Inspector beside Image only to show or hide it. This tab remembers your choice across reloads. The inspector shows raw measurements, ln(x) and gate calls. A dot means no gate, a question mark means a missing call and a dash indicates an unavailable value.</p>
  <p>In Scatter, scroll over the plot to zoom or over one axis to zoom just that axis. Shift limits zoom to X and Alt to Y. Right-drag or switch on Pan to move. Double-click the plot to restore its range.</p>
  <p>Click All cells to limit the table, plots, Auto and gate percentages to cells whose centroids are in the detail image. Click Visible cells to return to all cells. Applying and saving gates always covers the entire table.</p>
  <p>Click the half-circle by a channel or Focus to adjust black, white and gamma. Auto samples the channel’s 1st and 99th display percentiles. These settings affect the images only.</p>
  <p>Gates and Scatter let you choose measurements from any channel group. Link data follows visible channels in Cells and Selection. Turn it off for all table columns. Select Group intensity or Group gates to mix values in the active channel colors.</p>
  <p>Use Sidebar (B) to give the image and plots more room. On wide screens, Gates and Scatter place the plot on the left. The overview opens above the plot by default. Press V to hide or restore it. Drag a divider to resize, or double-click to reset. Arrow keys adjust a focused divider and Enter resets it. Click or drag the overview to move the detail view, or scroll to zoom.</p>
  <p>In 2D Gates, set the X reference and click Auto to preview Y. Detect compares Y+ rates in X+ and X− cells. Choose Co-expression for a higher rate in X+ cells, Mutual exclusion for a lower rate or Independent peaks to estimate each editable axis separately. Review the tissue before applying.</p>
+ <p>Choose Compare to see cutoff estimates, positive fractions and stability. Preview a method before applying it. Gaussian mixture fits two components. Negative reference uses the X group and percentile or MAD chosen in gate settings. Conditional peak estimates Y among X+ cells and checks the pair for the child population. OR is the odds ratio (++ × −−) / (+− × −+).</p>
  <p>Gates and Scatter start on ln(x). Enter natural logs in the cutoff fields. A cutoff of 7.31322 corresponds to an intensity of 1,500. The ln(x) plot shows only positive values, while counts include all finite measurements. Select ln(1+x) for signed log cutoffs and plots that include zeros. Raw ticks changes axis labels only.</p>
  <p>Use Focus (G) for a single grayscale channel in both panes. In 2D, X is the reference and Y is the visible marker. Masks, gate previews, filters, opacity and selections stay synchronized. Use M to hide the overlays, and G again to restore the channel group.</p>
  <p>Reset view in the header returns all dividers to their starting sizes, restores the opening waypoint and shows the sidebar and overview. It keeps selected cells, gate drafts and applied gates. Channels → Reset affects the current channel mix only.</p>
@@ -189,6 +190,7 @@
  </div>
 </dialog>
 <script src="codecs.js"></script><script src="mask-reader.js"></script><script src="sources.js"></script>
-<script src="data.js"></script><script src="gate-math.js"></script><script src="gates.js"></script><script src="density.js"></script><script src="workbench.js"></script>
+<script src="data.js"></script><script src="gate-math.js"></script><script src="gates.js"></script><script src="density.js"></script>
+<script src="gate-mixture.js"></script><script src="gate-analysis.js"></script><script src="gate-compare.js"></script><script src="workbench.js"></script>
 <script src="manager.js"></script><script src="csv.js"></script><script src="overlay.js"></script><script src="overview.js"></script><script src="contrast.js"></script><script src="hover.js"></script><script src="app.js"></script>
 </body></html>
