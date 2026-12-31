@@ -2,6 +2,21 @@
 
 Use desktop MATLAB with Java enabled (target R2021a or newer), Python 3.9 or newer, and a current system browser. The Windows package uses its bundled interpreter when available. The bridge runs locally using the Python standard library. It launches a separate process, so MATLAB's Python environment stays unchanged.
 
+## Interactive Exemplar-001 walkthrough
+
+[Watch the 72-second video](https://jrlin1001.github.io/mosaic-data/#matlab) or [open the script](MosaicData_API_Demo.m). From the current repository root, run the following commands.
+
+```matlab
+addpath('matlab')
+MosaicData_API_Demo
+```
+
+The script builds an annotated preview if needed and joins the supplied UMAP by CellID. Keep the viewer active while it loads. Inspect cell 2221 and press Enter in MATLAB. The script compares the IDs passing both raw cutoffs (CD45 and ECAD each ≥ 1500) with the viewer selection. Expect 510 of 10,991 rows.
+
+Open the arrow beside ROI and click **406 cells** for **CD45-rich field**. Press Enter again in MATLAB. Inspect the marker, tissue and UMAP plots and run `head(selected)`. Of the 406 selected rows, 43 pass both gates. To sample another region, select it and rerun the retrieval section. Keep the same slide and thresholds throughout. Finish with `v.close()`.
+
+The video uses viewer captures and plots from an equivalent API run. The MATLAB script has not been executed in MATLAB here.
+
 ## Run the example
 
 From the extracted project root, run the following in MATLAB.

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Data integration and gating · Mosaic Data v1.8 tutorial</title>
-  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive gating, compare regions and control Mosaic Data from Jupyter with the Python API.">
+  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive gating, compare regions and control Mosaic Data from Jupyter or MATLAB.">
   <link rel="icon" href="assets/mosaic.svg">
   <link rel="stylesheet" href="style.css?guide=3">
   <script src="tutorial.js?guide=3" defer></script>
@@ -46,6 +46,7 @@
             <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.8.1/Mosaic-Data-1.8.1-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
           </div>
           <a class="watch" href="#python"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8v8l6-4z" fill="currentColor" stroke="none"/></svg>Watch the Jupyter demo <span>1:16</span></a>
+          <a class="watch" href="#matlab"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8v8l6-4z" fill="currentColor" stroke="none"/></svg>Watch the MATLAB demo <span>1:12</span></a>
         </div>
         <div class="practice" role="group" aria-label="Practice a two-marker gate on Exemplar-001">
           <div id="lab" hidden>
@@ -97,6 +98,7 @@
             <li><a href="#qc">Check quality and inspect cells</a></li>
             <li><a href="#export">Save and export</a></li>
             <li><a href="#python">Use Python and Jupyter</a></li>
+            <li><a href="#matlab">Use MATLAB</a></li>
           </ol>
           <a href="#your-data">Use your own data</a>
           <a href="#help">Help &amp; shortcuts</a>
@@ -698,6 +700,48 @@ with Viewer.attach(getpass("Private session URL ").strip()) as other:
           <p>When finished, run <code>v.close()</code> to stop the demo session. See the <a href="https://github.com/jrlin1001/mosaic-data/blob/main/python/README.md">Python examples</a> and the <a href="https://github.com/jrlin1001/mosaic-data/blob/main/API.md">session API reference</a> for more commands.</p>
         </section>
 
+        <section id="matlab">
+          <p class="eyebrow">17 · MATLAB API</p>
+          <h2>Bring a tissue region into MATLAB</h2>
+          <p>Find a cell by ID, send two gates to Mosaic Data and retrieve an entire region as a MATLAB table. The video pairs MATLAB code with browser captures from the local API and plots of the returned measurements.</p>
+          <figure class="walkthrough">
+            <video id="matlab-video" controls playsinline preload="none" width="1280" height="720"
+                   aria-label="MATLAB API walkthrough with on-screen instructions" poster="assets/matlab-demo.jpg" src="assets/matlab-demo.mp4">
+              <a href="assets/matlab-demo.mp4">Watch the MATLAB walkthrough</a>
+            </video>
+            <figcaption>
+              <div class="chapters" role="group" aria-label="MATLAB chapters" hidden>
+                <button type="button" data-time="8"><span>0:08</span> Launch</button>
+                <button type="button" data-time="24"><span>0:24</span> Gate</button>
+                <button type="button" data-time="32"><span>0:32</span> Select ROI</button>
+                <button type="button" data-time="40"><span>0:40</span> Read IDs</button>
+                <button type="button" data-time="56"><span>0:56</span> Compare</button>
+              </div>
+              <div class="video-info">1 min 12 sec · On-screen instructions, no audio <a href="assets/matlab-demo.mp4" download>Download MP4</a></div>
+            </figcaption>
+          </figure>
+          <h3>Run the script</h3>
+          <p>Extract the <a href="https://github.com/jrlin1001/mosaic-data/archive/refs/heads/main.zip">current repository ZIP</a>. Use desktop MATLAB R2021a or later with Java enabled, a browser and Python 3.9+ on your path (<code>python</code> on Windows or <code>python3</code> elsewhere). The local bridge needs only the Python standard library.</p>
+          <div class="sample">
+            <div><strong>Command Window · folder containing bridge.py</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/main/matlab/MosaicData_API_Demo.m">View script</a></div>
+            <pre tabindex="0">addpath('matlab')
+MosaicData_API_Demo</pre>
+          </div>
+          <ol>
+            <li>Keep the viewer open. Inspect cell <strong>2221</strong> and press Enter in MATLAB. The script checks the exact IDs passing CD45 ≥ 1,500 and ECAD ≥ 1,500 against the raw table. Expect <strong>510 of 10,991</strong> cells (4.6%). These cutoffs are specific to this example.</li>
+            <li>Open the arrow beside <strong>ROI</strong>. Click <strong>406 cells</strong> next to <strong>CD45-rich field</strong>. Press Enter again in MATLAB. This selects the whole region, including cells below the cutoffs.</li>
+            <li>Find the selected cells in rose on the marker plot, tissue map and UMAP. Run <code>head(selected)</code> to inspect rows. The <code>BothPositive</code> column flags <strong>43 of 406</strong> cells (10.6%) using the original thresholds.</li>
+          </ol>
+          <h3>Read a different selection</h3>
+          <p>Stay on this slide, choose another region and match the returned IDs to the same table. Cell IDs can repeat across slides.</p>
+          <div class="sample"><div><strong>MATLAB · current viewer</strong></div>
+            <pre tabindex="0">ids = double(v.getSelection());
+region = cells(ismember(cells.CellID,ids),:);
+head(region)</pre>
+          </div>
+          <p>Run <code>v.close()</code> when finished. See the <a href="https://github.com/jrlin1001/mosaic-data/blob/main/matlab/README.md">MATLAB guide</a> for custom images, masks and troubleshooting.</p>
+        </section>
+
         <section id="your-data">
           <p class="eyebrow">Beyond the demo</p>
           <h2>Use your own data</h2>
@@ -750,7 +794,7 @@ with Viewer.attach(getpass("Private session URL ").strip()) as other:
           <details>
             <summary>Can I retrieve gated cells in MATLAB, Python or R?</summary>
             <p><a href="#python">Watch the Jupyter demo</a> to send gates from Python and retrieve a region from the viewer.</p>
-            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/R/README.md">R</a>.</p>
+            <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/main/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/R/README.md">R</a>.</p>
             <p>Choose a quadrant, a UMAP group or a tissue region. The connected client reads the same selected cell IDs. Match these to <code>CellID</code> in your analysis table.</p>
             <dl class="terms">
               <dt>MATLAB</dt><dd><code>ids = viewSession.getSelection()</code></dd>

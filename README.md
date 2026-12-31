@@ -6,6 +6,8 @@ View multiplex images, segmentation masks and single-cell measurements together.
 
 **[Watch the Jupyter walkthrough (1:16)](https://jrlin1001.github.io/mosaic-data/#python)** · [Open the notebook](python/MosaicData_API_Demo.ipynb) to send CD45 and ECAD gates to the viewer and bring a tissue region back into pandas.
 
+**[Watch the MATLAB walkthrough (1:12)](https://jrlin1001.github.io/mosaic-data/#matlab)** · [Run the MATLAB script](matlab/MosaicData_API_Demo.m) to verify gated IDs, read an ROI into a table and plot its cells on the tissue and UMAP.
+
 ## Start the viewer
 
 - **Windows x64** — Extract all of `Mosaic-Data-1.8.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.

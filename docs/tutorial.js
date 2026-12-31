@@ -1,15 +1,17 @@
 'use strict';
 
 // Keep the native player and download available even without the chapter shortcuts.
-const video = document.querySelector('#jupyter-video');
-const chapters = document.querySelector('.chapters');
-if (video && chapters && video.canPlayType('video/mp4')) {
-  chapters.hidden = false;
-  for (const button of chapters.querySelectorAll('button')) {
-    button.onclick = () => {
-      video.currentTime = Number(button.dataset.time);
-      video.play().catch(() => video.focus());
-    };
+for (const figure of document.querySelectorAll('.walkthrough')) {
+  const video = figure.querySelector('video');
+  const chapters = figure.querySelector('.chapters');
+  if (video && chapters && video.canPlayType('video/mp4')) {
+    chapters.hidden = false;
+    for (const button of chapters.querySelectorAll('button')) {
+      button.onclick = () => {
+        video.currentTime = Number(button.dataset.time);
+        video.play().catch(() => video.focus());
+      };
+    }
   }
 }
 
