@@ -44,6 +44,9 @@ h1{font-size:clamp(46px,4.14vw,60px);line-height:1.015;letter-spacing:-.052em;ma
 h1 span{color:var(--lavender);display:block}
 .lede{font-size:clamp(16px,1.29vw,18px);line-height:1.58;color:#d0cfe1;max-width:430px}
 .actions{gap:13px;margin-top:28px;flex-wrap:wrap}
+.watch{display:inline-flex;align-items:center;gap:9px;margin-top:18px;color:var(--mint);font-size:15px;font-weight:700;text-decoration:none}
+.watch:hover{text-decoration:underline}
+.watch span{color:#d0cfe1;font-size:13px;font-weight:400}
 .button{font-weight:700;font-size:15px;gap:10px;padding:0 20px;height:48px;justify-content:center;border-radius:9px}
 .primary{background:var(--lavender);color:#21193b}
 .primary:hover{background:#d2c7ff}
@@ -95,6 +98,14 @@ figure,.sample{margin:24px 0}
 .shot svg{position:absolute;right:10px;bottom:10px;color:white;width:34px;height:34px;background:#13131de6;padding:7px;border:1px solid #ffffff55;border-radius:7px;opacity:0}
 .shot:hover svg,.shot:focus svg{opacity:1}
 figcaption{font-size:14px;line-height:1.55;color:var(--quiet);margin-top:12px}
+.walkthrough video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;background:#0e1220}
+.chapters,.video-info{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.chapters{margin-bottom:14px}
+.chapters button{color:var(--ink);font-weight:700;border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+.chapters button:hover,.chapters button:focus-visible{background:var(--wash)}
+.chapters span{margin-right:4px;font-variant-numeric:tabular-nums;color:var(--violet)}
+.video-info{justify-content:space-between}
+#python details+p{margin-top:22px}
 .small{max-width:550px}
 .join-row{display:grid;align-items:center;grid-template-columns:1fr 1.08fr;gap:28px;margin:24px 0}
 .check{display:flex;align-items:center;gap:10px;color:#175d50;background:#eaf9f4;border-radius:8px;font-size:14px;padding:14px 16px}
@@ -252,6 +263,7 @@ details .terms{margin:10px 0 18px}
   aside,.connector{display:none}
 }
 @media print{
+  .watch,.chapters,.walkthrough video{display:none!important}
   header,aside,.actions,.interactive,.practice,footer,.compare,.shot svg,dialog{display:none!important}
   .hero,.guide,.hero .wrap{display:block;background:white;color:black;padding:0}
   h1 span,.lede,.intro .eyebrow{color:black}

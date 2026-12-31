@@ -2,6 +2,8 @@
 
 A session represents one active field, one browser viewer and any number of analysis clients on the same computer. A local Python process connects them over HTTP with UTF-8 JSON. A desktop client can launch the process, and another program can attach to its private URL. No external server or account is involved.
 
+For a working Python example, [watch the Jupyter tutorial](https://jrlin1001.github.io/mosaic-data/#python) or [run the Exemplar-001 notebook](python/README.md#run-the-jupyter-notebook). It sends gate definitions, verifies selected IDs and reads a tissue region back into pandas.
+
 ## Share the synthetic session
 
 The default Exemplar-001 preview starts with the editable rule `CD45 ≥ 1500`. To try the CD3 examples below, launch with `--synthetic` or choose **Files → Synthetic gates**, then use **API → Copy session URL**. Replace `URL` in these examples with that same address. Start from the project root. These are three ways to work on a single synthetic field.
