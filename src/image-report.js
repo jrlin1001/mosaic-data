@@ -92,12 +92,15 @@ const ImageReport=(()=>{
     return `<div class="iqMap" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${blocks.join('')}</div>
       <div class="iqBetween iqSub"><span>${num(lo)}</span><span>${metrics[metric]} · low to high</span><span>${num(hi)}</span></div>`
   }
-  function card(c,i,j,options){
+  function measurements(c){
     const s=c.stats;
-    const pairs=[['Median',num(s.p50)],['P99 − P01',num(range(s))],['Min – max',num(s.min)+' – '+num(s.max)],
+    return [['Median',num(s.p50)],['P99 − P01',num(range(s))],['Min – max',num(s.min)+' – '+num(s.max)],
       ['P01 – P99',num(s.p01)+' – '+num(s.p99)],['Zero',pct(s.zero,s.n)],['Ceiling',pct(s.ceiling,s.n)],
       ['Mean ± SD',num(s.mean)+' ± '+num(s.sd)],['Gradient',num(s.meanGradient)],
       ['P05 – P95',num(s.p05)+' – '+num(s.p95)],['P99 / P50',num(ratio(s))],['Valid',pct(s.n,s.total)],['Missing',num(s.missing)],['Tile median span',num(c.tileSpread)]];
+  }
+  function card(c,i,j,options){
+    const s=c.stats,pairs=measurements(c);
     return `<article class="iqCard">
       <div class="iqBetween"><strong>${esc(c.name)}</strong><span class="iqSub">${num(s.n)} px</span></div>
       <button class="iqExpand" data-channel="${i},${j}" title="Enlarge image and inspect local QC">
@@ -109,7 +112,7 @@ const ImageReport=(()=>{
       ${tileMap(c,options.tile)}
     </article>`
   }
-  function summary(sections,warnings,opts){
+  function overview(sections,opts){
     const names=new Map();
     let n=0,w=0;
     for(const r of sections)for(const c of r.channels){
@@ -117,6 +120,10 @@ const ImageReport=(()=>{
     }
     const items=[...names.values()];
     const scales=items.map(c=>sections.map(r=>value(r.channels.find(k=>k.key===c.key)?.stats||{},opts.metric)).filter(Number.isFinite));
+    return {items,scales,n,w}
+  }
+  function summary(sections,warnings,opts){
+    const {items,scales,n,w}=overview(sections,opts);
     const rows=sections.map((r,i)=>cells([r.label])+items.map((c,k)=>{
       const j=r.channels.findIndex(ch=>ch.key===c.key);
       if(j<0)return '<td>—</td>';
@@ -132,7 +139,7 @@ const ImageReport=(()=>{
     return `<div class="iqStats">${stats.map(([v,k])=>`<div><strong>${num(v)}</strong> ${v===1?k.replace(/s$/,''):k}</div>`).join('')}</div>
       ${warnings.map(x=>`<p class="iqWarn">${esc(x)}</p>`).join('')}
       <h3>${metrics[opts.metric]} across samples and regions</h3>
-      <p class="iqSub">Blue is low and orange is high within each channel. An exclamation mark indicates missing data, flat intensity, ≥99% zero ≥1% at the encoded ceiling or an unusual slide median. Review the image before interpreting flags.</p>
+      <p class="iqSub">Blue is low and orange is high within each channel. An exclamation mark indicates missing data, flat intensity, ≥99% zero, ≥1% at the encoded ceiling or an unusual slide median. Review the image before interpreting flags.</p>
       ${table(['Sample / region',...items.map(c=>c.name+(mixed?' · '+source(c):''))],rows)}
       ${dna.length?`<h3>DNA cycle consistency</h3>
         <p class="iqSub">Each cycle is compared with the first selected DNA channel. Coverage estimates the fraction above each channel’s Otsu threshold across the entire region. Δ is in percentage points. A flat reference has no threshold.</p>
@@ -251,8 +258,9 @@ const ImageReport=(()=>{
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
       <title>Image QC · Mosaic Data</title><style>${css}</style></head>
-      <body class="iqOffline"><div class="iqPage"><h1>Image QC <small> · Mosaic Data v1.8.0</small></h1>
+      <body class="iqOffline"><div class="iqPage"><h1>Image QC <small> · Mosaic Data v1.8.1</small></h1>
       <nav>${links.join(' ')}</nav>${copy.innerHTML}</div></body></html>`
   }
-  return {esc,metrics,source,windowChannels,summary,section,compare,methods,detail,html,csv,zip}
+  return {esc,metrics,source,windowChannels,summary,section,compare,methods,detail,html,csv,zip,
+    num,pct,value,measurements,reasons,overview}
 })();
