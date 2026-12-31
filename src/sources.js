@@ -316,6 +316,103 @@
     check(white>black,'The sampled channel is uniform. Set Black and White manually.');
     return {black,white,gamma:1};
   }
+
+  // QC reads source intensities. Never sample the tinted, windowed, or
+  // annotated viewport. A pre-rendered RGB group has three display planes,
+  // even though it is a single layer in the viewer.
+  function imageQC(source,bits,sample) {
+    const refs=[], channels=[];
+    source.channels.forEach(({name,rgb},i)=>{
+      if (rgb) for (const [c,key] of ['R','G','B'].entries()) {
+        refs.push({i,c});
+        channels.push({name:source.format==='Mosaic'?name+' · '+key:key,bits,kind:'rgb'});
+      } else {
+        refs.push({i,c:0});
+        channels.push({name,bits,kind:source.format==='Mosaic'?'story':'raw'});
+      }
+    });
+    // Repeated stain names can refer to different planes or cycles.
+    const used=new Set();
+    for (const channel of channels) {
+      const title=channel.name;
+      for (let n=2;used.has(channel.name);n++) channel.name=title+' ('+n+')';
+      used.add(channel.name);
+    }
+    source.qc={channels,async read(index,{x,y,w,h,step=1,original=false},signal) {
+      signal?.throwIfAborted();
+      check(Number.isInteger(index)&&refs[index], 'Unknown image QC channel.');
+      check([x,y].every(Number.isSafeInteger)&&x>=0&&y>=0&&[w,h,step].every(validSize)&&
+        x+w<=source.width&&y+h<=source.height,'Invalid image QC sampling region.');
+      const cols=Math.ceil(w/step), rows=Math.ceil(h/step);
+      check(cols*rows<=4*MiB,'Increase the image QC sampling step.');
+      const out=new Float64Array(cols*rows).fill(NaN);
+      const factor=await sample(refs[index],{x,y,w,h,step,original,cols,rows,out,signal});
+      signal?.throwIfAborted();
+      Object.defineProperty(out,'factor',{value:factor});
+      return out;
+    }};
+  }
+
+  // Keep native values whenever possible. Very large regions can touch every
+  // storage block even for a sparse grid. Prefer the first adequate pyramid
+  // level, never coarser than the grid, and bound work on flat slides.
+  function qcFactor({x,y,step,cols,rows,original},levels) {
+    const blocks=(p,n,size)=>Math.min(n,Math.floor((p+(n-1)*step)/size)-Math.floor(p/size)+1);
+    let count, pixels, chosen;
+    for (const {factor:f,tw,th} of levels) {
+      if (f>step || (original && f!==1)) break;
+      chosen=f;
+      count=blocks(x,cols,tw*f)*blocks(y,rows,th*f);
+      pixels=count*tw*th;
+      if (count<=512&&pixels<=64*MiB) break;
+    }
+    check(count<=16384&&pixels<=1024*MiB,
+      'Image QC would decode too much data. Choose a smaller ROI or a pyramidal image.');
+    return chosen;
+  }
+
+  // Group samples by source tile. Integer division keeps the same level-0
+  // origin across tile seams, crops and non-power-of-two sampling steps.
+  async function qcTiles({x,y,step,cols,rows,out,signal},tw,th,factor,load,band=th) {
+    const dx=tw*factor, dy=th*factor;
+    for (let v=0;v<rows;) {
+      const ty=Math.floor((y+v*step)/dy);
+      // Very large uncompressed TIFF strips are decoded in bounded bands.
+      const first=Math.floor((y+v*step-ty*dy)/(band*factor))*band;
+      const stop=ty*dy+Math.min(first+band,th)*factor;
+      const endY=Math.min(rows,Math.ceil((stop-y)/step));
+      for (let u=0;u<cols;) {
+        signal?.throwIfAborted();
+        const tx=Math.floor((x+u*step)/dx), endX=Math.min(cols,Math.ceil(((tx+1)*dx-x)/step));
+        let pixel;
+        try { pixel=await load(tx,ty,first); }
+        catch (error) {
+          // A damaged or absent tile is a coverage gap, never black signal.
+          if (error.name==='AbortError') throw error;
+        }
+        signal?.throwIfAborted();
+        if (pixel) for (let j=v;j<endY;j++) {
+          const py=Math.floor((y+j*step)/factor)-ty*th-first;
+          for (let i=u;i<endX;i++) out[j*cols+i]=pixel(Math.floor((x+i*step)/factor)-tx*tw,py);
+        }
+        u=endX;
+      }
+      v=endY;
+    }
+    return factor;
+  }
+
+  function bitmapPixels(ctx,img,c,x=0,y=0) {
+    const {width,height}=ctx.canvas;
+    ctx.globalCompositeOperation='copy';
+    ctx.drawImage(img,-x,-y);
+    const {data}=ctx.getImageData(0,0,width,height);
+    return (u,v)=>{
+      const j=4*(v*width+u);
+      return data[j+3]?data[j+c]:NaN;
+    };
+  }
+
   function render(source, tw, th, max, load) {
     const {width,height,channels} = source;
     // Share the decoded source pixels (and in-flight reads), never a viewport's
@@ -334,6 +431,12 @@
       }
       return reading.get(key);
     }
+    if (source.format==='Mosaic') imageQC(source,8,async ({i,c},grid)=>{
+      const factor=qcFactor(grid,Array.from({length:max+1},(_,z)=>({factor:2**z,tw,th})));
+      const ctx=canvas(tw,th).getContext('2d',{willReadFrequently:true});
+      return qcTiles(grid,tw,th,factor,async (x,y)=>
+        bitmapPixels(ctx,await readPlane(i,Math.log2(factor),x,y),c));
+    });
     source.autoLevels=async i=>{
       const z=clamp(Math.floor(Math.log2(Math.max(width,height)/1024)),0,max);
       const W=Math.ceil(width/2**z), H=Math.ceil(height/2**z);
@@ -464,6 +567,11 @@
     const {width,height} = image;
     check(width*height <= 32e6, 'Use a tiled TIFF for images above 32 megapixels.');
     const s = rgbSource(file,width,height, /\.png$/i.test(file.name) ? 'PNG' : 'JPEG');
+    imageQC(s,8,({c},grid)=>{
+      const tw=Math.min(1024,width), th=Math.min(1024,height);
+      const ctx=canvas(tw,th).getContext('2d',{willReadFrequently:true});
+      return qcTiles(grid,tw,th,1,(x,y)=>bitmapPixels(ctx,image,c,x*tw,y*th));
+    });
     s.autoLevels=async()=>{
       const hist=new Uint32Array(256);
       sampleLevels(hist,image,width,height,Math.ceil(Math.max(width,height)/512));
@@ -507,7 +615,29 @@
     check([3,4].includes(page.getSamplesPerPixel()) && page.getSampleFormat()===1 && [8,16].includes(bits) &&
       dir.getValue('PhotometricInterpretation') === 2 && (dir.getValue('Orientation') ?? 1) === 1 &&
       page.getTileWidth()*page.getTileHeight() <= 16e6, 'Use a top-left RGB TIFF or unsigned grayscale OME-TIFF.');
-    return render(rgbSource(file,width,height,'RGB TIFF'),512,512,maxLevel(width,height),async (i,z,x,y,w,h) => {
+    const s=rgbSource(file,width,height,'RGB TIFF');
+    imageQC(s,bits,({c},grid)=>{
+      const tw=page.getTileWidth(), th=page.getTileHeight();
+      const nx=Math.ceil(width/tw), ny=Math.ceil(height/th);
+      const alpha=dir.getValue('ExtraSamples')?.[0];
+      const samples=alpha===1||alpha===2?[c,3]:[c];
+      const storage=page.isTiled?'Tile':'Strip';
+      const factor=qcFactor(grid,[{factor:1,tw,th}]);
+      return qcTiles(grid,tw,th,factor,async (x,y)=>{
+        for (const k of samples) {
+          const block=y*nx+x+(page.planarConfiguration===2?k*nx*ny:0);
+          if (!Number(await dir.loadValueIndexed(storage+'Offsets',block)) ||
+              !Number(await dir.loadValueIndexed(storage+'ByteCounts',block))) return null;
+        }
+        const box=[x*tw,y*th,Math.min(width,(x+1)*tw),Math.min(height,(y+1)*th)];
+        const data=await page.readRasters({window:box,samples,interleave:true,signal:grid.signal});
+        return (u,v)=>{
+          const j=(v*data.width+u)*samples.length;
+          return samples.length===1||data[j+1]?data[j]:NaN;
+        };
+      });
+    });
+    return render(s,512,512,maxLevel(width,height),async (i,z,x,y,w,h) => {
       const unit = 2**z, left = x*512*unit, top = y*512*unit;
       const out = canvas(w,h), ctx = out.getContext('2d'), image = ctx.createImageData(w,h);
       const side = Math.max(1,Math.floor(2048/unit));
@@ -631,6 +761,29 @@
       })();
       planes.put(page,promise,1); return promise;
     }
+    // Choose a common physical resolution for the correlation grid, even
+    // when different OME channels have different sets of native SubIFDs.
+    const dimensions=({factor,plane:{qcBlock}})=>({factor,tw:qcBlock.width,th:qcBlock.band});
+    let shared;
+    imageQC(s,bits,async ({i},grid)=>{
+      const list=await levels(meta.planes[i].page);
+      const base=(await levels(0)).map(dimensions);
+      if (!shared && qcFactor(grid,base)>1) {
+        let available=base;
+        for (const {page} of meta.planes) {
+          grid.signal?.throwIfAborted();
+          const factors=(await levels(page)).map(p=>p.factor);
+          available=available.filter(p=>factors.includes(p.factor));
+          if (available.length===1) break;
+        }
+        shared=available;
+      }
+      const factor=qcFactor(grid,shared||base);
+      const level=list.find(p=>p.factor===factor);
+      qcFactor(grid,[dimensions(level)]); // bound the actual channel's storage layout
+      const block=level.plane.qcBlock;
+      return qcTiles(grid,block.width,block.height,factor,block.read,block.band);
+    });
     return render(s,512,512,maxLevel(width,height),async (i,z,x,y,w,h) => {
       const page=meta.planes[i].page, list=await levels(page), unit=2**z;
       const {plane,factor}=list.filter(q=>q.factor<=unit).at(-1), step=unit/factor;

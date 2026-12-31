@@ -1,4 +1,13 @@
-# Mosaic Data 1.7.0 validation
+# Mosaic Data 1.8.0 validation
+
+## Check v1.8 Image QC
+
+Run the following from the repository root after preparing the demos. The browser checks use Playwright Chromium, NumPy, Pillow and tifffile.
+
+- `node tests/image_stats.js` checks percentiles, spatial tiles, Otsu thresholds, robust slide estimates and pairwise missing data.
+- `python tests/image_qc_sources.py` checks native and pyramid pixels, byte order, transparency, sparse blocks, RGB components and cancellation.
+- `python tests/image_qc_ui.py` decodes Exemplar-001 JPEG tiles independently at both resolutions, checks the slide and four ROIs, verifies PNG and CSV exports, reopens the HTML offline with JavaScript disabled and exercises image-only batch analysis on synthetic images. The Windows release keeps this verified public example as an asset.
+- `python tests/image_qc_interactive.py` verifies marker selection, tissue and registered-label filters, shared limits, matrix inspection and navigation.
 
 ## Check v1.7 quality control and gallery
 
@@ -108,7 +117,7 @@ The following checks ran against the packaged Exemplar-001 measurements and isol
 
 ## Windows release checks
 
-The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.7.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
+The [release workflow](https://github.com/jrlin1001/mosaic-data/actions/workflows/release-v1.8.0.yml) runs on Windows Server 2022 for the release PR and again after merge. It builds and extracts the x64 ZIP, starts MosaicData.exe from the packaged runtime, checks the demo API and runs interactive data integration, multi-ROI, Compare, UMAP and gating tests on the extracted application with both stories. The browser test substitutes Chromium storage for the native folder chooser. The launcher test runs without a visible desktop. The build checks the unsigned launcher status and confirms that a missing signing certificate stops the signing script without modifying the launcher. Testing an actual publisher signature requires an issued certificate on a signing host.
 
 ## Earlier regression coverage
 

@@ -192,20 +192,22 @@ const GateBook = (() => {
 
   // Standard single-volume ZIP. The local and central headers share the same
   // flags, compression method, timestamp, CRC, lengths and UTF-8 file name.
-  async function zip(parts) {
+  async function zip(parts, images = false) {
+    const limit = images ? 512 * 1024 * 1024 : maxFile;
+    check(parts.size < 65535, 'Too many files for a single ZIP.');
     const chunks = [], directory = [];
     let offset = 0, size = 0, total = 0;
     for (const [key, data] of parts) {
       total += data.length;
-      check(total <= maxFile, 'Expanded workbook exceeds 32 MB.');
+      check(total <= limit, images ? 'Export fewer slides at a time.' : 'Expanded workbook exceeds 32 MB.');
       const name = encoder.encode(key);
-      const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-      const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+      const compressed = images ? data : new Uint8Array(await new Response(
+        new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
       const local = new DataView(new ArrayBuffer(30));
       local.setUint32(0, 0x04034b50, true);
       local.setUint16(4, 20, true);
       local.setUint16(6, 0x800, true);
-      local.setUint16(8, 8, true);
+      local.setUint16(8, images ? 0 : 8, true);
       local.setUint16(12, 33, true); // 1980-01-01
       local.setUint32(14, MosaicSources.crc32(data), true);
       local.setUint32(18, compressed.length, true);
@@ -227,9 +229,9 @@ const GateBook = (() => {
     end.setUint16(10, parts.size, true);
     end.setUint32(12, size, true);
     end.setUint32(16, offset, true);
-    const file = new Blob([...chunks, ...directory, end], {type:mime});
-    check(file.size <= maxFile, 'Compressed workbook exceeds 32 MB.');
+    const file = new Blob([...chunks, ...directory, end], {type:images ? 'application/zip' : mime});
+    check(file.size <= limit, images ? 'Export fewer slides at a time.' : 'Compressed workbook exceeds 32 MB.');
     return file;
   }
-  return Object.freeze({read, write});
+  return Object.freeze({read, write, imageZip:parts=>zip(parts,true)});
 })();

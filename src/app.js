@@ -59,7 +59,7 @@ function show(id,title){
   put('dlgTitle',title);if(!$('notes').open)$('notes').showModal();$('notes').scrollTop=0;
 }
 $('close').onclick=()=>$('notes').close();
-$('about').onclick=()=>show('help','Mosaic Data · 1.7.0');
+$('about').onclick=()=>show('help','Mosaic Data · 1.8.0');
 $('api').onclick=()=>{
   show('clients','Universal API · v1');
   const field=table.binary.keys().next().value||'';
@@ -167,6 +167,7 @@ async function load(provider,initial=false){
     const active=GateData.derive(source,starter?[starter]:[]);
     autoRGB=true;gateMix=null;
     image=im;cfg=c;rasters={cell,nucleus};g=map;baseTable=source;table=active;
+    imageQc.reset();
     linkGroup=true;gating=false;matched={cols:[],links:[],unmatched:[]};
     $('tryDemo').hidden=!!c.synthetic;mask=cell?'cell':nucleus?'nucleus':'cell';
     selected.clear();clickCount++;hoverCount++;raw=false;visible=true;only=false;scatter=false;lastError='';lastMissing='';
@@ -1017,6 +1018,13 @@ const gallery=createGallery({
   el:$,toast,onPick:id=>choose(id,false,true),
   get:()=>({image,g,table,selected,rows:analysisRows(),reader:overlay?.reader,mask,angle,fx,fy,focused,
     layers:contrast.layers(focused?focusMix():gateMix?.layers||mix),qc:qc.result()})
+});
+const imageQc=createImageQc({
+  el:$,get:()=>({image,g,reader:rasters[mask],mask,rois:roi.list().filter(r=>r.checked)}),
+  locate({x,y,w,h}){
+    cx=x+w/2;cy=y+h/2;z=scaleFor(w*1.08,h*1.08);
+    constrain();redraw();reportSoon()
+  }
 });
 const qc=createQc({
   el:$,get:()=>({table:baseTable,rois:roi.list()}),toast,
