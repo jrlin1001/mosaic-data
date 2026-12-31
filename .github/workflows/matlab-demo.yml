@@ -1,0 +1,50 @@
+name: MATLAB demo on Exemplar-001
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - matlab/mosaicDemo.m
+      - matlab/mosaicData.m
+      - tests/testMatlabDemo.m
+      - tests/matlab_demo_browser.py
+      - .github/workflows/matlab-demo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c # v3.2.1
+        with:
+          release: R2025b
+      - name: Start Chromium and a virtual display for the MATLAB figure
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium --only-shell
+          mkdir -m 700 "$RUNNER_TEMP/matlab-demo"
+          Xvfb :99 -screen 0 1920x1200x24 -nolisten tcp >/dev/null 2>&1 &
+          python tests/matlab_demo_browser.py </dev/null >/dev/null 2>&1 &
+      - name: Verify MATLAB gates and browser selections
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde # v3.4.1
+        env:
+          DISPLAY: ':99'
+        with:
+          command: addpath('matlab','tests'); testMatlabDemo
+      - name: Upload the three MATLAB figures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: matlab-demo
+          path: |
+            ${{ runner.temp }}/matlab-demo/gate.png
+            ${{ runner.temp }}/matlab-demo/roi.png
+            ${{ runner.temp }}/matlab-demo/union.png
+          if-no-files-found: error
