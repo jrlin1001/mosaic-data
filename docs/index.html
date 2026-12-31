@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Data integration and gating · Mosaic Data v1.8 tutorial</title>
-  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive 1D and 2D gating, compare automatic cutoffs, review a batch and export calls in Mosaic Data v1.8.1.">
+  <meta name="description" content="Integrate single-cell measurements with tissue images. Try interactive gating, compare regions and control Mosaic Data from Jupyter with the Python API.">
   <link rel="icon" href="assets/mosaic.svg">
-  <link rel="stylesheet" href="style.css?guide=2">
-  <script src="tutorial.js?guide=2" defer></script>
+  <link rel="stylesheet" href="style.css?guide=3">
+  <script src="tutorial.js?guide=3" defer></script>
 </head>
 <body id="top">
   <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -45,6 +45,7 @@
             <a href="#start" class="button primary">Start tutorial <svg aria-hidden="true" class="down"><use href="#right"/></svg></a>
             <a class="button secondary" href="https://github.com/jrlin1001/mosaic-data/releases/download/v1.8.1/Mosaic-Data-1.8.1-Win64.zip"><svg aria-hidden="true"><use href="#download"/></svg>Windows ZIP</a>
           </div>
+          <a class="watch" href="#python"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8v8l6-4z" fill="currentColor" stroke="none"/></svg>Watch the Jupyter demo <span>1:16</span></a>
         </div>
         <div class="practice" role="group" aria-label="Practice a two-marker gate on Exemplar-001">
           <div id="lab" hidden>
@@ -95,6 +96,7 @@
             <li><a href="#image-qc">Review slide and ROI images</a></li>
             <li><a href="#qc">Check quality and inspect cells</a></li>
             <li><a href="#export">Save and export</a></li>
+            <li><a href="#python">Use Python and Jupyter</a></li>
           </ol>
           <a href="#your-data">Use your own data</a>
           <a href="#help">Help &amp; shortcuts</a>
@@ -603,6 +605,99 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           </details>
         </section>
 
+        <section id="python">
+          <p class="eyebrow">16 · Python API</p>
+          <h2>Control Mosaic Data from Jupyter</h2>
+          <p>Send CD45 and ECAD gates from Python to the tissue viewer. Then select a region in the image and bring its cells back into pandas. The <a href="https://github.com/jrlin1001/mosaic-data/blob/main/python/MosaicData_API_Demo.ipynb">Jupyter notebook</a> follows the same cells across the marker plot, tissue and UMAP.</p>
+          <figure class="walkthrough">
+            <video id="jupyter-video" controls playsinline preload="none" width="1280" height="720"
+                   aria-label="Mosaic Data in Jupyter, narrated Exemplar-001 walkthrough with English captions"
+                   poster="assets/jupyter-demo.jpg" src="assets/jupyter-demo.mp4">
+              <a href="assets/jupyter-demo.mp4">Watch the Jupyter walkthrough</a>
+            </video>
+            <figcaption>
+              <div class="chapters" role="group" aria-label="Play from a chapter" hidden>
+                <button type="button" data-time="8.7"><span>0:09</span> Run</button>
+                <button type="button" data-time="17"><span>0:17</span> Gate</button>
+                <button type="button" data-time="35"><span>0:35</span> Select ROI</button>
+                <button type="button" data-time="52.75"><span>0:53</span> Compare</button>
+                <button type="button" data-time="68.6"><span>1:09</span> pandas</button>
+              </div>
+              <div class="video-info">1 min 16 sec · English narration and captions <a href="assets/jupyter-demo.mp4" download>Download MP4 (5 MB)</a></div>
+            </figcaption>
+          </figure>
+          <details>
+            <summary>Video transcript</summary>
+            <p>Which cells pass both gates, and where are they in the tissue? Let’s follow them from Jupyter to Mosaic Data and back.</p>
+            <p>Open the demo notebook and choose Run All. The viewer opens alongside it, with measurements for nearly 11,000 cells.</p>
+            <p>In section 6, set both cutoffs to 1,500, select Both Positive, and click Apply gates. 510 cells pass both thresholds. Python checks every cell ID against the viewer.</p>
+            <p>Now try the other direction. Open the arrow beside ROI. In the CD45-rich field, click the button labeled “406 cells.” Back in Jupyter, click the Read selection button.</p>
+            <p>The same cells appear in rose on the marker plot, the tissue map, and the UMAP. Only 43 cells in this region pass both gates. That’s 10.6%, compared with 4.6% across the slide. The selected measurements are now in a pandas DataFrame, ready to analyze in Python.</p>
+          </details>
+
+          <h3>Run the notebook locally</h3>
+          <p><a href="https://github.com/jrlin1001/mosaic-data/archive/refs/heads/main.zip">Download the repository ZIP</a> and extract it, or use a current Git checkout. It includes the notebook, Python client, 4× image, full-resolution masks and matching measurements. The first run builds the preview with four practice ROIs.</p>
+          <p>Use Python 3.10 or newer on the same computer as your browser. Open a terminal in the folder containing <code>bridge.py</code>. Run the first command once to install the notebook dependencies. On Windows you can use <code>py</code> in place of <code>python</code> on both lines.</p>
+          <div class="sample">
+            <div><strong>Terminal · project folder</strong><a href="https://github.com/jrlin1001/mosaic-data/blob/main/python/requirements-jupyter.txt">Dependencies <svg aria-hidden="true"><use href="#external"/></svg></a></div>
+            <pre tabindex="0">python -m pip install -r python/requirements-jupyter.txt
+python -m jupyterlab python/MosaicData_API_Demo.ipynb</pre>
+          </div>
+          <ol>
+            <li>Choose <strong>Run → Run All Cells</strong> in JupyterLab. Keep the new Mosaic Data tab and the Python kernel open. When execution finishes, go to <strong>6. Try it live</strong> in the notebook.</li>
+            <li>Set <strong>CD45</strong> and <strong>ECAD</strong> to <strong>1500</strong>, choose <strong>Both +</strong> and click <strong>Apply gates</strong>. The notebook checks that the viewer and pandas selected exactly the same 510 cells.</li>
+            <li>In Mosaic Data, open the arrow beside <strong>ROI</strong>. Click <strong>406 cells</strong> beside <strong>CD45-rich field</strong>. In Jupyter, click <strong>Read selection</strong>. This reads the entire region while keeping the two gates fixed.</li>
+          </ol>
+          <p class="check"><svg aria-hidden="true"><use href="#check"/></svg><span>In the ROI, <strong>43 of 406 cells</strong> pass both gates (10.6%). Across the slide, <strong>510 of 10,991</strong> pass (4.6%). These thresholds illustrate the workflow.</span></p>
+
+          <h3>Read a selection from Python</h3>
+          <p>Try this in a new cell after running the notebook. <code>v</code> is the local viewer client. The API returns cell IDs. The notebook indexes the matching measurement table by <code>CellID</code> so that each ID retrieves the correct row.</p>
+          <div class="sample">
+            <div><strong>Jupyter · inspect the current selection</strong></div>
+            <pre tabindex="0">ids = v.get_selection()
+selected = lookup.loc[ids].copy()
+display(selected[["CD45", "ECAD", "Cluster"]].head())</pre>
+          </div>
+          <p>Change the selection in the viewer and rerun the cell to refresh the table. Use <code>selected = review_selection()</code> to redraw all three plots. To return to the double positives, click <strong>Apply gates</strong> again.</p>
+          <details>
+            <summary>Send a gate or zoom command from Python</summary>
+            <p>In the demo notebook, run the following cell to replace the session’s gate list and select their intersection. The API accepts raw cutoffs of <strong>1500</strong> for these inclusive rules. The default viewer axis shows ln(1500), approximately <strong>7.31322</strong>. The separate <code>cycif</code> scale takes a natural-log cutoff and uses strict <code>&gt;</code>.</p>
+            <div class="sample">
+              <div><strong>Jupyter · apply both gates</strong></div>
+              <pre tabindex="0">rules = [
+    {"marker": "CD45", "threshold": 1500, "op": "&gt;="},
+    {"marker": "ECAD", "threshold": 1500, "op": "&gt;="},
+    {"pair": ["CD45", "ECAD"]},
+]
+change = v.command(gates=rules, selectGate="CD45pECADp")
+state = wait_for(v, change)
+print(state["dataset"]["gateCounts"]["CD45pECADp"])
+ids = v.get_selection()
+if ids:
+    state = wait_for(v, v.zoom_to(ids[:1]))</pre>
+            </div>
+            <p>The browser applies commands asynchronously. The notebook’s <code>wait_for</code> helper checks the revision and reports errors before you read the results. The pair rule explicitly requests the intersection. These commands leave the original CSV untouched.</p>
+          </details>
+          <details>
+            <summary>Connect to a viewer that is already open</summary>
+            <p>In that viewer, choose <strong>API → Copy session URL</strong>. In notebook section 7, run <code>other_ids = inspect_session()</code> and paste the address into the hidden prompt. Keep this private address out of saved cells and screenshots. The helper reads the other session and disconnects, leaving its viewer running.</p>
+            <p>To do this without Jupyter, start Python in the project folder. Select cells in the viewer before running these lines. The Python client uses only the standard library for this example.</p>
+            <div class="sample">
+              <div><strong>Python · read from an open viewer</strong></div>
+              <pre tabindex="0">import sys
+from getpass import getpass
+sys.path.insert(0, "python")
+from mosaicdata import Viewer
+
+with Viewer.attach(getpass("Private session URL ").strip()) as other:
+    ids = other.get_selection()
+    print(len(ids), "selected cells", ids[:10])</pre>
+            </div>
+            <p>For a different slide, match the returned IDs to that slide’s own quantification table and ID column. IDs may repeat between slides. See <a href="https://github.com/jrlin1001/mosaic-data/blob/main/python/README.md#open-your-own-data">how to launch your own dataset</a>.</p>
+          </details>
+          <p>When finished, run <code>v.close()</code> to stop the demo session. See the <a href="https://github.com/jrlin1001/mosaic-data/blob/main/python/README.md">Python examples</a> and the <a href="https://github.com/jrlin1001/mosaic-data/blob/main/API.md">session API reference</a> for more commands.</p>
+        </section>
+
         <section id="your-data">
           <p class="eyebrow">Beyond the demo</p>
           <h2>Use your own data</h2>
@@ -654,6 +749,7 @@ quantification,6.964,5.445,7.1,6.4,5.9</pre>
           </details>
           <details>
             <summary>Can I retrieve gated cells in MATLAB, Python or R?</summary>
+            <p><a href="#python">Watch the Jupyter demo</a> to send gates from Python and retrieve a region from the viewer.</p>
             <p>Yes. Use <strong>API → Copy session URL</strong> to connect to the running viewer. Keep the URL private. Follow the examples for <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/matlab/README.md">MATLAB</a>, <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/python/README.md">Python</a> or <a href="https://github.com/jrlin1001/mosaic-data/blob/v1.8.1/R/README.md">R</a>.</p>
             <p>Choose a quadrant, a UMAP group or a tissue region. The connected client reads the same selected cell IDs. Match these to <code>CellID</code> in your analysis table.</p>
             <dl class="terms">

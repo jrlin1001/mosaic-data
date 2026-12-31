@@ -1,5 +1,39 @@
 # Control Mosaic Data from Python
 
+## Run the Jupyter notebook
+
+[Watch the 76-second video](https://jrlin1001.github.io/mosaic-data/#python) · [Preview the notebook](MosaicData_API_Demo.ipynb) · [Download the repository ZIP](https://github.com/jrlin1001/mosaic-data/archive/refs/heads/main.zip)
+
+Extract the ZIP or use a current checkout. In a **local Python 3.10+ environment**, open a terminal in the project root (the folder containing `bridge.py`). Install the [notebook packages](requirements-jupyter.txt) once, then start JupyterLab.
+
+```sh
+python -m pip install -r python/requirements-jupyter.txt
+python -m jupyterlab python/MosaicData_API_Demo.ipynb
+```
+
+On Windows you can substitute `py` for `python` in both commands. Use a browser and kernel on the same computer. The notebook starts its own local viewer.
+
+1. Choose **Run → Run All Cells**. Keep the viewer tab open. A fresh checkout builds the annotated 4× preview locally from the included story. It uses full-resolution masks and 10,991 measurements from the same segmentation.
+2. When the run finishes, go to **6. Try it live**. Set each cutoff to **1500**, choose **Both +** and click **Apply gates**. The API takes raw measurement units for these inclusive rules. The viewer displays ln(1500) ≈ 7.31322. Both pandas and the viewer select the same 510 cells.
+3. In the viewer, click the arrow beside **ROI** and choose **406 cells** next to **CD45-rich field**. In Jupyter, click **Read selection**. The plots and the `selected` DataFrame now cover this ROI. Of those cells, 43 pass both gates (10.6%).
+4. Try **Zoom to first** or **Fit slide**. Run `v.close()` when you finish the demo.
+
+If the controls are missing, use the Python calls in section 6. With an existing local viewer, section 7 uses `Viewer.attach` and a hidden prompt for the private session URL. Closing an attached client leaves its original viewer running.
+
+The API provides IDs. Look up measurements in the matching slide’s table by ID. The notebook’s `wait_for(v, change)` helper waits for the viewer to apply a command before reading its results. These cells illustrate the workflow using the notebook's `lookup` DataFrame and existing gates.
+
+```python
+change = v.select_gate("CD45pECADp")
+state = wait_for(v, change)
+ids = v.get_selection()
+selected = lookup.loc[ids].copy()
+display(selected[["CD45", "ECAD", "Cluster"]].head())
+```
+
+The notebook keeps changes in the demo session and leaves the original CSV untouched. See the [API reference](../API.md) for table replacement, gate rules and persistence.
+
+## Run the Python script
+
 Use Python 3.9 or newer. Passing local file paths only requires the standard library. From the extracted project root, launch an interactive demo.
 
 ```sh

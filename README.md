@@ -4,6 +4,8 @@
 
 View multiplex images, segmentation masks and single-cell measurements together. [Link UMAP to the tissue](#link-cell-data-and-umap), [select regions](#select-a-tissue-region) and [compare marker distributions across regions or clusters](#compare-regions-and-clusters). [Record thresholds by slide](#record-a-batch-of-gates) in a CSV or Excel workbook, or apply gates and save binary calls such as **CD45p** to your measurement CSV. MATLAB, Python and R share one local [session API](API.md).
 
+**[Watch the Jupyter walkthrough (1:16)](https://jrlin1001.github.io/mosaic-data/#python)** · [Open the notebook](python/MosaicData_API_Demo.ipynb) to send CD45 and ECAD gates to the viewer and bring a tissue region back into pandas.
+
 ## Start the viewer
 
 - **Windows x64** — Extract all of `Mosaic-Data-1.8.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
@@ -248,6 +250,8 @@ Start in the extracted project folder. Each client can launch a session or attac
 | [MATLAB](matlab/README.md) | `addpath('matlab')` then `exampleMosaicData` | `viewSession.getSelection()` |
 | [Python](python/README.md) | `python -i python/example.py` | `v.get_selection()` |
 | [R](R/README.md) | `source("R/example.R")` | `v$getSelection()` |
+
+For the [interactive Python demo](python/README.md#run-the-jupyter-notebook), use a local Python 3.10+ environment. The notebook opens its own viewer, adds a CD45 percentile and precomputed UMAP coordinates, and checks the selected cell IDs against pandas.
 
 This research prototype displays one field at a time, using the first OME image, one Z plane and one time point. Use complete, standard ZIPs with fewer than 65,535 entries. Linked HTML, ZIP64 and remote tiles are unsupported. Performance depends on memory, image tiling and disk speed.
 
