@@ -64,7 +64,8 @@ function createImageQc({el:$,get,locate}){
       <strong>Export</strong>
       <button id="iqSummaryCsv">Summary CSV</button><button id="iqCorrelationCsv">Correlation CSV</button>
       <button id="iqCyclesCsv">Cycles CSV</button><button id="iqZip">Thumbnails ZIP</button>
-      <span class="push"></span><button id="iqHtml" class="primary" disabled>Standalone HTML</button>
+      <span class="push"></span><button id="iqHtml" disabled>Standalone HTML</button>
+      <button id="iqPdf" class="primary" title="Download the complete report for all slides and ROIs" disabled>Download PDF</button>
     </div>`;
   document.body.append(dialog);
   const detail=document.createElement('dialog');
@@ -85,7 +86,7 @@ function createImageQc({el:$,get,locate}){
   }
   function visible(on){
     for(const id of ['iqScroll','iqTools','iqExports'])$(id).hidden=!on;
-    $('iqHtml').disabled=!on;
+    $('iqHtml').disabled=$('iqPdf').disabled=!on;
     $('iqStart').hidden=on
   }
   function clear(){
@@ -210,6 +211,22 @@ function createImageQc({el:$,get,locate}){
   for(const key of ['Summary','Correlation','Cycles']){
     $('iq'+key+'Csv').onclick=()=>save(view.csv(report.sections,key.toLowerCase()),'_'+key+'.csv','text/csv;charset=utf-8')
   }
+  $('iqPdf').onclick=async()=>{
+    if(controller||!report)return;
+    const job=controller=new AbortController();
+    $('iqPdf').disabled=$('iqInputs').disabled=true;
+    $('iqTools').inert=true;$('iqCancel').hidden=false;
+    try{
+      status('Preparing PDF…');
+      const data=await ImagePdf.build(report,options(),job.signal,status);
+      job.signal.throwIfAborted();
+      save(data,'.pdf','application/pdf');status('')
+    }catch(err){status(job.signal.aborted?'':err.message)}
+    finally{
+      controller=null;$('iqCancel').hidden=true;$('iqInputs').disabled=false;
+      $('iqTools').inert=false;$('iqPdf').disabled=!report
+    }
+  };
   $('iqExports').addEventListener('click',async e=>{
     if(!['iqHtml','iqZip'].includes(e.target.id))return;
     const zip=e.target.id==='iqZip';

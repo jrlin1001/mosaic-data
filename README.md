@@ -1,4 +1,4 @@
-# Mosaic Data 1.8.0
+# Mosaic Data 1.8.1
 
 [**Interactive v1.8 tutorial · Data integration and gating**](https://jrlin1001.github.io/mosaic-data/) · Join cell measurements, practice [1D and 2D gating](https://jrlin1001.github.io/mosaic-data/#gate-1d), [compare Auto methods](https://jrlin1001.github.io/mosaic-data/#auto) and [review a batch](https://jrlin1001.github.io/mosaic-data/#batch). Follow the gated cells into UMAP and tissue regions.
 
@@ -6,7 +6,7 @@ View multiplex images, segmentation masks and single-cell measurements together.
 
 ## Start the viewer
 
-- **Windows x64** — Extract all of `Mosaic-Data-1.8.0-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
+- **Windows x64** — Extract all of `Mosaic-Data-1.8.1-Win64.zip` and double-click **MosaicData.exe**. The unsigned launcher includes Python and opens your default browser. Keep the console open. Use current Edge or Chrome for folder access.
 - **Source** — Run `python bridge.py` from the project folder with Python 3.9+ and a modern browser. No extra Python packages or downloads are needed to view the demos. In a GitHub checkout, run `python tools/prepare_demo.py` for the full-resolution story and `python tools/demo_rois.py` for the annotated 4× preview.
 
 **Windows publisher warning.** This release has an unsigned launcher. Microsoft Defender SmartScreen may show “Windows protected your PC” or “Unknown publisher.” Keep Windows protections enabled. For managed computers, ask your IT team about an approved distribution. Maintainers can [sign with a trusted publisher certificate](launcher/README.md#optional-publisher-signing-on-windows). [Microsoft describes how SmartScreen evaluates new downloads](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
@@ -15,7 +15,7 @@ View multiplex images, segmentation masks and single-cell measurements together.
 
 ## Image QC
 
-Open **Image QC** in the toolbar to inspect image pixels before segmentation or gating. For a first run, choose **Files → ROI demo**, then **Image QC → Slides + ROIs → Generate report**. [Walk through the example](https://jrlin1001.github.io/mosaic-data/#image-qc) or [download the offline example report](https://github.com/jrlin1001/mosaic-data/releases/download/v1.8.0/Exemplar-001-ImageQC.html).
+Open **Image QC** in the toolbar to inspect image pixels before segmentation or gating. For a first run, choose **Files → ROI demo**, then **Image QC → Slides + ROIs → Generate report**. [Walk through the example](https://jrlin1001.github.io/mosaic-data/#image-qc) or download the example report as a [PDF](https://github.com/jrlin1001/mosaic-data/releases/download/v1.8.1/Exemplar-001-ImageQC.pdf) or [standalone HTML file](https://github.com/jrlin1001/mosaic-data/releases/download/v1.8.1/Exemplar-001-ImageQC.html).
 
 - Include the open slide, add local files, or do both. Select whole slides, checked ROIs or both. Draw or import polygons without a cell table. Added stories use all embedded area ROIs. Each region is measured separately, including overlaps. Polygon holes and pixels outside the shape are excluded.
 - **Sampling & channels** defaults to all channels and all pixels, including zeros. Tissue estimate uses Otsu foreground on a reference channel within the area. Auto picks the first DNA, DAPI or Hoechst channel, then falls back to the first channel. Flat references give empty estimates. Segmentation samples positive labels from the active cell or nuclear mask on the current slide only.
@@ -23,7 +23,8 @@ Open **Image QC** in the toolbar to inspect image pixels before segmentation or 
 - **Channels** shows grayscale previews, histograms and tile maps. Open a thumbnail and select a tile to locate it on the active slide. **Display** changes shared or individual contrast, percentile limits, natural-log axes and the map metric. Shared limits cover the outer bounds across matching channel names, source types and bit depths. Display choices leave pixel measurements unchanged.
 - **Correlation** opens paired previews, a green/red overlay and a scatter plot. Pearson coefficients use paired finite samples on the common grid. The scatter plot shows a smaller preview. Constant or insufficient data give a blank coefficient. Shared background can inflate correlation. Compare the all-pixel and foreground results before interpreting a high value.
 - **Compare** overlays normalized histograms for one channel across samples and regions, with linked thumbnails. In the overview, a slide median with absolute modified z-score above 3.5 is flagged for review when five or more whole slides share the marker, source type, bit depth, calibration and sampling step and have a nonzero median absolute deviation. Verify comparable acquisition and rendering settings before interpreting flags.
-- **Export** saves a printable, self-contained HTML report, PNG thumbnails in a ZIP and separate summary, correlation and DNA-cycle CSV files. The correlation CSV includes the diagonal and each pair once. Zero and ceiling are pixel counts. Cycle coverage and coverage change are fractions. Image QC does not modify source images, gates, cell QC or measurement tables.
+- **Download PDF** saves the complete report as `ImageQC.pdf` directly on your computer. It includes every analyzed slide and region, the overview, DNA cycle comparisons, grayscale thumbnails, histograms, tile maps and correlation matrices. Choose **Display** first to adjust contrast, axes or local maps. The PDF uses US Letter pages and repeats row and column labels for large panels.
+- **Export** also saves a self-contained HTML report, PNG thumbnails in a ZIP and separate summary, correlation and DNA-cycle CSV files. The correlation CSV includes the diagonal and each pair once. Zero and ceiling are pixel counts. Cycle coverage and coverage change are fractions. Image QC does not modify source images, gates, cell QC or measurement tables.
 
 **Intensity and sampling.** Grayscale TIFF channels retain their unsigned 8- or 16-bit intensities at the sampled level. Even full-size Mosaic stories hold display-scaled values. RGB components are rendered colors. The encoded ceiling need not equal the detector saturation level. Use the original grayscale image to assess acquisition values.
 
