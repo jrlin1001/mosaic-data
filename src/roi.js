@@ -126,10 +126,10 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
       if(dialog.open)renderList();
       summaryShape=null;redraw(true);onChange()
     }
-    if(draft&&(raw||!table.xy)){draft=null;cursor=null}
+    if(draft&&(raw||!get().image)){draft=null;cursor=null}
     el('roiMenu').disabled=!get().image||!!draft;
-    button.disabled=!table.xy;
-    button.title=!table.xy?'ROI selection needs centroid columns':draft?'Cancel ROI (Esc)':
+    button.disabled=!get().image;
+    button.title=draft?'Cancel ROI (Esc)':!table.xy?'Draw a polygon for Image QC':
       'Draw a polygon ROI. Hold Shift to add cells to the selection.';
     button.setAttribute('aria-pressed',String(!!draft));
     panel.hidden=raw||(!shape&&!draft);
@@ -166,7 +166,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     const {table,g}=get();registration=g;
     shape=register({type:'polygon',key,name,points:draft,holes:[],color,checked:true,qcRole:'annotation',
       layer:'General',category:'Unclassified',author:'',waypoint:(+el('waypoint').value||0)+1},table,g);
-    regions.push(shape);cancel();onSelect(shape.ids,add||shift);redraw(true);onChange()
+    regions.push(shape);cancel();if(table.xy)onSelect(shape.ids,add||shift);redraw(true);onChange()
   }
   el('roiFinish').onclick=e=>finish(e.shiftKey);
   el('roiUndo').onclick=undo;el('roiCancel').onclick=cancel;
@@ -194,7 +194,7 @@ function createRoi({el,field,pointAt,get,onSelect,redraw,toast,clearHover,onComp
     el('roiCompareChecked').disabled=el('roiMembership').disabled=!chosen().length||!get().table.xy;
     el('roiNotice').textContent=!total?'Draw a polygon on the tissue or import Viewer CSV or GeoJSON.':
       !n?'Choose one or more shapes.':!chosen().length?'Points and lines are annotations. Check an area to analyze cells.':
-      !get().table.xy?'Open this image with a table containing cell centroids for analysis.':
+      !get().table.xy?'Image QC can measure pixels in checked areas. Cell selection requires centroids.':
       distinct.toLocaleString('en-US')+' distinct cells across checked regions. Overlapping cells count once in the union.'
   }
   function renderList(){

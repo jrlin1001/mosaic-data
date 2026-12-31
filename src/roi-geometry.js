@@ -58,15 +58,19 @@ const RoiGeometry=(()=>{
     }
     cache={table,g,n,col,row,bins};return cache
   }
-  function members(r,table,g){
-    if(!isArea(r)||!table.xy||r.outside)return [];
-    const {x,y,u,v}=r.bounds,{n,col,row,bins}=index(table,g),ids=[];
-    const inside=(a,b)=>{
+  function inclusionTest(r){
+    const {x,y,u,v}=r.bounds||bounds(r.points);
+    return (a,b)=>{
       if(a<x||b<y||a>u||b>v)return false;
       if(r.type==='box')return true;
       if(r.type==='ellipse')return ((2*a-x-u)/(u-x))**2+((2*b-y-v)/(v-y))**2<=1;
-      return contains(r.points,a,b)&&!r.holes.some(h=>contains(h,a,b))
-    };
+      return contains(r.points,a,b)&&!(r.holes||[]).some(h=>contains(h,a,b))
+    }
+  }
+  function members(r,table,g){
+    if(!isArea(r)||!table.xy||r.outside)return [];
+    const {x,y,u,v}=r.bounds,{n,col,row,bins}=index(table,g),ids=[];
+    const inside=inclusionTest(r);
     for(let j=row(y);j<=row(v);j++)for(let i=col(x);i<=col(u);i++){
       for(const [a,b,id] of bins.get(j*n+i)||[])if(inside(a,b))ids.push(id)
     }
@@ -98,5 +102,5 @@ const RoiGeometry=(()=>{
       if(r.type==='polygon')ctx.closePath()
     }
   }
-  return {register,mapShape,area,isArea,trace,reset(){cache=null}}
+  return {register,mapShape,area,isArea,trace,bounds,inclusionTest,reset(){cache=null}}
 })();

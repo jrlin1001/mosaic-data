@@ -347,6 +347,20 @@
           iy += Math.ceil((yStop - iy) / step) * step;
         }
       });
+    // Image QC groups its level-0 coordinates by storage block, then samples
+    // the decoded bytes directly. Unlike label rendering, unallocated blocks
+    // must remain missing rather than masquerading as black measurements.
+    if (sample===1 && (bits===8 || bits===16)) image.qcBlock={
+      width:bw,height:bh,band,
+      async read(bx,by,first) {
+        const index=by*nx+bx;
+        if (!offsets(index) || !sizes(index)) return null;
+        const blockRows=tiled?bh:Math.min(bh,height-by*bh);
+        const data=await block(index,first,Math.min(band,blockRows-first),blockRows);
+        return bits===8 ? (x,y)=>data.getUint8(y*rowBytes+x) :
+          (x,y)=>data.getUint16(y*rowBytes+2*x,le);
+      }
+    };
     return Object.assign(image, {sublevels, description, signed: sample === 2, whiteIsZero: scalar(262, 1) === 0});
   }
 

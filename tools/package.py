@@ -64,6 +64,7 @@ def main():
                  'src/roi-exchange.js', 'src/roi-story.js', 'src/roi-geometry.js', 'demo/Exemplar-001-4x-ROIs.html',
                  'demo/Exemplar-001-rois.geojson', 'demo/Exemplar-001-rois.csv',
                  'src/qc-math.js', 'src/qc.js', 'src/qc.css', 'src/gallery.js', 'src/gallery.css',
+                 'src/image-stats.js', 'src/image-survey.js', 'src/image-report.js', 'src/image-qc.js', 'src/image-qc.css',
                  'src/roi.js', 'src/roi.css', 'src/embedding.js', 'src/analysis.css', 'demo/Exemplar-001-umap.csv', 'src/gate-math.js',
                  'src/gate-mixture.js', 'src/gate-analysis.js', 'src/gate-compare.js', 'src/csv.js'):
         if name not in files:

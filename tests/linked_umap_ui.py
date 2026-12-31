@@ -197,7 +197,11 @@ def partial(browser):
             p.wait_for_function("document.querySelector('#umapInfo').textContent.startsWith('2 plotted')")
             assert viewer.state()['dataset']['joined'] is None
             assert p.input_value('#xCol') == 'X_umap_0' and p.input_value('#yCol') == 'X_umap_1'
-            assert p.is_disabled('#roiButton')
+            # Area drawing is available for image QC even without centroids.
+            assert p.is_enabled('#roiButton') and 'Image QC' in p.get_attribute('#roiButton', 'title')
+            p.click('#roiMenu')
+            assert p.is_disabled('#roiCompareChecked') and p.is_disabled('#roiMembership')
+            p.click('#roiDone')
             # Add a second coordinate pair to existing UMAP data. The added pair
             # opens first. Switching must retain IDs, annotation and linear axes.
             p.click('#joinData')
